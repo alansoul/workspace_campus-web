@@ -87,13 +87,15 @@ export function AuthBackground({ children, mode = 'signin' }: AuthBackgroundProp
 
   return (
     <div ref={rootRef} className="auth-sky" onPointerMove={handlePointerMove} onPointerLeave={resetPointer}>
-      <div className="auth-sky__glow" aria-hidden="true" />
-      <div className="auth-sky__sunlight" aria-hidden="true" />
-      <div className="auth-sky__orbit auth-sky__orbit--outer" aria-hidden="true" />
-      <div className="auth-sky__orbit auth-sky__orbit--inner" aria-hidden="true" />
-      <div className="auth-sky__cloud auth-sky__cloud--left" aria-hidden="true" />
-      <div className="auth-sky__cloud auth-sky__cloud--right" aria-hidden="true" />
-      <div className="auth-sky__cloud auth-sky__cloud--front" aria-hidden="true" />
+      <div className="auth-sky__backdrop" aria-hidden="true">
+        <div className="auth-sky__glow" />
+        <div className="auth-sky__sunlight" />
+        <div className="auth-sky__orbit auth-sky__orbit--outer" />
+        <div className="auth-sky__orbit auth-sky__orbit--inner" />
+        <div className="auth-sky__cloud auth-sky__cloud--left" />
+        <div className="auth-sky__cloud auth-sky__cloud--right" />
+        <div className="auth-sky__cloud auth-sky__cloud--front" />
+      </div>
 
       <header className="auth-sky__header">
         <Link href="/" className="auth-sky__brand" aria-label="Northstar Workspace home">

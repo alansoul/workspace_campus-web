@@ -77,21 +77,24 @@ axiosInstance.interceptors.response.use(
     // 🔒 2. 401 Unauthorized: Attempt Silent Token Refresh
     if (error.response?.status === 401 && config && typeof window !== 'undefined') {
       const requestUrl = config.url || '';
+      const currentPath = window.location.pathname;
+      const isAuthRoute =
+        currentPath.startsWith('/login') ||
+        currentPath.startsWith('/register');
       const isAuthEndpoint =
         requestUrl.includes('/auth/login') ||
         requestUrl.includes('/auth/refresh') ||
-        requestUrl.includes('/auth/otp');
+        requestUrl.includes('/auth/otp') ||
+        (requestUrl.includes('/auth/me') && isAuthRoute);
 
       // If the 401 is already a retry or occurred during an auth endpoint, redirect to login
       if (isAuthEndpoint || config._isRetry) {
-        const currentPath = window.location.pathname;
         const isPublic =
           currentPath === '/' ||
           currentPath === '/academics' ||
           currentPath === '/chat' ||
           currentPath === '/freelance' ||
-          currentPath.startsWith('/login') ||
-          currentPath.startsWith('/register') ||
+          isAuthRoute ||
           currentPath.startsWith('/setup');
 
         if (!isPublic) {
