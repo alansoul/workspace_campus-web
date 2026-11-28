@@ -87,19 +87,20 @@ export function TurnstileWidget({
 
   useEffect(() => {
     if (resetKey > 0 && widgetIdRef.current !== null && window.turnstile) {
+      setWidgetError(false);
       window.turnstile.reset(widgetIdRef.current);
       onTokenChangeRef.current('');
     }
   }, [resetKey]);
 
   return (
-    <div className="flex flex-col items-center justify-center py-1">
+    <div className="flex min-h-[68px] w-full flex-col items-center justify-center py-0.5">
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
         onReady={renderWidget}
       />
-      <div ref={containerRef} className="min-h-[65px]" />
+      <div ref={containerRef} className="min-h-[65px] flex items-center justify-center" />
       {widgetError && (
         <p className="mt-1.5 text-center text-[11px] font-medium text-amber-700">
           Security check could not load on this hostname. Use the primary app domain or verify Turnstile allowed hostnames.

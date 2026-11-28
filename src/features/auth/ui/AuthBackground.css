@@ -18,8 +18,7 @@
   min-height: 100svh;
   box-sizing: border-box;
   flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow-x: clip;
   color: #101a3a;
   background:
     radial-gradient(ellipse 62% 58% at var(--pointer-x) var(--pointer-y), rgba(105, 184, 255, 0.48) 0%, rgba(151, 207, 255, 0.2) 34%, transparent 72%),
@@ -28,21 +27,29 @@
     linear-gradient(145deg, #e8f4ff 0%, #a8d9ff 45%, #dce3ff 72%, #fff8ff 100%);
 }
 
-.auth-sky::before,
-.auth-sky::after {
-  position: absolute;
+.auth-sky__backdrop {
+  position: fixed;
+  inset: 0;
   z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-sky__backdrop::before,
+.auth-sky__backdrop::after {
+  position: absolute;
+  z-index: 0;
   pointer-events: none;
   content: '';
 }
 
-.auth-sky::before {
+.auth-sky__backdrop::before {
   inset: 0;
   opacity: 0.58;
   background: radial-gradient(ellipse 70% 36% at 50% 105%, #fff 0%, rgba(255, 255, 255, 0.84) 32%, transparent 76%);
 }
 
-.auth-sky::after {
+.auth-sky__backdrop::after {
   inset: auto -12% -26% -12%;
   height: 54%;
   border-radius: 50% 50% 0 0;
@@ -146,15 +153,15 @@
 }
 
 .auth-sky__header {
-  position: absolute;
+  position: relative;
   z-index: 2;
-  top: 18px;
-  right: clamp(16px, 4vw, 56px);
-  left: clamp(16px, 4vw, 56px);
   display: flex;
+  width: 100%;
+  box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 14px clamp(16px, 4vw, 56px) 0;
 }
 
 .auth-sky__brand {
@@ -249,34 +256,23 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 78px 18px 18px;
+  padding: 12px 18px 24px;
 }
 
-@media (max-height: 720px) and (min-width: 641px) {
+@media (max-height: 760px) and (min-width: 641px) {
   .auth-sky__header {
-    top: 12px;
+    padding-top: 10px;
   }
 
   .auth-sky__content {
-    padding-top: 64px;
-    padding-bottom: 10px;
+    padding: 8px 18px 16px;
   }
 }
 
 @media (max-width: 640px) {
-  .auth-sky {
-    min-height: 100svh;
-    height: auto;
-    min-height: max(100svh, 640px);
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
   .auth-sky__header {
-    top: 14px;
-    right: 16px;
-    left: 16px;
     gap: 10px;
+    padding: 12px 16px 0;
   }
 
   .auth-sky__brand {
@@ -304,7 +300,7 @@
 
   .auth-sky__content {
     align-items: center;
-    padding: 76px 14px 24px;
+    padding: 12px 14px 20px;
   }
 
   .auth-sky__content > div {

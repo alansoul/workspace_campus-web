@@ -361,24 +361,24 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
 
   return (
     <AuthBackground mode={mode}>
-      <div className="w-full max-w-120 overflow-hidden rounded-[26px] border border-white/80 bg-white/72 shadow-[0_20px_60px_rgba(71,102,190,0.16)] backdrop-blur-2xl">
-        <div className="flex flex-col gap-4 bg-white/35 p-5 sm:gap-5 sm:p-7">
-          <div className="space-y-4">
-            <div className="space-y-2 text-center">
+      <div className="w-full max-w-[432px] shrink-0 overflow-hidden rounded-[26px] border border-white/80 bg-white/75 shadow-[0_20px_60px_rgba(71,102,190,0.16)] backdrop-blur-2xl">
+        <div className="flex flex-col gap-3.5 bg-white/35 p-5 sm:p-6">
+          <div className="space-y-3">
+            <div className="space-y-1.5 text-center">
               <div className="mx-auto flex justify-center">
-                <NorthstarLogo size={68} mode="signature" interactive3d />
+                <NorthstarLogo size={56} mode="signature" interactive3d />
               </div>
-              <h3 className="text-[23px] font-bold tracking-tight text-slate-900 sm:text-2xl">
+              <h3 className="text-[22px] font-bold tracking-tight text-slate-900">
                 {step === 'input' && mode === 'signin' ? 'Welcome back' : title}
               </h3>
-              <p className="mx-auto max-w-sm text-[13px] leading-relaxed text-slate-500">
+              <p className="mx-auto max-w-sm text-[12.5px] leading-snug text-slate-500">
                 {subtitle}
               </p>
             </div>
 
             {/* University badge */}
             {isUniversityEmail && step === 'input' && (
-              <div className="p-3 rounded-2xl bg-[#E8F0FE] border border-[#D2E3FC] text-xs text-[#0B57D0] flex items-center justify-between shadow-2xs">
+              <div className="px-3 py-1.5 rounded-xl bg-[#E8F0FE] border border-[#D2E3FC] text-[11.5px] text-[#0B57D0] flex items-center justify-between shadow-2xs">
                 <span className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-[#1A73E8]" />
                   <span>🎓 {resolution?.universityName}</span>
@@ -391,7 +391,7 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
 
             {/* Gmail badge */}
             {isGmail && step === 'input' && (
-              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white/45 px-3 py-2 text-[11px] text-slate-600">
+              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white/55 px-3 py-1.5 text-[11px] text-slate-600">
                 <span className="font-medium">✉️ Personal Google Account</span>
                 <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">
                   Individual
@@ -401,7 +401,7 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
 
             {/* Invalid domain warning */}
             {isInvalidDomain && step === 'input' && (
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+              <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold block">Unregistered domain</span>
@@ -415,14 +415,14 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
 
             {error && (
               <div
-                className="p-3 bg-red-50 border border-red-200 text-xs text-red-700 rounded-xl"
+                className="px-3 py-2 bg-red-50 border border-red-200 text-xs text-red-700 rounded-xl"
                 role="alert"
               >
                 {error}
               </div>
             )}
             {message && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 rounded-xl">
+              <div className="px-3 py-2 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 rounded-xl">
                 {message}
               </div>
             )}
@@ -578,12 +578,12 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
                   )}
                 </button>
 
-                <div className="relative my-3 flex items-center justify-center">
-                  <div className="border-t border-slate-200 w-full" />
-                  <span className="bg-white px-3 text-[11px] text-slate-400 uppercase tracking-wider">
+                <div className="my-2 flex items-center gap-3">
+                  <div className="flex-1 border-t border-slate-200/80" />
+                  <span className="text-[11px] text-slate-400 uppercase tracking-wider">
                     or
                   </span>
-                  <div className="border-t border-slate-200 w-full" />
+                  <div className="flex-1 border-t border-slate-200/80" />
                 </div>
 
                 <GoogleOAuthButton disabled={isLoading} />
@@ -758,7 +758,7 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
           </div>
 
           {step === 'input' && (
-            <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+            <div className="border-t border-slate-200/70 pt-3 text-center text-xs text-slate-500">
               {mode === 'signin' ? (
                 <p>
                   Don&apos;t have an account?{' '}
