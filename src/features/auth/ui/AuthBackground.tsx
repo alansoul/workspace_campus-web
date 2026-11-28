@@ -2,15 +2,18 @@
 
 import React, { type PointerEvent, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { NorthstarLogo } from '@/components/ui/NorthstarLogo';
 import './AuthBackground.css';
 
 type AuthBackgroundProps = {
   children: React.ReactNode;
+  mode?: 'signin' | 'signup';
 };
 
 type PointerPosition = { x: number; y: number };
 
-export function AuthBackground({ children }: AuthBackgroundProps) {
+export function AuthBackground({ children, mode = 'signin' }: AuthBackgroundProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<PointerPosition>({ x: 0, y: 0 });
   const currentRef = useRef<PointerPosition>({ x: 0, y: 0 });
@@ -94,16 +97,24 @@ export function AuthBackground({ children }: AuthBackgroundProps) {
 
       <header className="auth-sky__header">
         <Link href="/" className="auth-sky__brand" aria-label="Northstar Workspace home">
-          <span className="auth-sky__brand-icon" aria-hidden="true">✦</span>
+          <NorthstarLogo size={32} mode="signature" interactive3d={false} />
           <span className="auth-sky__brand-copy">
-            <strong>Northstar Workspace</strong>
-            <span>One verified account for all university apps.</span>
+            <strong>Northstar</strong>
+            <span>Workspace</span>
           </span>
         </Link>
-        <div className="auth-sky__header-action">
-          <span>New to Northstar?</span>
-          <Link href="/register">Sign up</Link>
-        </div>
+        <nav className="auth-sky__header-action" aria-label="Authentication navigation">
+          <Link href="/" className="auth-sky__home-link">
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Home</span>
+          </Link>
+          <Link
+            href={mode === 'signup' ? '/login' : '/register'}
+            className="auth-sky__switch-link"
+          >
+            {mode === 'signup' ? 'Sign in' : 'Create account'}
+          </Link>
+        </nav>
       </header>
 
       <main className="auth-sky__content">{children}</main>

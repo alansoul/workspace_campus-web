@@ -82,13 +82,14 @@ function renderSparkleNode(s: SignatureSparkleSpec, uid: string) {
 
 export function NorthstarLogo({
   size = 48,
-  mode = 'idle',
+  mode = 'signature',
   interactive3d = true,
   animated = true,
   variant = 'badge',
   className = '',
 }: NorthstarLogoProps) {
-  const uid = useId().replace(/:/g, '');
+  const rawUid = useId();
+  const uid = `u${rawUid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const isSignature = mode === 'signature' && animated;
 
   const signatureCss = useMemo(
@@ -239,6 +240,7 @@ export function NorthstarLogo({
       lastTs = ts;
       s.elapsed += dt;
 
+      let keepTilting = false;
       if (interactive3d && rigRef.current) {
         const damp = 1 - Math.exp(-dt * 11);
         s.currentTiltX = lerp(s.currentTiltX, s.targetTiltX, damp);
@@ -246,18 +248,33 @@ export function NorthstarLogo({
         s.currentSheenX = lerp(s.currentSheenX, s.targetSheenX, damp);
         s.currentSheenY = lerp(s.currentSheenY, s.targetSheenY, damp);
 
-        rigRef.current.style.transform = `rotateX(${s.currentTiltX.toFixed(2)}deg) rotateY(${s.currentTiltY.toFixed(2)}deg)`;
-        if (cursorSheenGradRef.current && cursorSheenRectRef.current) {
-          cursorSheenGradRef.current.setAttribute('cx', `${s.currentSheenX.toFixed(1)}%`);
-          cursorSheenGradRef.current.setAttribute('cy', `${s.currentSheenY.toFixed(1)}%`);
-          cursorSheenRectRef.current.setAttribute('opacity', s.pointerActive ? '1' : '0');
-        }
+        const remaining =
+          Math.abs(s.targetTiltX - s.currentTiltX) +
+          Math.abs(s.targetTiltY - s.currentTiltY) +
+          Math.abs(s.currentTiltX) +
+          Math.abs(s.currentTiltY);
+        keepTilting = s.pointerActive || remaining > 0.01;
 
-        const px = s.currentTiltY / 16;
-        const py = -s.currentTiltX / 16;
-        if (letterNRef.current) letterNRef.current.style.transform = `translate(${(px * 4.5).toFixed(2)}px, ${(py * 4.5).toFixed(2)}px)`;
-        if (ringLayerRef.current) ringLayerRef.current.style.transform = `translate(${(px * 8.5).toFixed(2)}px, ${(py * 8.5).toFixed(2)}px)`;
-        if (starLayerRef.current) starLayerRef.current.style.transform = `translate(${(px * 13).toFixed(2)}px, ${(py * 13).toFixed(2)}px)`;
+        if (keepTilting) {
+          rigRef.current.style.transform = `rotateX(${s.currentTiltX.toFixed(2)}deg) rotateY(${s.currentTiltY.toFixed(2)}deg)`;
+          if (cursorSheenGradRef.current && cursorSheenRectRef.current) {
+            cursorSheenGradRef.current.setAttribute('cx', `${s.currentSheenX.toFixed(1)}%`);
+            cursorSheenGradRef.current.setAttribute('cy', `${s.currentSheenY.toFixed(1)}%`);
+            cursorSheenRectRef.current.setAttribute('opacity', s.pointerActive ? '1' : '0');
+          }
+
+          const px = s.currentTiltY / 16;
+          const py = -s.currentTiltX / 16;
+          if (letterNRef.current) letterNRef.current.style.transform = `translate(${(px * 4.5).toFixed(2)}px, ${(py * 4.5).toFixed(2)}px)`;
+          if (ringLayerRef.current) ringLayerRef.current.style.transform = `translate(${(px * 8.5).toFixed(2)}px, ${(py * 8.5).toFixed(2)}px)`;
+          if (starLayerRef.current) starLayerRef.current.style.transform = `translate(${(px * 13).toFixed(2)}px, ${(py * 13).toFixed(2)}px)`;
+        } else {
+          rigRef.current.style.transform = '';
+          if (cursorSheenRectRef.current) cursorSheenRectRef.current.setAttribute('opacity', '0');
+          if (letterNRef.current) letterNRef.current.style.transform = '';
+          if (ringLayerRef.current) ringLayerRef.current.style.transform = '';
+          if (starLayerRef.current) starLayerRef.current.style.transform = '';
+        }
       }
 
       if (!isSignature && animated && !reducedMotion) {
@@ -352,11 +369,32 @@ export function NorthstarLogo({
         }
       }
 
-      rafId = requestAnimationFrame(frame);
+      if (keepTilting || (!isSignature && animated && !reducedMotion)) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        rafId = 0;
+        lastTs = 0;
+      }
     };
 
-    rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
+    const startPointerLoop = () => {
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+    const stageEl = stageRef.current;
+    stageEl?.addEventListener('pointerenter', startPointerLoop);
+    stageEl?.addEventListener('pointermove', startPointerLoop);
+
+    if (!isSignature && animated && !reducedMotion) {
+      rafId = requestAnimationFrame(frame);
+    }
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      stageEl?.removeEventListener('pointerenter', startPointerLoop);
+      stageEl?.removeEventListener('pointermove', startPointerLoop);
+    };
   }, [mode, isSignature, animated, interactive3d]);
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -412,15 +450,15 @@ export function NorthstarLogo({
       {isSignature && <style>{signatureCss}</style>}
       <div
         ref={rigRef}
-        className="relative h-full w-full"
+        className={`relative h-full w-full ${variant === 'badge' ? 'rounded-[27%] shadow-[0_8px_20px_rgba(3,7,18,0.22)]' : ''}`}
         style={{
           transformStyle: 'preserve-3d',
-          willChange: 'transform',
+          willChange: interactive3d ? 'transform' : undefined,
         }}
       >
         <svg
           viewBox="0 0 512 512"
-          className="h-full w-full overflow-visible drop-shadow-[0_10px_22px_rgba(3,7,18,0.28)]"
+          className="h-full w-full overflow-visible"
           aria-hidden="true"
         >
           <defs>
@@ -525,6 +563,9 @@ export function NorthstarLogo({
                 strokeWidth="28"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                strokeDasharray={isSignature ? '450 562' : undefined}
+                strokeDashoffset={isSignature ? '470' : undefined}
+                strokeOpacity={isSignature ? 0 : undefined}
               />
             </mask>
           </defs>
@@ -576,7 +617,7 @@ export function NorthstarLogo({
                   height="310"
                   fill={`url(#nsMetallic-${uid})`}
                   opacity="0"
-                  transform="rotate(24 254 262)"
+                  transform={isSignature ? undefined : 'rotate(24 254 262)'}
                 />
               </g>
             </g>

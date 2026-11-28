@@ -360,7 +360,7 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
               : 'Enter your university or @gmail.com email to continue';
 
   return (
-    <AuthBackground>
+    <AuthBackground mode={mode}>
       <div className="w-full max-w-120 overflow-hidden rounded-[26px] border border-white/80 bg-white/72 shadow-[0_20px_60px_rgba(71,102,190,0.16)] backdrop-blur-2xl">
         <div className="flex flex-col gap-4 bg-white/35 p-5 sm:gap-5 sm:p-7">
           <div className="space-y-4">

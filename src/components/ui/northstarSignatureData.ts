@@ -95,20 +95,20 @@ export const SIGNATURE_SPARKLES: SignatureSparkleSpec[] = RAW_SPARKLES.map(
 export function buildSignatureAnimationCss(uid: string): string {
   const sparkleRules = SIGNATURE_SPARKLES.map(
     (s) =>
-      `.ns-sp-${uid}-${s.cls}{opacity:0;transform-origin:0px 0px;animation:nsKf-${uid}-${s.cls} ${DUR} linear infinite;}@keyframes nsKf-${uid}-${s.cls}{${s.keyframes}}`,
+      `.ns-sp-${uid}-${s.cls}{opacity:0;transform-origin:0px 0px;will-change:transform,opacity;animation:nsKf-${uid}-${s.cls} ${DUR} linear infinite;}@keyframes nsKf-${uid}-${s.cls}{${s.keyframes}}`,
   ).join('\n');
 
   return `
-.ns-root-${uid}{transform-box:fill-box;transform-origin:center;animation:nsFloat-${uid} ${DUR} ease-in-out infinite;}
+.ns-root-${uid}{transform-box:fill-box;transform-origin:center;will-change:transform;animation:nsFloat-${uid} ${DUR} ease-in-out infinite;}
 .ns-star-core-${uid},.ns-star-halo-${uid},.ns-shockwave-${uid}{transform-box:fill-box;transform-origin:center;}
-.ns-rim-sweep-${uid}{stroke-dasharray:145 1560;stroke-dashoffset:160;animation:nsRim-${uid} ${DUR} ease-in-out infinite;}
-.ns-mask-stroke-${uid}{stroke-dasharray:450 562;stroke-dashoffset:470;animation:nsRingMask-${uid} ${DUR} linear infinite;}
-.ns-comet-head-${uid}{opacity:0;transform-origin:0px 0px;animation:nsCometCreate-${uid} ${DUR} linear infinite;}
-.ns-comet-erase-${uid}{opacity:0;transform-origin:0px 0px;animation:nsCometErase-${uid} ${DUR} linear infinite;}
-.ns-star-core-${uid}{animation:nsStar-${uid} ${DUR} cubic-bezier(0.22,1.35,0.36,1) infinite;}
-.ns-star-halo-${uid}{animation:nsHalo-${uid} ${DUR} ease-out infinite;}
-.ns-shockwave-${uid}{animation:nsShock-${uid} ${DUR} ease-out infinite;}
-.ns-sheen-${uid}{animation:nsSheen-${uid} ${DUR} ease-in-out infinite;}
+.ns-rim-sweep-${uid}{stroke-dasharray:145 1560;stroke-dashoffset:160;will-change:stroke-dashoffset,opacity;animation:nsRim-${uid} ${DUR} ease-in-out infinite;}
+.ns-mask-stroke-${uid}{stroke-dasharray:450 562;stroke-dashoffset:470;stroke-opacity:0;will-change:stroke-dashoffset,stroke-opacity;animation:nsRingMask-${uid} ${DUR} linear infinite;}
+.ns-comet-head-${uid}{opacity:0;transform-origin:0px 0px;will-change:transform,opacity;animation:nsCometCreate-${uid} ${DUR} linear infinite;}
+.ns-comet-erase-${uid}{opacity:0;transform-origin:0px 0px;will-change:transform,opacity;animation:nsCometErase-${uid} ${DUR} linear infinite;}
+.ns-star-core-${uid}{will-change:transform,opacity;animation:nsStar-${uid} ${DUR} cubic-bezier(0.22,1.35,0.36,1) infinite;}
+.ns-star-halo-${uid}{will-change:transform,opacity;animation:nsHalo-${uid} ${DUR} ease-out infinite;}
+.ns-shockwave-${uid}{will-change:transform,opacity;animation:nsShock-${uid} ${DUR} ease-out infinite;}
+.ns-sheen-${uid}{will-change:transform,opacity;animation:nsSheen-${uid} ${DUR} ease-in-out infinite;}
 @keyframes nsFloat-${uid}{0%,100%{transform:translateY(0px);}50%{transform:translateY(-2.4px);}}
 @keyframes nsRim-${uid}{0%,2%{stroke-dashoffset:160;opacity:0;}12%{opacity:0.74;}25%,100%{stroke-dashoffset:-1560;opacity:0;}}
 @keyframes nsRingMask-${uid}{0%,6.4%{stroke-dashoffset:470;stroke-opacity:0;}7%{stroke-dashoffset:470;stroke-opacity:1;}8.75%{stroke-dashoffset:469.5;stroke-opacity:1;}10.5%{stroke-dashoffset:466.3;stroke-opacity:1;}12.25%{stroke-dashoffset:457.6;stroke-opacity:1;}14%{stroke-dashoffset:440.6;stroke-opacity:1;}15.75%{stroke-dashoffset:412.6;stroke-opacity:1;}17.5%{stroke-dashoffset:370.9;stroke-opacity:1;}19.25%{stroke-dashoffset:312.6;stroke-opacity:1;}21%{stroke-dashoffset:235;stroke-opacity:1;}22.75%{stroke-dashoffset:157.4;stroke-opacity:1;}24.5%{stroke-dashoffset:99.1;stroke-opacity:1;}26.25%{stroke-dashoffset:57.4;stroke-opacity:1;}28%{stroke-dashoffset:29.4;stroke-opacity:1;}29.75%{stroke-dashoffset:12.4;stroke-opacity:1;}31.5%{stroke-dashoffset:3.7;stroke-opacity:1;}33.25%{stroke-dashoffset:0.5;stroke-opacity:1;}35%{stroke-dashoffset:0;stroke-opacity:1;}66%{stroke-dashoffset:0;stroke-opacity:1;}67.5%{stroke-dashoffset:-0.5;stroke-opacity:1;}69%{stroke-dashoffset:-3.7;stroke-opacity:1;}70.5%{stroke-dashoffset:-12.4;stroke-opacity:1;}72%{stroke-dashoffset:-29.4;stroke-opacity:1;}73.5%{stroke-dashoffset:-57.4;stroke-opacity:1;}75%{stroke-dashoffset:-99.1;stroke-opacity:1;}76.5%{stroke-dashoffset:-157.4;stroke-opacity:1;}78%{stroke-dashoffset:-235;stroke-opacity:1;}79.5%{stroke-dashoffset:-312.6;stroke-opacity:1;}81%{stroke-dashoffset:-370.9;stroke-opacity:1;}82.5%{stroke-dashoffset:-412.6;stroke-opacity:1;}84%{stroke-dashoffset:-440.6;stroke-opacity:1;}85.5%{stroke-dashoffset:-457.6;stroke-opacity:1;}87%{stroke-dashoffset:-466.3;stroke-opacity:1;}88.5%{stroke-dashoffset:-469.5;stroke-opacity:1;}90%{stroke-dashoffset:-470;stroke-opacity:0;}100%{stroke-dashoffset:-470;stroke-opacity:0;}}
