@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   X,
   Cpu,
@@ -8,17 +9,33 @@ import {
   ExternalLink,
   Check,
   Zap,
+  Sparkles,
 } from 'lucide-react';
+import { useMochiConfig } from '../../hooks/useMochiConfig';
+import { MochiCustomizationPanel } from './MochiCustomizationPanel';
+
+const MochiCanvas = dynamic(
+  () => import('./MochiCanvas').then((m) => m.MochiCanvas),
+  { ssr: false },
+);
 
 interface AiConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
   quotaWarning?: boolean;
+  initialTab?: 'engine' | 'mochi';
 }
 
 type AiProvider = 'system' | 'local' | 'huggingface' | 'gemini' | 'groq';
 
-export function AiConfigModal({ isOpen, onClose, quotaWarning }: AiConfigModalProps) {
+export function AiConfigModal({
+  isOpen,
+  onClose,
+  quotaWarning,
+  initialTab = 'engine',
+}: AiConfigModalProps) {
+  const [activeTab, setActiveTab] = useState<'engine' | 'mochi'>(initialTab);
+  const { config: mochiConfig, updateConfig, applyPreset, resetConfig } = useMochiConfig();
   const [provider, setProvider] = useState<AiProvider>(() => {
     if (typeof window === 'undefined') return 'system';
     const saved = localStorage.getItem('northstar_ai_provider');
@@ -54,17 +71,17 @@ export function AiConfigModal({ isOpen, onClose, quotaWarning }: AiConfigModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 transition-all">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 transition-all">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-              <Cpu className="w-5 h-5" />
+              {activeTab === 'mochi' ? <Sparkles className="w-5 h-5" /> : <Cpu className="w-5 h-5" />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">AI Engine & Model Settings</h2>
-              <p className="text-xs text-slate-500">Configure free open-source models, local AI, or custom API keys</p>
+              <h2 className="text-base font-bold text-slate-900">AI Engine & Mochi Studio</h2>
+              <p className="text-xs text-slate-500">Customize your AI model, API keys, fur colors, lighting & scenes</p>
             </div>
           </div>
           <button
@@ -74,6 +91,54 @@ export function AiConfigModal({ isOpen, onClose, quotaWarning }: AiConfigModalPr
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Tab Bar */}
+        <div className="mt-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('engine')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              activeTab === 'engine'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            AI Engine & Keys
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('mochi')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              activeTab === 'mochi'
+                ? 'bg-white text-purple-700 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Mochi 3D & Colors
+          </button>
+        </div>
+
+        <div className="mt-4 flex-1 overflow-y-auto pr-1">
+          {activeTab === 'mochi' ? (
+            <div className="space-y-4">
+              <div className="relative h-48 w-full overflow-hidden rounded-3xl border border-slate-200 bg-linear-to-b from-purple-50 to-pink-50">
+                <MochiCanvas
+                  config={mochiConfig}
+                  mood="happy"
+                  className="h-full w-full"
+                  showHint
+                />
+              </div>
+              <MochiCustomizationPanel
+                config={mochiConfig}
+                onUpdate={updateConfig}
+                onApplyPreset={applyPreset}
+                onReset={resetConfig}
+                compact
+              />
+            </div>
+          ) : (
+            <>
 
         {/* Quota Banner */}
         {quotaWarning && (
@@ -216,6 +281,9 @@ export function AiConfigModal({ isOpen, onClose, quotaWarning }: AiConfigModalPr
             </p>
           </div>
         )}
+            </>
+          )}
+        </div>
 
         {/* Actions */}
         <div className="mt-6 flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
