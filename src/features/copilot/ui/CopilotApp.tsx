@@ -22,12 +22,15 @@ import {
   MicOff,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { useCopilotOrchestrator } from '../hooks/useCopilotOrchestrator';
 import { CopilotOrb } from './components/CopilotOrb';
 import { CopilotPromptBox } from './components/CopilotPromptBox';
 import { AiConfigModal } from './components/AiConfigModal';
 
 export function CopilotApp() {
+  const { user } = useAuthSession();
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [configModalTab, setConfigModalTab] = useState<'engine' | 'mochi'>('engine');
   const [quotaWarning] = useState(false);
@@ -144,7 +147,7 @@ export function CopilotApp() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-[#FAFBFD] text-slate-800 font-sans overflow-hidden select-none">
+    <div className="flex h-[calc(100dvh-56px)] min-h-[540px] w-full bg-[#FAFBFD] text-slate-800 font-sans overflow-hidden select-none">
       <style jsx global>{`
         @keyframes orbFloating {
           0%, 100% { transform: translateY(0px) scale(1); }
@@ -273,9 +276,10 @@ export function CopilotApp() {
         </header>
 
         {/* Center Workspace */}
-        <main className="flex-1 overflow-y-auto px-4 py-6">
+        <main className="flex-1 overflow-y-auto px-4 py-4">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center max-w-3xl mx-auto">
+            <div className="flex min-h-full w-full flex-col items-center">
+              <div className="my-auto flex w-full max-w-3xl flex-col items-center py-2">
               <CopilotOrb
                 show={showOrb}
                 mood={mochiMood}
@@ -288,14 +292,14 @@ export function CopilotApp() {
               />
 
               <div
-                className={`text-center mb-8 space-y-1 transition-all duration-700 ease-out delay-100 ${
+                className={`text-center mb-5 space-y-0.5 transition-all duration-700 ease-out delay-100 ${
                   showHeading ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
                 }`}
               >
-                <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
-                  {greeting}, Jason
+                <h1 className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight">
+                  {greeting}, {firstName}
                 </h1>
-                <p className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-800">
+                <p className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-800">
                 What&apos;s on{' '}
                 <span className="text-transparent bg-clip-text bg-linear-to-r from-purple-600 via-pink-500 to-purple-600 font-bold">
                   your mind?
@@ -315,14 +319,14 @@ export function CopilotApp() {
 
               <div className="w-full">
                 <p
-                  className={`text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-3 px-1 transition-all duration-700 ${
+                  className={`text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-2.5 px-1 transition-all duration-700 ${
                     showCards ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
                   }`}
                 >
                   GET STARTED WITH AN EXAMPLE BELOW
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {exampleCards.map((item, index) => {
                     const Icon = item.icon;
                     return (
@@ -330,7 +334,7 @@ export function CopilotApp() {
                         key={index}
                         onClick={() => handleSendMessage(item.title)}
                         style={{ transitionDelay: `${index * 110 + 200}ms` }}
-                        className={`group bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between h-36 cursor-pointer hover:border-purple-300 hover:shadow-md hover:-translate-y-1 transition-all duration-700 ease-out ${
+                        className={`group bg-white rounded-2xl border border-slate-200/80 p-3.5 flex flex-col justify-between h-28 cursor-pointer hover:border-purple-300 hover:shadow-md hover:-translate-y-1 transition-all duration-700 ease-out ${
                           showCards ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
                         }`}
                       >
@@ -349,6 +353,7 @@ export function CopilotApp() {
                     );
                   })}
                 </div>
+              </div>
               </div>
             </div>
           ) : (
