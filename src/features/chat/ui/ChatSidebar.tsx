@@ -24,10 +24,13 @@ interface ChatSidebarProps {
   onlineMembers: OnlineMember[];
   onSelectChannel: (channel: Channel) => void;
   onOpenAddFriend: () => void;
+  onOpenCreateChannel?: () => void;
   isLoadingChannels: boolean;
   isConnected: boolean;
   userName: string;
   userInitials: string;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export function ChatSidebar({
@@ -37,12 +40,16 @@ export function ChatSidebar({
   onlineMembers,
   onSelectChannel,
   onOpenAddFriend,
+  onOpenCreateChannel,
   isLoadingChannels,
   isConnected,
   userName,
   userInitials,
+  mobileOpen = false,
+  onCloseMobile,
 }: ChatSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [spaceFilter, setSpaceFilter] = useState<'all' | 'channels' | 'direct'>('all');
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -80,10 +87,21 @@ export function ChatSidebar({
   const isActiveChannel = (channel: Channel) =>
     currentChannel?.id === channel.id;
 
+  const handleSelect = (channel: Channel) => {
+    onSelectChannel(channel);
+    onCloseMobile?.();
+  };
+
   return (
-    <>
+    <div
+      className={`${
+        mobileOpen
+          ? 'fixed inset-y-14 left-0 z-40 flex shadow-2xl md:static md:inset-auto md:z-auto md:shadow-none'
+          : 'hidden md:flex'
+      } h-full shrink-0`}
+    >
       {/* Workspace icon rail */}
-      <aside className="flex w-15 shrink-0 flex-col items-center gap-4 border-r border-slate-200/80 bg-white/90 py-4 backdrop-blur-xl sm:w-17 dark:border-slate-800 dark:bg-slate-950">
+      <aside className="flex w-14 shrink-0 flex-col items-center gap-4 border-r border-slate-200/80 bg-white/95 py-4 backdrop-blur-xl sm:w-16 dark:border-slate-800 dark:bg-slate-950">
         <button
           type="button"
           title="Campus Workspace"
@@ -98,31 +116,55 @@ export function ChatSidebar({
         <div className="flex w-full flex-1 flex-col items-center gap-3 px-2">
           <button
             type="button"
-            title="Home"
-            aria-label="Home"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+            title="All spaces"
+            aria-label="All spaces"
+            onClick={() => setSpaceFilter('all')}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              spaceFilter === 'all'
+                ? 'bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
           >
             <Home className="h-5 w-5" />
           </button>
 
           <button
             type="button"
-            title="People"
-            aria-label="People"
-            onClick={onOpenAddFriend}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-300"
+            title="Channels only"
+            aria-label="Channels only"
+            onClick={() => setSpaceFilter('channels')}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              spaceFilter === 'channels'
+                ? 'bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
           >
-            <Users className="h-5 w-5" />
+            <Hash className="h-5 w-5" />
           </button>
 
           <button
             type="button"
-            title="Messages"
-            aria-label="Messages"
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20"
+            title="Direct messages"
+            aria-label="Direct messages"
+            onClick={() => setSpaceFilter('direct')}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              spaceFilter === 'direct'
+                ? 'bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
           >
             <MessageCircle className="h-5 w-5" />
             <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 dark:border-slate-950" />
+          </button>
+
+          <button
+            type="button"
+            title="Add Friend"
+            aria-label="Add Friend"
+            onClick={onOpenAddFriend}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-300"
+          >
+            <Users className="h-5 w-5" />
           </button>
         </div>
 
@@ -209,8 +251,9 @@ export function ChatSidebar({
         </button>
 
         {/* Scrollable lists */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-4">
           {/* Direct messages */}
+          {spaceFilter !== 'channels' && (
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
               <h2 className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500 dark:text-slate-400">
@@ -238,7 +281,7 @@ export function ChatSidebar({
                     <button
                       key={dm.id}
                       type="button"
-                      onClick={() => onSelectChannel(dm)}
+                      onClick={() => handleSelect(dm)}
                       aria-current={active ? 'page' : undefined}
                       className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition ${
                         active
@@ -283,14 +326,28 @@ export function ChatSidebar({
               )}
             </div>
           </section>
+          )}
 
           {/* Campus channels */}
+          {spaceFilter !== 'direct' && (
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
               <h2 className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500 dark:text-slate-400">
                 Campus channels
               </h2>
-              <Hash className="h-3.5 w-3.5 text-slate-400" />
+              {onOpenCreateChannel ? (
+                <button
+                  type="button"
+                  onClick={onOpenCreateChannel}
+                  title="Create channel"
+                  aria-label="Create channel"
+                  className="rounded-md p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-slate-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <Hash className="h-3.5 w-3.5 text-slate-400" />
+              )}
             </div>
 
             <div className="space-y-1">
@@ -313,7 +370,7 @@ export function ChatSidebar({
                     <button
                       key={channel.id}
                       type="button"
-                      onClick={() => onSelectChannel(channel)}
+                      onClick={() => handleSelect(channel)}
                       aria-current={active ? 'page' : undefined}
                       className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left text-xs transition ${
                         active
@@ -344,6 +401,7 @@ export function ChatSidebar({
               )}
             </div>
           </section>
+          )}
         </div>
 
         {/* Signed-in user */}
@@ -377,6 +435,6 @@ export function ChatSidebar({
           </div>
         </div>
       </aside>
-    </>
+    </div>
   );
 }

@@ -20,10 +20,10 @@ export interface ChatMessage {
   senderId: string;
   senderName: string;
   fileUrl?: string | null;
-  fileType?: 'IMAGE' | 'PDF' | 'DOCUMENT' | string | null;
+  fileType?: 'IMAGE' | 'PDF' | 'DOCUMENT' | 'AUDIO' | string | null;
   fileName?: string | null;
   fileSize?: number | null;
   createdAt: string;
-  isDeleted?: boolean; // <-- ADD THIS
+  isDeleted?: boolean;
   isEdited?: boolean;
 }
