@@ -59,6 +59,7 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   // 3. Resolve Current App Name for Top Breadcrumb
   const currentApp =
+    pathname.startsWith('/copilot') ? 'Mochi AI Copilot' :
     pathname.startsWith('/academics') ? 'Academics & Drive' :
     pathname.startsWith('/freelance') ? 'Freelance Hub' :
     pathname.startsWith('/chat') ? 'Campus Chat' :

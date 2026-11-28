@@ -78,7 +78,7 @@ export function CopilotOrb({
           config.environment === 'transparent'
             ? 'bg-linear-to-b from-purple-50/70 via-white/80 to-pink-50/70 backdrop-blur-md'
             : 'bg-slate-950/90'
-        } ${compact ? 'h-24 w-28' : 'h-48 w-64 sm:h-52 sm:w-72'}`}
+        } ${compact ? 'h-20 w-24' : 'h-40 w-52 sm:h-44 sm:w-60'}`}
       >
         <MochiCanvas
           config={config}
@@ -86,7 +86,7 @@ export function CopilotOrb({
           audioLevel={audioLevel}
           boopTrigger={boopTrigger}
           className="h-full w-full"
-          showHint={!compact}
+          showHint={false}
         />
 
         {onCustomize && !compact && (

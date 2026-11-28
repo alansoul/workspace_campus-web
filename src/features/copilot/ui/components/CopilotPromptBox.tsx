@@ -26,7 +26,7 @@ export function CopilotPromptBox({
 }: CopilotPromptBoxProps) {
   return (
     <div
-      className={`w-full bg-white rounded-3xl border border-slate-200/90 shadow-[0_10px_35px_-8px_rgba(15,23,42,0.06)] p-5 mb-10 transition-all duration-700 ease-out focus-within:border-purple-300 focus-within:shadow-[0_14px_45px_-8px_rgba(168,85,247,0.12)] ${
+      className={`w-full bg-white rounded-3xl border border-slate-200/90 shadow-[0_10px_35px_-8px_rgba(15,23,42,0.06)] p-4 mb-5 transition-all duration-700 ease-out focus-within:border-purple-300 focus-within:shadow-[0_14px_45px_-8px_rgba(168,85,247,0.12)] ${
         show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
       }`}
     >
@@ -34,7 +34,7 @@ export function CopilotPromptBox({
         <Sparkles className="w-4 h-4 text-purple-400 mt-1 shrink-0 animate-pulse" />
         <div className="relative w-full">
           <textarea
-            rows={3}
+            rows={2}
             value={inputPrompt}
             onChange={(e) => setInputPrompt(e.target.value)}
             onKeyDown={(e) => {

@@ -186,8 +186,8 @@ export function MochiCanvas({
         controls.target.set(deskX, targetY, deskZ);
         camera.position.set(
           deskX,
-          targetY + 0.38 * s,
-          deskZ + (envId === 'transparent' ? 4.9 : 6.1) * s * zoomAdjust,
+          targetY + 0.30 * s,
+          deskZ + (envId === 'transparent' ? 6.4 : 6.2) * s * zoomAdjust,
         );
         controls.minDistance = 2.4 * s;
         controls.maxDistance = 14.0 * s * zoomAdjust;
