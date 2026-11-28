@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Script from 'next/script';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { useDomainResolver } from '../hooks/useDomainResolver';
@@ -361,6 +362,14 @@ export function ModernAuthCard({ initialMode = 'signin' }: ModernAuthCardProps) 
 
   return (
     <AuthBackground mode={mode}>
+      <Script
+        id="cf-turnstile-api"
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        strategy="afterInteractive"
+        onReady={() => {
+          window.dispatchEvent(new Event('cf-turnstile-ready'));
+        }}
+      />
       <div className="w-full max-w-[432px] shrink-0 overflow-hidden rounded-[26px] border border-white/80 bg-white/75 shadow-[0_20px_60px_rgba(71,102,190,0.16)] backdrop-blur-2xl">
         <div className="flex flex-col gap-3.5 bg-white/35 p-5 sm:p-6">
           <div className="space-y-3">
