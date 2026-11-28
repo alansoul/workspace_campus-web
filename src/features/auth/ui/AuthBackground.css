@@ -148,83 +148,96 @@
 .auth-sky__header {
   position: absolute;
   z-index: 2;
-  top: 20px;
-  right: clamp(20px, 4.2vw, 68px);
-  left: clamp(20px, 4.2vw, 68px);
+  top: 18px;
+  right: clamp(16px, 4vw, 56px);
+  left: clamp(16px, 4vw, 56px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
 }
 
 .auth-sky__brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  color: #111b3a;
+  padding: 6px 14px 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 8px 24px rgba(71, 102, 190, 0.08);
+  backdrop-filter: blur(16px);
+  color: #0f172a;
   text-decoration: none;
+  transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
-.auth-sky__brand-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 13px;
-  color: white;
-  font-size: 27px;
-  line-height: 1;
-  background: linear-gradient(135deg, #22d3ee 0%, #4385ff 52%, #7955ff 100%);
-  box-shadow: 0 7px 16px rgba(59, 130, 246, 0.22);
+.auth-sky__brand:hover {
+  background: rgba(255, 255, 255, 0.82);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(71, 102, 190, 0.13);
 }
 
 .auth-sky__brand-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 14.5px;
+  letter-spacing: -0.02em;
 }
 
 .auth-sky__brand-copy strong {
-  font-size: 15px;
-  font-weight: 750;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  color: #0f172a;
 }
 
-.auth-sky__brand-copy span,
-.auth-sky__header-action > span {
-  color: #64769c;
-  font-size: 12px;
+.auth-sky__brand-copy span {
+  font-weight: 500;
+  color: #475569;
+  font-size: 14.5px;
 }
 
 .auth-sky__header-action {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex: 0 0 auto;
 }
 
-.auth-sky__header-action a {
+.auth-sky__home-link,
+.auth-sky__switch-link {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
-  padding: 0 17px;
+  gap: 6px;
+  padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 999px;
-  color: #0757d5;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 5px 18px rgba(69, 120, 210, 0.08);
-  font-size: 12px;
-  font-weight: 650;
+  backdrop-filter: blur(16px);
+  font-size: 12.5px;
+  font-weight: 600;
   text-decoration: none;
-  transition: background 180ms ease, transform 180ms ease;
+  transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
-.auth-sky__header-action a:hover {
+.auth-sky__home-link {
+  color: #334155;
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: 0 6px 18px rgba(71, 102, 190, 0.07);
+}
+
+.auth-sky__switch-link {
+  color: #0b57d0;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 18px rgba(71, 102, 190, 0.1);
+}
+
+.auth-sky__home-link:hover,
+.auth-sky__switch-link:hover {
   transform: translateY(-1px);
-  background: white;
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .auth-sky__content {
@@ -248,11 +261,6 @@
     padding-top: 64px;
     padding-bottom: 10px;
   }
-
-  .auth-sky__brand-icon {
-    width: 36px;
-    height: 36px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -272,26 +280,23 @@
   }
 
   .auth-sky__brand {
-    gap: 9px;
+    gap: 8px;
+    padding: 5px 12px 5px 6px;
   }
 
-  .auth-sky__brand-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
-    font-size: 23px;
-  }
-
-  .auth-sky__brand-copy strong {
+  .auth-sky__brand-copy {
     font-size: 13px;
   }
 
-  .auth-sky__brand-copy span,
-  .auth-sky__header-action > span {
+  .auth-sky__brand-copy span {
     display: none;
   }
 
-  .auth-sky__header-action a {
+  .auth-sky__home-link {
+    display: none;
+  }
+
+  .auth-sky__switch-link {
     min-height: 34px;
     padding: 0 13px;
     font-size: 12px;
