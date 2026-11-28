@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
 
 type TurnstileWidgetId = string;
@@ -43,6 +43,7 @@ export function TurnstileWidget({
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
+  const [widgetError, setWidgetError] = useState(false);
 
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
@@ -62,9 +63,15 @@ export function TurnstileWidget({
       sitekey,
       action,
       theme: 'light',
-      callback: (token: string) => onTokenChangeRef.current(token),
+      callback: (token: string) => {
+        setWidgetError(false);
+        onTokenChangeRef.current(token);
+      },
       'expired-callback': () => onTokenChangeRef.current(''),
-      'error-callback': () => onTokenChangeRef.current(''),
+      'error-callback': () => {
+        setWidgetError(true);
+        onTokenChangeRef.current('');
+      },
     });
   }, [action, sitekey]);
 
@@ -93,6 +100,11 @@ export function TurnstileWidget({
         onReady={renderWidget}
       />
       <div ref={containerRef} className="min-h-[65px]" />
+      {widgetError && (
+        <p className="mt-1.5 text-center text-[11px] font-medium text-amber-700">
+          Security check could not load on this hostname. Use the primary app domain or verify Turnstile allowed hostnames.
+        </p>
+      )}
     </div>
   );
 }
