@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { CopilotMessage, ExampleStarter } from '../types/copilot.types';
+import { MochiMood } from '../types/mochi.types';
+import { inferMochiMoodFromText } from '../utils/mochi-settings';
 import { copilotService } from '../services/copilot.service';
 import {
   GraduationCap,
@@ -27,6 +29,12 @@ export function useCopilotOrchestrator() {
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [expandedThoughtId, setExpandedThoughtId] = useState<string | null>(null);
+  const [mochiMood, setMochiMood] = useState<MochiMood>('idle');
+  const [audioLevel, setAudioLevel] = useState<number>(0);
+  const [boopTrigger, setBoopTrigger] = useState<number>(0);
+  const [isListeningVoice, setIsListeningVoice] = useState<boolean>(false);
+
+  const moodTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Entrance animation flags
   const [showShell, setShowShell] = useState<boolean>(false);
@@ -74,6 +82,33 @@ export function useCopilotOrchestrator() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isProcessing]);
+
+  useEffect(() => {
+    return () => {
+      if (moodTimeoutRef.current) clearTimeout(moodTimeoutRef.current);
+    };
+  }, []);
+
+  const derivedMochiMood: MochiMood = isListeningVoice
+    ? 'listening'
+    : isProcessing
+      ? 'thinking'
+      : inputPrompt.trim().length > 2
+        ? inferMochiMoodFromText(inputPrompt)
+        : mochiMood;
+
+  const pulseSpeakingMood = useCallback((nextMood: MochiMood) => {
+    if (moodTimeoutRef.current) clearTimeout(moodTimeoutRef.current);
+    setMochiMood(nextMood);
+    if (nextMood === 'happy') {
+      setBoopTrigger((c) => c + 1);
+    }
+    setAudioLevel(0.65);
+    moodTimeoutRef.current = setTimeout(() => {
+      setAudioLevel(0);
+      setMochiMood('idle');
+    }, 3200);
+  }, []);
 
   const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend || inputPrompt).trim();
@@ -126,6 +161,7 @@ export function useCopilotOrchestrator() {
             : m
         )
       );
+      pulseSpeakingMood(inferMochiMoodFromText(query, result.content));
     } catch {
       setMessages((prev) =>
         prev.map((m) =>
@@ -138,6 +174,7 @@ export function useCopilotOrchestrator() {
             : m
         )
       );
+      pulseSpeakingMood('alert');
     } finally {
       setIsProcessing(false);
     }
@@ -181,6 +218,12 @@ export function useCopilotOrchestrator() {
     isProcessing,
     expandedThoughtId,
     setExpandedThoughtId,
+    mochiMood: derivedMochiMood,
+    audioLevel,
+    setAudioLevel,
+    boopTrigger,
+    isListeningVoice,
+    setIsListeningVoice,
     showShell,
     showOrb,
     showHeading,

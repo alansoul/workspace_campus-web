@@ -3,8 +3,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { useMochiConfig } from '@/features/copilot/hooks/useMochiConfig';
+import { MochiCustomizationPanel } from '@/features/copilot/ui/components/MochiCustomizationPanel';
 import { axiosInstance } from '@/lib/api';
 import { toast } from 'sonner';
 import {
@@ -15,12 +18,27 @@ import {
   ArrowLeft,
   Mail,
   Building2,
+  Sparkles,
 } from 'lucide-react';
+
+const MochiCanvas = dynamic(
+  () =>
+    import('@/features/copilot/ui/components/MochiCanvas').then(
+      (m) => m.MochiCanvas,
+    ),
+  { ssr: false },
+);
 
 export default function SettingsPage() {
   const { user, refreshSession, isLoading } = useAuthSession();
   const router = useRouter();
   const [isUnlinking, setIsUnlinking] = useState(false);
+  const {
+    config: mochiConfig,
+    updateConfig: updateMochiConfig,
+    applyPreset: applyMochiPreset,
+    resetConfig: resetMochiConfig,
+  } = useMochiConfig();
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -87,7 +105,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#F8FAFD] p-6 md:p-10 font-['Google_Sans',sans-serif]">
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard"
@@ -100,6 +118,57 @@ export default function SettingsPage() {
             <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
           </div>
         </div>
+
+        {/* Mochi AI Companion Customization Studio */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-purple-600" /> AI Mochi-Puff Companion & Appearance
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Customize coat colors, fur grooming, shaders, studio lighting, and prompt reactions synced to Copilot.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateMochiConfig({ enabled: !mochiConfig.enabled })}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                  mochiConfig.enabled
+                    ? 'bg-purple-600 text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {mochiConfig.enabled ? '3D Mochi Enabled' : 'Minimal Orb Mode'}
+              </button>
+              <Link
+                href="/copilot"
+                className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Open Copilot
+              </Link>
+            </div>
+          </div>
+
+          {mochiConfig.enabled && (
+            <div className="relative h-64 w-full overflow-hidden rounded-3xl border border-slate-200 bg-linear-to-b from-purple-50/70 via-white to-pink-50/70">
+              <MochiCanvas
+                config={mochiConfig}
+                mood="happy"
+                className="h-full w-full"
+                showHint
+              />
+            </div>
+          )}
+
+          <MochiCustomizationPanel
+            config={mochiConfig}
+            onUpdate={updateMochiConfig}
+            onApplyPreset={applyMochiPreset}
+            onReset={resetMochiConfig}
+          />
+        </section>
 
         {/* Account card */}
         <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
