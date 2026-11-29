@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { RefreshCw, Sparkles } from 'lucide-react';
 import { useAcademicsWorkspace, type BranchCode } from '../hooks/useAcademicsWorkspace';
 import { AcademicsSidebar } from './AcademicsSidebar';
 import { AcademicsHeader } from './AcademicsHeader';
@@ -109,6 +110,7 @@ export function AcademicsApp() {
   } = useAcademicsWorkspace();
 
   const [isSyncing, setIsSyncing] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Persist deleted file IDs in localStorage so deleted cards never reappear on refresh
   const [deletedFileIds, setDeletedFileIds] = useState<string[]>(() => {
@@ -234,11 +236,21 @@ export function AcademicsApp() {
         currentSemester={selectedSemester}
       />
 
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* 3. Left Sticky Navigation Sidebar */}
       <AcademicsSidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         profile={profile}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       {/* 4. Main Workspace Layout */}
@@ -253,6 +265,7 @@ export function AcademicsApp() {
           onBranchChange={(b) => setSelectedBranch(b as BranchCode)}
           selectedSemester={selectedSemester}
           onSemesterChange={setSelectedSemester}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         />
 
         {/* Global Live Search Results Dropdown */}
@@ -470,20 +483,39 @@ export function AcademicsApp() {
           </>
         )}
 
-        {/* Quick Manual Sync Bar */}
-        <div className="px-8 pt-4 pb-0 max-w-7xl mx-auto w-full flex justify-end">
-          <button
-            type="button"
-            onClick={onManualSync}
-            disabled={isSyncing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white hover:text-indigo-600 hover:bg-slate-50 border border-slate-200 rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50"
-          >
-            <span className={isSyncing ? 'animate-spin inline-block' : 'inline-block'}>🔄</span>
-            <span>{isSyncing ? 'Syncing Inbox...' : 'Sync Campus Mail'}</span>
-          </button>
+        {/* Quick Action & Context Strip */}
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-0 sm:px-8">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50/70 px-3 py-1 font-semibold text-indigo-700">
+              {selectedBranch} · Sem {selectedSemester}
+            </span>
+            <span className="rounded-full border border-slate-200/80 bg-white px-2.5 py-1 font-medium text-slate-600">
+              {roomNo}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAiDrawerOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-100"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Ask Mochi AI</span>
+            </button>
+            <button
+              type="button"
+              onClick={onManualSync}
+              disabled={isSyncing}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-indigo-300 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin text-indigo-600' : ''}`} />
+              <span>{isSyncing ? 'Syncing Inbox...' : 'Sync Campus Mail'}</span>
+            </button>
+          </div>
         </div>
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-8">
 
           {/* TAB 1: Timetable */}
           {activeTab === 'timetable' && (
