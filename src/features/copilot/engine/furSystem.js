@@ -7,12 +7,12 @@ import {
   STRAND_VERTEX_SHADER,
   STRAND_FRAGMENT_SHADER
 } from './furShaders.js';
-import { evaluateFollicleMask, evaluateGroomFlow } from './blobCreature.js';
+import { evaluateFollicleMask, evaluateGroomFlow, evaluatePlushZone } from './blobCreature.js';
 
-export const SHELL_COUNT = 64;
-export const WEBGL_SHELL_COUNT = 32;
-export const WEBGL_STRAND_COUNT = 26000;
-export const MAX_STRAND_COUNT = 60000;
+export const SHELL_COUNT = 32;
+export const WEBGL_SHELL_COUNT = 16;
+export const WEBGL_STRAND_COUNT = 6000;
+export const MAX_STRAND_COUNT = 26000;
 
 /**
  * Builds a 20-segment high-resolution hair strand ribbon along Y in [0..1].
@@ -90,6 +90,7 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   shellGeometry.attributes.uv = baseGeometry.attributes.uv;
   shellGeometry.attributes.aFollicleMask = baseGeometry.attributes.aFollicleMask;
   shellGeometry.attributes.aGroomTangent = baseGeometry.attributes.aGroomTangent;
+  shellGeometry.attributes.aPlushZone = baseGeometry.attributes.aPlushZone;
 
   const shellIndices = new Float32Array(SHELL_COUNT);
   for (let i = 0; i < SHELL_COUNT; i++) {
@@ -118,7 +119,7 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   // ---------------------------------------------------------------------------
   // 2. High-Subdivision (20-Segment) GPU-Instanced 3D Tapered Hair Strands
   // ---------------------------------------------------------------------------
-  const templateGeo = createHairBladeTemplateGeometry(20);
+  const templateGeo = createHairBladeTemplateGeometry(10);
   const strandGeometry = new THREE.InstancedBufferGeometry();
   strandGeometry.index = templateGeo.index;
   strandGeometry.attributes.position = templateGeo.attributes.position;
@@ -176,6 +177,7 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   const clumpOffsetArray = new Float32Array(MAX_STRAND_COUNT * 3);
   const strandSeedArray = new Float32Array(MAX_STRAND_COUNT);
   const maskValueArray = new Float32Array(MAX_STRAND_COUNT);
+  const plushZoneArray = new Float32Array(MAX_STRAND_COUNT);
 
   let validCount = 0;
   let prngState = 133742;
@@ -275,6 +277,7 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
 
     strandSeedArray[validCount] = validCount / MAX_STRAND_COUNT;
     maskValueArray[validCount] = mask;
+    plushZoneArray[validCount] = evaluatePlushZone(px, py, pz);
 
     validCount++;
   }
@@ -302,6 +305,10 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   strandGeometry.setAttribute(
     'aMaskValue',
     new THREE.InstancedBufferAttribute(maskValueArray, 1)
+  );
+  strandGeometry.setAttribute(
+    'aPlushZone',
+    new THREE.InstancedBufferAttribute(plushZoneArray, 1)
   );
   const activeMaxStrands = gpuFurEnabled ? MAX_STRAND_COUNT : WEBGL_STRAND_COUNT;
   strandGeometry.instanceCount = Math.floor(activeMaxStrands * initialParams.furDensity);

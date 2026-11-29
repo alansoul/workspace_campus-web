@@ -1,9 +1,4 @@
-export type MochiEnvironmentId =
-  | 'transparent'
-  | 'studio'
-  | 'meadow'
-  | 'highrise'
-  | 'ar';
+export type MochiEnvironmentId = 'transparent' | 'studio' | 'meadow' | 'highrise' | 'ar';
 
 export type MochiMood =
   | 'idle'
@@ -14,17 +9,29 @@ export type MochiMood =
   | 'confused'
   | 'alert';
 
+export type MochiAction =
+  | 'idle'
+  | 'typing_curious'
+  | 'swim_pulse'
+  | 'celebrate_twirl'
+  | 'excited_hop'
+  | 'wave_tentacles'
+  | 'startled_shake'
+  | 'boop';
+
 export interface MochiFurPreset {
   name: string;
+  tag?: string;
   baseColor: string;
   tipColor: string;
   keyColor: string;
   furLength: number;
   furDensity: number;
+  curliness: number;
+  clumping: number;
   roughness: number;
   specular: number;
-  clumping: number;
-  curliness: number;
+  description?: string;
 }
 
 export interface MochiCustomizationConfig {

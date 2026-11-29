@@ -45,7 +45,8 @@ const COMMON_HAIR_BSDF_GLSL = /* glsl */ `
     vec3 hairTangent,
     float h,
     float strandSeed,
-    float combMemory
+    float combMemory,
+    float plushZone
   ) {
     vec3 N = normalize(surfNormal);
     vec3 T = normalize(hairTangent);
@@ -53,10 +54,12 @@ const COMMON_HAIR_BSDF_GLSL = /* glsl */ `
     vec3 L = normalize(uKeyLightDir);
     vec3 Lrim = normalize(uRimLightDir);
 
-    // 1. Root-to-Tip Melanin / Pigment Gradient with per-strand micro-variation
+    // 1. Plush Jellyfish dome vs scalloped collar color zoning
     float rootTipMix = smoothstep(0.05, 0.92, pow(h, 0.82));
-    vec3 strandTint = mix(vec3(0.92), vec3(1.08), fract(strandSeed * 13.37));
-    vec3 albedo = mix(uBaseColor, uTipColor, rootTipMix) * strandTint;
+    vec3 strandTint = mix(vec3(0.94), vec3(1.06), fract(strandSeed * 13.37));
+    vec3 crownColor = mix(mix(uTipColor, vec3(0.98, 0.99, 1.0), 0.35), uTipColor, rootTipMix);
+    vec3 collarColor = mix(uBaseColor, uTipColor, rootTipMix * 0.22);
+    vec3 albedo = mix(crownColor, collarColor, clamp(plushZone, 0.0, 1.0)) * strandTint;
 
     // 2. Follicle Ambient Occlusion (deep warm occlusion near skin roots)
     float follicleAO = mix(0.22, 1.0, pow(clamp(h, 0.0, 1.0), 0.72));
@@ -109,6 +112,7 @@ export const SHELL_VERTEX_SHADER = /* glsl */ `
   attribute float aFollicleMask;
   attribute vec3 aGroomTangent;
   attribute float aShellIndex;
+  attribute float aPlushZone;
 
   uniform sampler2D uPhysicsTex;
   uniform float uFurLength;
@@ -130,6 +134,7 @@ export const SHELL_VERTEX_SHADER = /* glsl */ `
   varying vec3 vSurfNormal;
   varying vec3 vHairTangent;
   varying float vCombMemory;
+  varying float vPlushZone;
 
   vec2 normalToSphericalUV(vec3 n) {
     vec3 d = normalize(n);
@@ -225,6 +230,7 @@ export const SHELL_VERTEX_SHADER = /* glsl */ `
       (gpuDisp * 0.42 + windWave + pointerPush) * 1.55 * pow(max(0.05, h), 0.55)
     );
     vHairTangent = normalize(mat3(modelMatrix) * localHairDir);
+    vPlushZone = aPlushZone;
 
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
   }
@@ -244,6 +250,7 @@ export const SHELL_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vSurfNormal;
   varying vec3 vHairTangent;
   varying float vCombMemory;
+  varying float vPlushZone;
 
   // Continuous 2D Octahedral Surface UV (eliminates 3D Z-plane contour rings and voxel slicing)
   vec2 octahedralUV(vec3 n) {
@@ -308,7 +315,8 @@ export const SHELL_FRAGMENT_SHADER = /* glsl */ `
       vHairTangent,
       vLayerHeight,
       rand.x,
-      vCombMemory
+      vCombMemory,
+      vPlushZone
     );
 
     gl_FragColor = vec4(color, 1.0);
@@ -322,6 +330,7 @@ export const STRAND_VERTEX_SHADER = /* glsl */ `
   attribute vec3 aClumpOffset;
   attribute float aStrandSeed;
   attribute float aMaskValue;
+  attribute float aPlushZone;
 
   uniform sampler2D uPhysicsTex;
   uniform float uFurLength;
@@ -343,6 +352,7 @@ export const STRAND_VERTEX_SHADER = /* glsl */ `
   varying vec3 vSurfNormal;
   varying vec3 vHairTangent;
   varying float vCombMemory;
+  varying float vPlushZone;
 
   vec2 normalToSphericalUV(vec3 n) {
     vec3 d = normalize(n);
@@ -356,6 +366,7 @@ export const STRAND_VERTEX_SHADER = /* glsl */ `
     vHeight = h;
     vRibbonU = position.x; // [-1..1] across ribbon width
     vStrandSeed = aStrandSeed;
+    vPlushZone = aPlushZone;
 
     // Density culling in vertex shader (collapse inactive strands to zero area)
     if (aStrandSeed > uFurDensity || aMaskValue < 0.05) {
@@ -484,6 +495,7 @@ export const STRAND_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vSurfNormal;
   varying vec3 vHairTangent;
   varying float vCombMemory;
+  varying float vPlushZone;
 
   void main() {
     vec3 color = evaluatePhysicalHairShading(
@@ -492,7 +504,8 @@ export const STRAND_FRAGMENT_SHADER = /* glsl */ `
       vHairTangent,
       vHeight,
       vStrandSeed,
-      vCombMemory
+      vCombMemory,
+      vPlushZone
     );
 
     // Cylindrical cross-strand shading across the geometrically tapered 3D ribbon

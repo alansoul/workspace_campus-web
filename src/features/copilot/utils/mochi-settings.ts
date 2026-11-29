@@ -5,10 +5,22 @@ import {
   MochiMood,
 } from '../types/mochi.types';
 
-export const MOCHI_SETTINGS_STORAGE_KEY = 'northstar_mochi_settings_v1';
+export const MOCHI_SETTINGS_STORAGE_KEY = 'northstar_mochi_settings_v2';
 export const MOCHI_SETTINGS_EVENT = 'northstar-mochi-settings-changed';
 
 export const MOCHI_PRESETS: MochiFurPreset[] = [
+  {
+    name: 'Jellyfish Cloud',
+    baseColor: '#8ec8fa',
+    tipColor: '#f7faff',
+    keyColor: '#ffffff',
+    furLength: 0.3,
+    furDensity: 0.88,
+    roughness: 0.72,
+    specular: 0.25,
+    clumping: 0.42,
+    curliness: 0.22,
+  },
   {
     name: 'Sakura Mochi',
     baseColor: '#5e2bff',
@@ -22,6 +34,18 @@ export const MOCHI_PRESETS: MochiFurPreset[] = [
     curliness: 0.23,
   },
   {
+    name: 'Midnight Velvet',
+    baseColor: '#131638',
+    tipColor: '#67e8f9',
+    keyColor: '#e0f2fe',
+    furLength: 0.29,
+    furDensity: 0.88,
+    roughness: 0.72,
+    specular: 0.34,
+    clumping: 0.32,
+    curliness: 0.18,
+  },
+  {
     name: 'Golden Fluff',
     baseColor: '#7c3f14',
     tipColor: '#fde68a',
@@ -32,18 +56,6 @@ export const MOCHI_PRESETS: MochiFurPreset[] = [
     specular: 0.24,
     clumping: 0.64,
     curliness: 0.58,
-  },
-  {
-    name: 'Midnight Velvet',
-    baseColor: '#131638',
-    tipColor: '#67e8f9',
-    keyColor: '#e0f2fe',
-    furLength: 0.29,
-    furDensity: 0.95,
-    roughness: 0.77,
-    specular: 0.24,
-    clumping: 0.44,
-    curliness: 0.15,
   },
   {
     name: 'Matcha Puff',
@@ -112,7 +124,7 @@ export const DEFAULT_MOCHI_CONFIG: MochiCustomizationConfig = {
   lightIntensity: 1.35,
   rimIntensity: 1.35,
   environment: 'transparent',
-  gpuFurEnabled: true,
+  gpuFurEnabled: false,
   reactionSensitivity: 1.0,
   voiceReactivity: true,
 };

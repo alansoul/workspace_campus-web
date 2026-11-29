@@ -1,632 +1,759 @@
-﻿/* eslint-disable */
-// @ts-nocheck
-import * as THREE from 'three';
-
-/**
- * Evaluates the anatomical follicle growth mask at a local position on the blob surface.
- * Returns a float in [0.0, 1.0]:
- * - 0.0 inside eye sockets and mouth recess (prevents hair from poking through eyes/mouth)
- * - Smoothly tapers (0.2 -> 1.0) around the eye rims, nose bridge, and paw pads
- * - Slightly longer/fluffier (1.15) on the cheek tufts, chest fluff, and ear tips
- */
-export function evaluateFollicleMask(x, y, z) {
-  // Left and right eye centers in local space
-  const lx = x + 0.31;
-  const rx = x - 0.31;
-  const ey = y - 0.16;
-  const ez = z - 0.88;
-
-  const distLeftEye = Math.sqrt(lx * lx + ey * ey * 1.1 + ez * ez);
-  const distRightEye = Math.sqrt(rx * rx + ey * ey * 1.1 + ez * ez);
-  const minEyeDist = Math.min(distLeftEye, distRightEye);
-
-  // Tightly match the cornea radius (r < 0.148 = 0), then transition immediately
-  // into short velvety eyelash/brow fuzz (0.28 -> 1.0) so there is NO bald skin ring!
-  if (minEyeDist < 0.145) {
-    return 0.0;
-  }
-  const eyeMask = 0.28 + 0.72 * smoothstep(0.145, 0.25, minEyeDist);
-
-  // Small mask right under the pink nose button & mouth
-  const mx = x / 1.25;
-  const my = (y - 0.04) * 1.4;
-  const mz = z - 0.96;
-  const distMouth = Math.sqrt(mx * mx + my * my + mz * mz);
-  const mouthMask = 0.22 + 0.78 * smoothstep(0.065, 0.16, distMouth);
-
-  // Bottom belly contact pad taper
-  const bottomMask = smoothstep(-1.05, -0.72, y);
-
-  // Extra fluff boost on cheeks and chest tuft
-  const cheekDist = Math.min(
-    Math.hypot(x + 0.56, y - 0.02, z - 0.68),
-    Math.hypot(x - 0.56, y - 0.02, z - 0.68)
-  );
-  const cheekFluff = 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.42, cheekDist));
-
-  return Math.max(0.0, Math.min(1.25, eyeMask * mouthMask * bottomMask * cheekFluff));
-}
-
-/**
- * Computes the biological grooming flow tangent vector on the blob surface.
- * Hairs part naturally from a crown whorl at the top of the head, sweep around
- * the eye sockets, and flow downward with a subtle cheek/belly swirl.
- */
-export function evaluateGroomFlow(x, y, z, nx, ny, nz) {
-  // Base gravity/growth direction from crown (0, 1.05, 0.1)
-  let fx = x * 0.25;
-  let fy = -0.85;
-  let fz = (z - 0.15) * 0.25;
-
-  // Sweep tangentially around the left and right eyes like real facial fur
-  const eyeCenters = [
-    [-0.33, 0.17, 0.86],
-    [0.33, 0.17, 0.86]
-  ];
-  for (let i = 0; i < 2; i++) {
-    const [ex, ey, ez] = eyeCenters[i];
-    const dx = x - ex;
-    const dy = y - ey;
-    const dz = z - ez;
-    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-5;
-    if (d < 0.48) {
-      const influence = (1.0 - d / 0.48) * 0.85;
-      fx += (dx / d) * influence;
-      fy += (dy / d) * influence * 0.6;
-      fz += (dz / d) * influence * 0.3;
-    }
-  }
-
-  // Project onto the tangent plane orthogonal to surface normal N
-  const dotFN = fx * nx + fy * ny + fz * nz;
-  let tx = fx - dotFN * nx;
-  let ty = fy - dotFN * ny;
-  let tz = fz - dotFN * nz;
-  const len = Math.sqrt(tx * tx + ty * ty + tz * tz);
-  if (len > 1e-5) {
-    tx /= len;
-    ty /= len;
-    tz /= len;
-  } else {
-    tx = 1.0;
-    ty = 0.0;
-    tz = 0.0;
-  }
-  return [tx, ty, tz];
-}
+﻿import * as THREE from 'three';
 
 function smoothstep(edge0, edge1, x) {
-  const t = Math.max(0.0, Math.min(1.0, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3.0 - 2.0 * t);
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 /**
- * Sculpt a unit sphere vertex into our cute "Mochi-Puff" blob creature with
- * chubby pear cheeks, perky ears, stubby side arms, and recessed eye sockets.
+ * Computes plushy Jellyfish dome vs 7-lobe scalloped collar + crown-spot coloring zone.
+ * Returns 0.0 on the snowy white dome top, soft spotted patches on the crown,
+ * and 1.0 across the scalloped sky-blue lower collar.
  */
-function sculptBlobPosition(u, v, w) {
-  let x = u;
-  let y = v;
-  let z = w;
+export function evaluatePlushZone(x, y, z) {
+  const rHoriz = Math.hypot(x, z);
+  const theta = Math.atan2(z, x);
+  const scallopWave = Math.cos(theta * 7.0) * 0.045;
+  const collarBlend = smoothstep(0.08 + scallopWave, -0.18 + scallopWave, y);
 
-  // 1. Pear/Mochi silhouette: chubby lower cheeks & belly, slightly tapered crown
-  const bellyWidth = 1.0 + 0.22 * Math.exp(-Math.pow((y + 0.24) / 0.55, 2.0));
-  const cheekPuff = 1.0 + 0.14 * Math.exp(-Math.pow((y + 0.05) / 0.38, 2.0)) * Math.max(0, z);
-  x *= bellyWidth * cheekPuff;
-  z *= (0.94 + 0.12 * Math.exp(-Math.pow((y + 0.22) / 0.6, 2.0)));
-  y *= 0.96;
+  // Organic scattered pastel sky-blue spots across upper snowy dome (avoiding face front center)
+  const frontFaceClear = smoothstep(0.42, 0.72, Math.hypot(x, y - 0.04)) + smoothstep(0.55, 0.25, z);
+  const spotField =
+    Math.sin(x * 7.4 + 0.8) * Math.cos(z * 6.9 - 0.5) * Math.sin(y * 8.2 + 1.1) +
+    0.45 * Math.cos(x * 11.2 - z * 9.8 + y * 5.0);
+  const domeMask = smoothstep(0.10, 0.36, y);
+  const spots = smoothstep(0.46, 0.78, spotField) * domeMask * Math.min(1.0, frontFaceClear) * 0.88;
 
-  // Slightly flatten the base so Mochi-Puff sits cozily on the ground
-  if (y < -0.55) {
-    const t = (-0.55 - y) / 0.45;
-    y = -0.55 - Math.tanh(t * 1.15) * 0.32;
-  }
-
-  // 2. Perky sculptural ears on top-left and top-right
-  const leftEarDir = normalize3(-0.46, 0.86, 0.06);
-  const rightEarDir = normalize3(0.46, 0.86, 0.06);
-  const dotLEar = Math.max(0.0, u * leftEarDir[0] + v * leftEarDir[1] + w * leftEarDir[2]);
-  const dotREar = Math.max(0.0, u * rightEarDir[0] + v * rightEarDir[1] + w * rightEarDir[2]);
-  const earProfile = Math.pow(Math.max(dotLEar, dotREar), 14.0) * 0.44;
-  x += u * earProfile * 0.75;
-  y += v * earProfile * 1.15;
-  z += w * earProfile * 0.55;
-
-  // 3. Cute stubby side nubbins (little arms)
-  const leftArmDir = normalize3(-0.94, -0.08, 0.28);
-  const rightArmDir = normalize3(0.94, -0.08, 0.28);
-  const dotLArm = Math.max(0.0, u * leftArmDir[0] + v * leftArmDir[1] + w * leftArmDir[2]);
-  const dotRArm = Math.max(0.0, u * rightArmDir[0] + v * rightArmDir[1] + w * rightArmDir[2]);
-  const armProfile = Math.pow(Math.max(dotLArm, dotRArm), 18.0) * 0.24;
-  x += u * armProfile * 1.1;
-  y += v * armProfile * 0.6;
-  z += w * armProfile * 0.9;
-
-  // 4. Subtle anatomical eye socket indentation so the glossy eyes sit nested inside the plush fur
-  const lx = x + 0.33;
-  const rx = x - 0.33;
-  const ey = y - 0.17;
-  const ez = z - 0.86;
-  const dEye = Math.min(
-    Math.sqrt(lx * lx + ey * ey + ez * ez),
-    Math.sqrt(rx * rx + ey * ey + ez * ez)
-  );
-  if (dEye < 0.32) {
-    const indent = (1.0 - smoothstep(0.0, 0.32, dEye)) * 0.065;
-    z -= indent;
-  }
-
-  return [x, y, z];
+  const baseLower = smoothstep(0.32, 0.88, rHoriz) * smoothstep(0.16, -0.08, y) * 0.45;
+  return Math.max(collarBlend, Math.max(spots, baseLower));
 }
 
-function normalize3(x, y, z) {
-  const l = Math.sqrt(x * x + y * y + z * z) || 1.0;
-  return [x / l, y / l, z / l];
+export function evaluateFollicleMask(x, y, z) {
+  const isFront = z > 0.48 ? 1.0 : 0.0;
+  const eyeLeft = Math.hypot(x + 0.31, y - 0.06);
+  const eyeRight = Math.hypot(x - 0.31, y - 0.06);
+  const mouthDist = Math.hypot(x * 1.15, (y - 0.01) * 1.9);
+
+  // Sparse short plush velvet directly around eyes & tiny chestnut smile so expressions stay sharp
+  const eyeCutLeft = smoothstep(0.095, 0.20, eyeLeft);
+  const eyeCutRight = smoothstep(0.095, 0.20, eyeRight);
+  const mouthCut = smoothstep(0.075, 0.16, mouthDist);
+  const faceMask = 1.0 - isFront * (1.0 - Math.min(eyeCutLeft, eyeCutRight, mouthCut));
+
+  // Slightly shorter pile underneath the flat tentacle base
+  const bottomMask = smoothstep(-0.56, -0.28, y) * 0.58 + 0.42;
+  return Math.max(0.08, Math.min(1.0, faceMask * bottomMask));
+}
+
+export function evaluateGroomFlow(x, y, z, nx, ny, nz) {
+  const len = Math.hypot(x, y, z) || 1.0;
+  let gx = x / len;
+  let gy = y / len;
+  let gz = z / len;
+
+  // Soft downward plush drape over the jellyfish dome & scalloped bell rim
+  gy -= 0.42;
+  gx *= 0.85;
+  gz *= 0.85;
+
+  const dotGN = gx * nx + gy * ny + gz * nz;
+  gx -= dotGN * nx;
+  gy -= dotGN * ny;
+  gz -= dotGN * nz;
+
+  const gLen = Math.hypot(gx, gy, gz) || 1.0;
+  return [gx / gLen, gy / gLen, gz / gLen];
 }
 
 /**
- * Builds the continuous organic blob geometry with baked vertex attributes:
- * - `aFollicleMask`: float [0..1.25] controlling fur length & density mask
- * - `aGroomTangent`: vec3 biological fur flow direction
+ * Sculpts the marshmallow-soft Jellyfish plushy silhouette matching the reference plushy:
+ * - Rounded snowy-white plush dome (no cat ears!)
+ * - 7 puffed scalloped skirt lobes around the equator/lower bell
+ * - Gentle flat underside where the 6 plush tentacles attach
  */
-export function createOrganicBlobGeometry(widthSegments = 96, heightSegments = 72) {
-  const geom = new THREE.SphereGeometry(1.0, widthSegments, heightSegments);
-  const posAttr = geom.attributes.position;
+export function sculptBlobPosition(nx, ny, nz) {
+  let vx = nx;
+  let vy = ny;
+  let vz = nz;
+
+  const theta = Math.atan2(vz, vx);
+  const rHoriz = Math.hypot(vx, vz);
+
+  // Base mushroom/jellyfish bell proportions: wider rounded dome, tucked bottom
+  vx *= 1.08;
+  vz *= 1.02;
+
+  if (vy >= 0.0) {
+    // Soft plush dome crown
+    vy = Math.pow(vy, 0.92) * 0.86;
+    const crownTaper = 1.0 - Math.pow(vy, 1.9) * 0.14;
+    vx *= crownTaper;
+    vz *= crownTaper;
+  } else {
+    // Gently flattened lower bell rim (-0.42 bottom cap)
+    vy = -Math.pow(-vy, 0.72) * 0.40;
+  }
+
+  // 7-lobe scalloped puffy jellyfish collar skirt (-0.26 <= ny <= 0.14)
+  const collarBand = smoothstep(0.22, -0.05, ny) * smoothstep(-0.62, -0.18, ny);
+  const rawLobes = Math.cos(theta * 7.0 + 0.42);
+  const lobePuff = Math.pow(Math.max(0.0, rawLobes * 0.5 + 0.5), 1.35);
+  const radialScale = 1.0 + collarBand * (0.14 + 0.16 * lobePuff);
+  vx *= radialScale;
+  vz *= radialScale;
+  vy -= collarBand * lobePuff * 0.08;
+
+  // Subtle plush pillow squish on the front cheeks
+  const cheekBand = smoothstep(0.55, 0.85, vz) * smoothstep(-0.35, 0.15, vy);
+  vx *= 1.0 + cheekBand * 0.04;
+
+  // Softly flatten subtle eye sockets so glassy obsidian eyes nestle naturally
+  const frontFactor = smoothstep(0.62, 0.90, vz);
+  if (frontFactor > 0.01) {
+    const leftEyeD = Math.hypot(vx + 0.31, vy - 0.06);
+    const rightEyeD = Math.hypot(vx - 0.31, vy - 0.06);
+    const leftIndent = smoothstep(0.18, 0.03, leftEyeD) * 0.045 * frontFactor;
+    const rightIndent = smoothstep(0.18, 0.03, rightEyeD) * 0.045 * frontFactor;
+    vz -= leftIndent + rightIndent;
+  }
+
+  // Normalize tiny safety check for zero-length
+  if (rHoriz > 1.8) {
+    vx *= 1.8 / rHoriz;
+    vz *= 1.8 / rHoriz;
+  }
+
+  return [vx, vy, vz];
+}
+
+function buildSculptedBodyGeometry() {
+  const geo = new THREE.IcosahedronGeometry(1.0, 5);
+  const posAttr = geo.attributes.position;
   const count = posAttr.count;
+  const sculptedPos = new Float32Array(count * 3);
 
   for (let i = 0; i < count; i++) {
-    const u = posAttr.getX(i);
-    const v = posAttr.getY(i);
-    const w = posAttr.getZ(i);
-    const [sx, sy, sz] = sculptBlobPosition(u, v, w);
-    posAttr.setXYZ(i, sx, sy, sz);
+    const nx = posAttr.getX(i);
+    const ny = posAttr.getY(i);
+    const nz = posAttr.getZ(i);
+    const [vx, vy, vz] = sculptBlobPosition(nx, ny, nz);
+    sculptedPos[i * 3] = vx;
+    sculptedPos[i * 3 + 1] = vy;
+    sculptedPos[i * 3 + 2] = vz;
+    posAttr.setXYZ(i, vx, vy, vz);
   }
 
-  geom.computeVertexNormals();
-
-  const normAttr = geom.attributes.normal;
-  const follicleMaskArray = new Float32Array(count);
-  const groomTangentArray = new Float32Array(count * 3);
+  geo.computeVertexNormals();
+  const normAttr = geo.attributes.normal;
+  const maskArray = new Float32Array(count);
+  const groomArray = new Float32Array(count * 3);
+  const plushZoneArray = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    const x = posAttr.getX(i);
-    const y = posAttr.getY(i);
-    const z = posAttr.getZ(i);
+    const x = sculptedPos[i * 3];
+    const y = sculptedPos[i * 3 + 1];
+    const z = sculptedPos[i * 3 + 2];
     const nx = normAttr.getX(i);
     const ny = normAttr.getY(i);
     const nz = normAttr.getZ(i);
 
-    follicleMaskArray[i] = evaluateFollicleMask(x, y, z);
-    const [tx, ty, tz] = evaluateGroomFlow(x, y, z, nx, ny, nz);
-    groomTangentArray[i * 3] = tx;
-    groomTangentArray[i * 3 + 1] = ty;
-    groomTangentArray[i * 3 + 2] = tz;
+    maskArray[i] = evaluateFollicleMask(x, y, z);
+    plushZoneArray[i] = evaluatePlushZone(x, y, z);
+    const [gx, gy, gz] = evaluateGroomFlow(x, y, z, nx, ny, nz);
+    groomArray[i * 3] = gx;
+    groomArray[i * 3 + 1] = gy;
+    groomArray[i * 3 + 2] = gz;
   }
 
-  geom.setAttribute('aFollicleMask', new THREE.BufferAttribute(follicleMaskArray, 1));
-  geom.setAttribute('aGroomTangent', new THREE.BufferAttribute(groomTangentArray, 3));
-
-  return geom;
+  geo.setAttribute('aFollicleMask', new THREE.BufferAttribute(maskArray, 1));
+  geo.setAttribute('aGroomDir', new THREE.BufferAttribute(groomArray, 3));
+  geo.setAttribute('aPlushZone', new THREE.BufferAttribute(plushZoneArray, 1));
+  return geo;
 }
 
 /**
- * Creates the complete Stylized Blob Creature group ("Mochi-Puff"):
- * - Base velvety under-skin mesh
- * - Multi-layered glossy 3D eyes with iris, pupil tracking, and dual catchlights
- * - Rosy translucent cheek blush patches
- * - Cute sculpted cat-like smile/mouth & nose bean
- * - Interactive boop/jump & breathing physics state
+ * Generates one smooth soft-plush tapered tentacle geometry along custom anchor & curl profile.
  */
+function createTentacleMesh(spec, material, tipMaterial) {
+  const group = new THREE.Group();
+  const points = [
+    new THREE.Vector3(spec.ax, -0.32, spec.az),
+    new THREE.Vector3(spec.ax + spec.curlX * 0.25, -0.58, spec.az + spec.curlZ * 0.25),
+    new THREE.Vector3(spec.ax + spec.curlX * 0.72, -0.92 * spec.lenScale, spec.az + spec.curlZ * 0.72),
+    new THREE.Vector3(spec.ax + spec.curlX, -1.24 * spec.lenScale, spec.az + spec.curlZ),
+    new THREE.Vector3(spec.ax + spec.curlX * 0.86, -1.32 * spec.lenScale, spec.az + spec.curlZ * 0.88),
+  ];
+
+  const curve = new THREE.CatmullRomCurve3(points);
+  const tubeGeo = new THREE.TubeGeometry(curve, 16, 0.088, 10, false);
+
+  // Taper slightly toward rounded tentacle end
+  const pos = tubeGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const py = pos.getY(i);
+    const t = Math.max(0, Math.min(1, (-0.32 - py) / (1.0 * spec.lenScale)));
+    const centerOnCurve = curve.getPoint(Math.min(0.99, t));
+    const scaleRadius = 1.0 - Math.sin(t * Math.PI * 0.7) * 0.14 + (t > 0.75 ? 0.12 : 0.0);
+    pos.setXYZ(
+      i,
+      centerOnCurve.x + (pos.getX(i) - centerOnCurve.x) * scaleRadius,
+      centerOnCurve.y + (pos.getY(i) - centerOnCurve.y) * scaleRadius,
+      centerOnCurve.z + (pos.getZ(i) - centerOnCurve.z) * scaleRadius
+    );
+  }
+  tubeGeo.computeVertexNormals();
+
+  const tubeMesh = new THREE.Mesh(tubeGeo, material);
+  group.add(tubeMesh);
+
+  // Soft plush rounded end bulb matching stitched plushy tentacles
+  const endPt = points[4];
+  const tipGeo = new THREE.SphereGeometry(0.092, 12, 10);
+  const tipMesh = new THREE.Mesh(tipGeo, tipMaterial);
+  tipMesh.position.copy(endPt);
+  group.add(tipMesh);
+
+  return { group, phase: spec.phase, baseCurlX: spec.curlX, spec };
+}
+
 export function createBlobCreature() {
-  const root = new THREE.Group();
-  root.name = 'MochiPuffCreature';
+  const rootGroup = new THREE.Group();
+  rootGroup.name = 'MochiJellyfishCreature';
 
-  const bodyGeometry = createOrganicBlobGeometry(96, 72);
+  const bodyGeometry = buildSculptedBodyGeometry();
+  const baseBodyMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#eef7ff'),
+    roughness: 0.92,
+    metalness: 0.0
+  });
+  const baseBodyMesh = new THREE.Mesh(bodyGeometry, baseBodyMat);
+  rootGroup.add(baseBodyMesh);
 
-  // Under-skin velvety material (visible at roots and around eyes/mouth)
-  const skinMaterial = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#4a3248'),
-    roughness: 0.78,
+  // Soft plush tentacles (6 dynamic legs hanging gracefully under scalloped rim)
+  const tentacleMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#8ec8fa'),
+    roughness: 0.88,
+    metalness: 0.02
+  });
+  const tentacleTipMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#70b4f2'),
+    roughness: 0.86,
     metalness: 0.02
   });
 
-  const bodyMesh = new THREE.Mesh(bodyGeometry, skinMaterial);
-  bodyMesh.name = 'BlobBodyMesh';
-  bodyMesh.castShadow = true;
-  bodyMesh.receiveShadow = true;
-  root.add(bodyMesh);
+  const tentacleSpecs = [
+    { ax: -0.44, az: 0.12, curlX: -0.32, curlZ: 0.16, lenScale: 0.94, phase: 0.0 },
+    { ax: -0.20, az: 0.30, curlX: -0.14, curlZ: 0.24, lenScale: 0.98, phase: 1.05 },
+    { ax: -0.02, az: 0.22, curlX: -0.05, curlZ: 0.22, lenScale: 1.08, phase: 2.1 },
+    { ax: 0.22, az: 0.26, curlX: 0.12, curlZ: 0.20, lenScale: 0.96, phase: 3.15 },
+    { ax: 0.42, az: 0.10, curlX: 0.32, curlZ: 0.14, lenScale: 1.04, phase: 4.2 },
+    { ax: 0.05, az: -0.22, curlX: 0.10, curlZ: -0.22, lenScale: 0.92, phase: 5.25 },
+  ];
 
-  // Facial features container so eyes, blush, and nose move with head tilt
+  const tentaclesGroup = new THREE.Group();
+  const tentacles = tentacleSpecs.map((spec) => {
+    const t = createTentacleMesh(spec, tentacleMat, tentacleTipMat);
+    tentaclesGroup.add(t.group);
+    return t;
+  });
+  rootGroup.add(tentaclesGroup);
+
+  // Expressive Face Group (mounted directly on plushy dome front)
   const faceGroup = new THREE.Group();
-  faceGroup.name = 'FacialFeatures';
-  root.add(faceGroup);
+  faceGroup.name = 'CreatureFace';
+  rootGroup.add(faceGroup);
 
   const eyeMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#120d1a'),
-    roughness: 0.04,
+    color: new THREE.Color('#090d16'),
+    roughness: 0.05,
     metalness: 0.05,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
+    clearcoatRoughness: 0.04,
     reflectivity: 1.0
   });
 
-  const irisMaterial = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#3d285c')
-  });
-
-  const highlightMat = new THREE.MeshBasicMaterial({
+  const catchlightMaterial = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffffff')
   });
 
-  const warmHighlightMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ffe4f2')
+  function buildEye(xPos) {
+    const eyeGrp = new THREE.Group();
+    eyeGrp.position.set(xPos, 0.06, 0.91);
+    eyeGrp.rotation.y = xPos * 0.24;
+
+    const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.088, 22, 16), eyeMaterial);
+    eyeball.scale.set(1.0, 1.06, 0.68);
+    eyeGrp.add(eyeball);
+
+    const specMain = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024, 12, 10),
+      catchlightMaterial
+    );
+    specMain.position.set(0.024, 0.028, 0.062);
+    specMain.scale.set(1.0, 1.0, 0.4);
+    eyeGrp.add(specMain);
+
+    const specTiny = new THREE.Mesh(
+      new THREE.SphereGeometry(0.011, 10, 8),
+      catchlightMaterial
+    );
+    specTiny.position.set(-0.022, -0.020, 0.060);
+    specTiny.scale.set(1.0, 1.0, 0.4);
+    eyeGrp.add(specTiny);
+
+    return eyeGrp;
+  }
+
+  const leftEyeGroup = buildEye(-0.31);
+  const rightEyeGroup = buildEye(0.31);
+  faceGroup.add(leftEyeGroup, rightEyeGroup);
+
+  // Warm peach-pink plush blush ovals
+  const blushMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ffbca8'),
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false
   });
+  const blushGeo = new THREE.SphereGeometry(0.072, 14, 10);
+  const leftBlush = new THREE.Mesh(blushGeo, blushMat);
+  leftBlush.position.set(-0.44, -0.07, 0.84);
+  leftBlush.rotation.y = -0.36;
+  leftBlush.scale.set(1.42, 0.68, 0.35);
 
-  const eyes = [];
-  const eyeSides = [-1, 1];
+  const rightBlush = new THREE.Mesh(blushGeo, blushMat);
+  rightBlush.position.set(0.44, -0.07, 0.84);
+  rightBlush.rotation.y = 0.36;
+  rightBlush.scale.set(1.42, 0.68, 0.35);
+  faceGroup.add(leftBlush, rightBlush);
 
-  for (const side of eyeSides) {
-    const eyePivot = new THREE.Group();
-    eyePivot.position.set(side * 0.31, 0.16, 0.94);
-    eyePivot.rotation.y = side * 0.22;
-    eyePivot.rotation.x = -0.06;
+  // Tiny chestnut-brown ':3' (ω) plush stitched smile — NO pink cat nose!
+  const mouthGroup = new THREE.Group();
+  mouthGroup.position.set(0.0, 0.005, 0.96);
+  const stitchMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#6b3f2f')
+  });
+  const wArcGeo = new THREE.TorusGeometry(0.030, 0.010, 10, 18, Math.PI * 1.05);
+  const leftArc = new THREE.Mesh(wArcGeo, stitchMat);
+  leftArc.position.set(-0.028, 0.0, 0.0);
+  leftArc.rotation.z = Math.PI * 0.97;
+  const rightArc = new THREE.Mesh(wArcGeo, stitchMat);
+  rightArc.position.set(0.028, 0.0, 0.0);
+  rightArc.rotation.z = Math.PI * 0.97;
+  mouthGroup.add(leftArc, rightArc);
+  faceGroup.add(mouthGroup);
 
-    // Dark glossy cornea
-    const eyeballGeo = new THREE.SphereGeometry(0.17, 32, 24);
-    eyeballGeo.scale(0.96, 1.08, 0.68);
-    const eyeball = new THREE.Mesh(eyeballGeo, eyeMaterial);
-    eyePivot.add(eyeball);
-
-    // Warm violet-amber lower iris crescent
-    const irisGeo = new THREE.SphereGeometry(0.12, 24, 16);
-    irisGeo.scale(0.92, 0.95, 0.38);
-    const iris = new THREE.Mesh(irisGeo, irisMaterial);
-    iris.position.set(0, -0.02, 0.086);
-    eyePivot.add(iris);
-
-    // Primary large anime catchlight (top-inner)
-    const catchlightMainGeo = new THREE.SphereGeometry(0.045, 16, 12);
-    catchlightMainGeo.scale(1.0, 1.18, 0.32);
-    const catchlightMain = new THREE.Mesh(catchlightMainGeo, highlightMat);
-    catchlightMain.position.set(-side * 0.042, 0.052, 0.112);
-    eyePivot.add(catchlightMain);
-
-    // Secondary lower rim catchlight
-    const catchlightSubGeo = new THREE.SphereGeometry(0.023, 14, 10);
-    catchlightSubGeo.scale(1.0, 1.0, 0.32);
-    const catchlightSub = new THREE.Mesh(catchlightSubGeo, warmHighlightMat);
-    catchlightSub.position.set(side * 0.048, -0.052, 0.11);
-    eyePivot.add(catchlightSub);
-
-    faceGroup.add(eyePivot);
-    eyes.push({
-      pivot: eyePivot,
-      basePos: eyePivot.position.clone(),
-      catchlightMain,
-      catchlightSub,
-      side
+  // Expressive Action Sparkle & Bubble Particles
+  const sparkGroup = new THREE.Group();
+  rootGroup.add(sparkGroup);
+  const sparks = [];
+  const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+  for (let i = 0; i < 10; i++) {
+    const sMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(i % 2 === 0 ? '#93c5fd' : '#f9a8d4'),
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(sparkGeo, sMat);
+    mesh.visible = false;
+    sparkGroup.add(mesh);
+    sparks.push({
+      mesh,
+      mat: sMat,
+      angle: (i / 10) * Math.PI * 2,
+      speed: 0.8 + (i % 3) * 0.3,
+      heightOffset: -0.2 + (i % 5) * 0.25,
+      life: 0.0
     });
   }
 
-  // Rosy glowing blush ovals nestled right below the eyes on the plush cheeks
-  const blushMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ff5c93'),
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false
-  });
+  let currentMood = 'idle';
+  let currentAction = 'idle';
+  let actionTimer = 0.0;
+  let actionDuration = 1.4;
+  let sparkBurst = 0.0;
 
-  for (const side of eyeSides) {
-    const blushGeo = new THREE.SphereGeometry(0.12, 20, 16);
-    blushGeo.scale(1.4, 0.75, 0.35);
-    const blush = new THREE.Mesh(blushGeo, blushMat);
-    blush.position.set(side * 0.49, 0.0, 0.96);
-    blush.rotation.y = side * 0.34;
-    blush.rotation.z = -side * 0.1;
-    faceGroup.add(blush);
-  }
+  let boopStrength = 0.0;
+  let jumpVelocity = 0.0;
+  let jumpOffset = 0.0;
 
-  // Cute bright pink nose button + W-shaped cat smile positioned proudly on the muzzle surface
-  const noseMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ff94b8')
-  });
-  const noseGeo = new THREE.SphereGeometry(0.048, 18, 14);
-  noseGeo.scale(1.3, 0.88, 0.75);
-  const nose = new THREE.Mesh(noseGeo, noseMat);
-  nose.position.set(0, 0.075, 1.05);
-  faceGroup.add(nose);
+  let smoothLookX = 0.0;
+  let smoothLookY = 0.0;
+  let headVelX = 0.0;
+  let headVelY = 0.0;
 
-  // Cute W-mouth made from two torus arcs
-  const mouthMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#3a102e') });
-  for (const side of [-1, 1]) {
-    const arcGeo = new THREE.TorusGeometry(0.046, 0.013, 10, 20, Math.PI * 0.92);
-    const arc = new THREE.Mesh(arcGeo, mouthMat);
-    arc.position.set(side * 0.043, 0.035, 1.045);
-    arc.rotation.x = Math.PI + 0.15;
-    arc.rotation.y = side * 0.14;
-    faceGroup.add(arc);
-  }
+  let blinkTimer = 2.4;
+  let blinkPhase = 0.0;
 
-  // Animation & physics state for creature motion (coupled to GPGPU fur inertia)
+  let elapsed = 0.0;
+  let audioReactiveLevel = 0.0;
+  let envScale = 1.0;
+  let envDeskX = 0.0;
+  let envDeskZ = 0.0;
+  let arAnchorX = 0.0;
+  let arAnchorZ = 0.0;
+  let arGroundY = -0.35;
+  let arTargetX = 0.0;
+  let arTargetZ = 0.0;
+  let isCustomPlaced = false;
+
   const animState = {
-    time: 0,
-    baseScale: 1.0,
-    baseX: 0.0,
-    baseY: 0.0,
-    baseZ: 0.0,
-    blinkTimer: 0,
-    nextBlink: 2.8,
-    boopImpulse: 0,
-    boopPhase: 0,
-    prevPosition: new THREE.Vector3(),
     velocity: new THREE.Vector3(),
-    angularVelocity: new THREE.Vector3(),
-    targetLook: new THREE.Vector2(0, 0),
-    currentLook: new THREE.Vector2(0, 0),
-    mood: 'idle',
-    audioLevel: 0.0
+    angularVelocity: new THREE.Vector3()
   };
 
-  function setMood(mood = 'idle', audioLevel = 0.0) {
-    animState.mood = mood;
-    animState.audioLevel = Math.max(0, Math.min(1, Number(audioLevel) || 0));
+  const springPos = new THREE.Vector3();
+  const springVel = new THREE.Vector3();
+  const prevRootPos = new THREE.Vector3();
+  const frameDeltaPos = new THREE.Vector3();
+  const localInertia = new THREE.Vector3();
+  const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+  function emitSparkles(intensity = 1.0) {
+    sparkBurst = Math.max(sparkBurst, intensity);
+    for (let i = 0; i < sparks.length; i++) {
+      sparks[i].life = 1.0;
+      sparks[i].mesh.visible = true;
+    }
   }
 
-  // Spatial anchor position & viewer-facing orientation for AR plane placement
-  const anchorPos = new THREE.Vector3(0, 0, 0);
-  const targetAnchorPos = new THREE.Vector3(0, 0, 0);
-  const startAnchorPos = new THREE.Vector3(0, 0, 0);
-  let isPlaced = false;
-  let isPlacing = false;
-  let placeProgress = 1.0;
-  let placeHopHeight = 0.0;
-  let facingYaw = 0.0;
-  let facingPitch = 0.0;
-  let targetFacingYaw = 0.0;
-  let targetFacingPitch = 0.0;
-  let faceViewerHoldTimer = 0.0;
+  function triggerAction(actionName = 'swim_pulse') {
+    currentAction = actionName;
+    actionTimer = 0.0;
 
-  function placeAt(targetWorldPos, normal, animate = true, cameraPos = null) {
-    if (!targetWorldPos) return;
-    isPlaced = true;
-    const s = animState.baseScale;
-    // targetWorldPos is the point on the detected plane surface.
-    // Mochi's paws sit flush on the plane when center Y is targetWorldPos.y + 0.94 * s
-    const targetCenterY = targetWorldPos.y + 0.94 * s;
-
-    // Reset gaze offset so Mochi looks straight at the viewer instead of toward the tap edge
-    animState.targetLook.set(0, 0);
-    animState.currentLook.set(0, 0);
-    faceViewerHoldTimer = 1.4;
-
-    if (cameraPos) {
-      const dx = cameraPos.x - targetWorldPos.x;
-      const dy = cameraPos.y - targetCenterY;
-      const dz = cameraPos.z - targetWorldPos.z;
-      const horizDist = Math.max(0.001, Math.hypot(dx, dz));
-      targetFacingYaw = Math.atan2(dx, dz);
-      targetFacingPitch = -Math.atan2(dy, horizDist) * 0.72;
-      if (!animate) {
-        facingYaw = targetFacingYaw;
-        facingPitch = targetFacingPitch;
-      }
-    }
-
-    if (animate) {
-      startAnchorPos.copy(anchorPos);
-      targetAnchorPos.set(targetWorldPos.x, targetCenterY, targetWorldPos.z);
-      placeProgress = 0.0;
-      isPlacing = true;
-      placeHopHeight = Math.min(0.65, Math.max(0.18, startAnchorPos.distanceTo(targetAnchorPos) * 0.22));
-      animState.boopImpulse = 0.85;
-      animState.boopPhase = 0.0;
+    if (actionName === 'swim_pulse') {
+      actionDuration = 1.65;
+      jumpVelocity = Math.max(jumpVelocity, 0.32);
+      emitSparkles(0.85);
+    } else if (actionName === 'celebrate_twirl') {
+      actionDuration = 1.85;
+      jumpVelocity = Math.max(jumpVelocity, 0.56);
+      emitSparkles(1.0);
+    } else if (actionName === 'excited_hop') {
+      actionDuration = 1.5;
+      jumpVelocity = 0.72;
+      emitSparkles(0.95);
+    } else if (actionName === 'wave_tentacles') {
+      actionDuration = 2.0;
+      emitSparkles(0.65);
+    } else if (actionName === 'typing_curious') {
+      actionDuration = 1.4;
+    } else if (actionName === 'startled_shake') {
+      actionDuration = 1.1;
+      boopStrength = Math.max(boopStrength, 0.45);
+    } else if (actionName === 'boop') {
+      triggerBoop();
     } else {
-      anchorPos.set(targetWorldPos.x, targetCenterY, targetWorldPos.z);
-      targetAnchorPos.copy(anchorPos);
-      isPlacing = false;
-      placeProgress = 1.0;
-    }
-  }
-
-  function resetPlacement(animate = true) {
-    isPlaced = false;
-    targetFacingYaw = 0.0;
-    targetFacingPitch = 0.0;
-    faceViewerHoldTimer = 0.0;
-    animState.targetLook.set(0, 0);
-    animState.currentLook.set(0, 0);
-    const s = animState.baseScale;
-    const ox = animState.baseX || 0.0;
-    const oz = animState.baseZ || 0.0;
-    const targetY = -0.94 + 0.94 * s;
-    if (animate) {
-      startAnchorPos.copy(anchorPos);
-      targetAnchorPos.set(ox, targetY, oz);
-      placeProgress = 0.0;
-      isPlacing = true;
-      placeHopHeight = Math.min(0.55, Math.max(0.18, startAnchorPos.distanceTo(targetAnchorPos) * 0.22));
-      animState.boopImpulse = 0.85;
-      animState.boopPhase = 0.0;
-    } else {
-      anchorPos.set(ox, targetY, oz);
-      targetAnchorPos.set(ox, targetY, oz);
-      startAnchorPos.set(ox, targetY, oz);
-      facingYaw = 0.0;
-      facingPitch = 0.0;
-      isPlacing = false;
-      placeProgress = 1.0;
-      animState.boopImpulse = 0.0;
-      animState.boopPhase = 0.0;
-    }
-  }
-
-  function setEnvironmentScale(scale, offsetX = 0.0, offsetZ = 0.0) {
-    const s = Number.isFinite(scale) && scale > 0 ? scale : 1.0;
-    const ox = Number.isFinite(offsetX) ? offsetX : 0.0;
-    const oz = Number.isFinite(offsetZ) ? offsetZ : 0.0;
-    animState.baseScale = s;
-    animState.baseX = ox;
-    animState.baseY = -0.94 * (1.0 - s);
-    animState.baseZ = oz;
-    if (!isPlaced) {
-      anchorPos.set(ox, -0.94 + 0.94 * s, oz);
-      targetAnchorPos.copy(anchorPos);
-      startAnchorPos.copy(anchorPos);
-      facingYaw = 0.0;
-      facingPitch = 0.0;
-      targetFacingYaw = 0.0;
-      targetFacingPitch = 0.0;
+      actionDuration = 1.0;
     }
   }
 
   function triggerBoop() {
-    animState.boopImpulse = 1.0;
-    animState.boopPhase = 0.0;
+    boopStrength = 1.0;
+    jumpVelocity = 0.62;
+    emitSparkles(0.95);
+    if (currentAction === 'idle') {
+      currentAction = 'boop';
+      actionTimer = 0.0;
+      actionDuration = 0.9;
+    }
   }
 
-  function update(dt, pointerNDC, cameraPos = null, isARMode = false) {
-    const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
-    animState.time += safeDt;
+  function setMood(mood, audioLevel = 0.0) {
+    currentMood = mood || 'idle';
+    audioReactiveLevel = Math.max(0.0, Math.min(1.0, Number(audioLevel) || 0.0));
+  }
 
-    if (faceViewerHoldTimer > 0) {
-      faceViewerHoldTimer = Math.max(0, faceViewerHoldTimer - safeDt);
+  function setEnvironmentScale(scale = 1.0, deskX = 0.0, deskZ = 0.0) {
+    envScale = Math.max(0.15, Number(scale) || 1.0);
+    envDeskX = Number(deskX) || 0.0;
+    envDeskZ = Number(deskZ) || 0.0;
+  }
+
+  function updateTentacleColors(baseHex, tipHex) {
+    try {
+      const baseC = new THREE.Color(baseHex || '#8ec8fa');
+      const tipC = new THREE.Color(tipHex || '#f7faff');
+      tentacleMat.color.copy(baseC);
+      tentacleTipMat.color.copy(baseC).lerp(new THREE.Color('#4d94df'), 0.22);
+      baseBodyMat.color.copy(baseC).lerp(tipC, 0.55);
+    } catch {
+      // ignore invalid hex
+    }
+  }
+
+  function placeAt(x, groundY, z) {
+    arTargetX = Math.max(-0.9, Math.min(0.9, x));
+    arTargetZ = Math.max(-0.5, Math.min(0.7, z));
+    arGroundY = groundY;
+    isCustomPlaced = true;
+    jumpVelocity = Math.max(jumpVelocity, 0.55);
+    boopStrength = Math.max(boopStrength, 0.65);
+  }
+
+  function resetPlacement() {
+    arTargetX = 0.0;
+    arTargetZ = 0.0;
+    arGroundY = -0.35;
+    isCustomPlaced = false;
+  }
+
+  function update(dt, pointerNDC, cameraPos, isARMode = false) {
+    const safeDt = Math.min(dt, 0.05);
+    elapsed += safeDt;
+    prevRootPos.copy(rootGroup.position);
+
+    const isSpeaking = currentMood === 'speaking';
+    const isThinking = currentMood === 'thinking';
+    const isHappy = currentMood === 'happy';
+    const isAlert = currentMood === 'alert';
+    const isListening = currentMood === 'listening';
+
+    // Action progress envelope
+    let aProg = 0.0;
+    let aEnv = 0.0;
+    if (currentAction !== 'idle') {
+      actionTimer += safeDt;
+      aProg = Math.min(1.0, actionTimer / actionDuration);
+      aEnv = Math.sin(aProg * Math.PI);
+      if (actionTimer >= actionDuration) {
+        currentAction = 'idle';
+        actionTimer = 0.0;
+      }
     }
 
-    // Smooth eye/head tracking toward pointer (held centered on viewer right after placement)
-    if (pointerNDC && faceViewerHoldTimer <= 0) {
-      animState.targetLook.set(pointerNDC.x * 0.35, pointerNDC.y * 0.25);
-    } else if (faceViewerHoldTimer > 0) {
-      animState.targetLook.set(0, 0);
-    }
-    animState.currentLook.lerp(animState.targetLook, Math.min(1.0, safeDt * 7.5));
+    // Idle buoyant ocean-current drift + action motion overlays
+    const floatSpeed = isSpeaking ? 5.2 : isThinking ? 3.2 : 2.1;
+    let floatY = Math.sin(elapsed * floatSpeed) * (isSpeaking ? 0.075 : 0.045);
+    let hoverX = Math.sin(elapsed * 1.15) * 0.032;
+    let scaleX = 1.0 + Math.cos(elapsed * floatSpeed) * 0.025;
+    let scaleY = 1.0 - Math.cos(elapsed * floatSpeed) * 0.025;
+    let scaleZ = 1.0 + Math.cos(elapsed * floatSpeed) * 0.025;
+    let actionRotY = 0.0;
+    let actionRotX = 0.0;
+    let actionRotZ = 0.0;
 
-    // Breathing & happy idle bobbing + boop jump impulse
-    if (animState.boopImpulse > 0.001) {
-      animState.boopPhase += safeDt * 14.0;
-      animState.boopImpulse *= Math.exp(-safeDt * 3.6);
+    if (currentAction === 'swim_pulse') {
+      const pulse = Math.sin(aProg * Math.PI * 2.0);
+      scaleY += pulse * 0.16 * aEnv;
+      scaleX -= pulse * 0.13 * aEnv;
+      scaleZ -= pulse * 0.13 * aEnv;
+      floatY += Math.sin(aProg * Math.PI) * 0.22;
+      actionRotX = -0.14 * aEnv;
+    } else if (currentAction === 'celebrate_twirl') {
+      actionRotY = Math.PI * 2.0 * (1.0 - Math.pow(1.0 - aProg, 2.0));
+      floatY += Math.sin(aProg * Math.PI) * 0.28;
+      scaleY += 0.10 * aEnv;
+      scaleX -= 0.06 * aEnv;
+      scaleZ -= 0.06 * aEnv;
+    } else if (currentAction === 'excited_hop') {
+      const doubleBounce = Math.abs(Math.sin(aProg * Math.PI * 2.0));
+      floatY += doubleBounce * 0.26;
+      const stretch = Math.sin(aProg * Math.PI * 4.0) * 0.14;
+      scaleY += stretch;
+      scaleX -= stretch * 0.5;
+      scaleZ -= stretch * 0.5;
+      actionRotZ = Math.sin(aProg * Math.PI * 4.0) * 0.12;
+    } else if (currentAction === 'typing_curious') {
+      actionRotX = 0.18 * aEnv;
+      actionRotZ = Math.sin(elapsed * 6.5) * 0.12 * aEnv;
+      hoverX += 0.04 * aEnv;
+    } else if (currentAction === 'wave_tentacles') {
+      actionRotZ = Math.sin(aProg * Math.PI * 4.0) * 0.16 * aEnv;
+      actionRotY = Math.sin(aProg * Math.PI * 2.0) * 0.22 * aEnv;
+    } else if (currentAction === 'startled_shake') {
+      hoverX += Math.sin(aProg * Math.PI * 8.0) * 0.09 * (1.0 - aProg);
+      actionRotY = Math.sin(aProg * Math.PI * 8.0) * 0.24 * (1.0 - aProg);
+    }
+
+    if (jumpOffset > 0.0 || jumpVelocity !== 0.0) {
+      jumpOffset += jumpVelocity * safeDt;
+      jumpVelocity -= 3.2 * safeDt;
+      if (jumpOffset < 0.0) {
+        jumpOffset = 0.0;
+        jumpVelocity = 0.0;
+        boopStrength = Math.max(boopStrength, 0.30);
+      }
+    }
+
+    if (boopStrength > 0.001) {
+      const wobble = Math.sin(elapsed * 26.0) * boopStrength;
+      scaleX += wobble * 0.14;
+      scaleZ += wobble * 0.14;
+      scaleY -= wobble * 0.15;
+      boopStrength *= Math.exp(-4.8 * safeDt);
     } else {
-      animState.boopImpulse = 0.0;
+      boopStrength = 0.0;
     }
 
-    // Parabolic placement leap towards target anchor plane
-    let hop = 0.0;
-    if (isPlacing) {
-      placeProgress += safeDt * 3.4;
-      if (placeProgress >= 1.0) {
-        placeProgress = 1.0;
-        isPlacing = false;
-        anchorPos.copy(targetAnchorPos);
-        triggerBoop(); // Playful squash & fur recoil on landing
-      } else {
-        const p = placeProgress;
-        anchorPos.lerpVectors(startAnchorPos, targetAnchorPos, p);
-        hop = Math.sin(p * Math.PI) * placeHopHeight;
+    if (isSpeaking) {
+      const talkPulse = Math.sin(elapsed * 14.0) * (0.045 + audioReactiveLevel * 0.045);
+      scaleY += talkPulse;
+      scaleX -= talkPulse * 0.5;
+      scaleZ -= talkPulse * 0.5;
+    } else if (isThinking) {
+      actionRotZ += Math.sin(elapsed * 2.1) * 0.10 + 0.06;
+      actionRotX += 0.08;
+    } else if (isListening) {
+      actionRotZ += -0.09;
+      actionRotX += 0.10;
+    }
+
+    const activeScale = (isARMode ? 0.34 : 0.72) * envScale;
+    if (isARMode) {
+      const followRate = 1.0 - Math.exp(-8.5 * safeDt);
+      arAnchorX += (arTargetX - arAnchorX) * followRate;
+      arAnchorZ += (arTargetZ - arAnchorZ) * followRate;
+    }
+
+    const baseOffsetY = isARMode
+      ? arGroundY + 0.34 + floatY * 0.45 + jumpOffset * 0.40
+      : (envScale < 0.5 ? -0.68 : 0.24) + (floatY + jumpOffset * 0.55) * envScale;
+    const baseOffsetX = isARMode ? arAnchorX + hoverX * 0.4 : envDeskX + hoverX * envScale;
+    const baseOffsetZ = isARMode ? arAnchorZ : envDeskZ;
+
+    rootGroup.position.set(baseOffsetX, baseOffsetY, baseOffsetZ);
+    rootGroup.scale.set(
+      scaleX * activeScale,
+      scaleY * activeScale,
+      scaleZ * activeScale
+    );
+
+    // Responsive eye + head tracking
+    const targetLookX = pointerNDC.active ? pointerNDC.x * 0.32 : Math.sin(elapsed * 0.85) * 0.08;
+    const targetLookY = pointerNDC.active ? pointerNDC.y * 0.22 : Math.cos(elapsed * 0.7) * 0.05;
+
+    const kStiff = 120.0;
+    const kDamp = 15.0;
+    headVelX += ((targetLookX - smoothLookX) * kStiff - headVelX * kDamp) * safeDt;
+    headVelY += ((targetLookY - smoothLookY) * kStiff - headVelY * kDamp) * safeDt;
+    smoothLookX += headVelX * safeDt;
+    smoothLookY += headVelY * safeDt;
+
+    rootGroup.rotation.y = smoothLookX + actionRotY;
+    rootGroup.rotation.x = -smoothLookY * 0.55 + actionRotX;
+    rootGroup.rotation.z = actionRotZ;
+
+    // Gentle orbital parallax on eyeballs inside sockets
+    const pupilYaw = smoothLookX * 0.45;
+    const pupilPitch = -smoothLookY * 0.35;
+    leftEyeGroup.rotation.y = -0.31 * 0.24 + pupilYaw;
+    leftEyeGroup.rotation.x = pupilPitch;
+    rightEyeGroup.rotation.y = 0.31 * 0.24 + pupilYaw;
+    rightEyeGroup.rotation.x = pupilPitch;
+
+    // Animate 6 plush tentacles with traveling marine wave + velocity drag + action gestures
+    for (let i = 0; i < tentacles.length; i++) {
+      const t = tentacles[i];
+      const waveSpeed =
+        currentAction === 'wave_tentacles'
+          ? 7.2
+          : currentAction === 'swim_pulse' || currentAction === 'excited_hop'
+          ? 5.8
+          : isSpeaking
+          ? 4.4
+          : 2.3;
+      const swayAmp =
+        currentAction === 'wave_tentacles'
+          ? 0.26
+          : currentAction === 'swim_pulse'
+          ? 0.22
+          : 0.095;
+
+      const phase = elapsed * waveSpeed + t.phase;
+      t.group.rotation.z = Math.sin(phase) * swayAmp + (t.spec.ax * 0.14);
+      t.group.rotation.x = Math.cos(phase * 0.85) * swayAmp * 0.8 + Math.max(0, jumpVelocity) * -0.18;
+    }
+
+    // Update action sparkles
+    if (sparkBurst > 0.01) {
+      sparkBurst = Math.max(0, sparkBurst - safeDt * 0.72);
+      for (let i = 0; i < sparks.length; i++) {
+        const sp = sparks[i];
+        if (sp.life > 0) {
+          sp.life = Math.max(0, sp.life - safeDt * 0.85);
+          const radius = 0.72 + (1.0 - sp.life) * 0.85;
+          const ang = sp.angle + elapsed * 1.4;
+          sp.mesh.position.set(
+            Math.cos(ang) * radius,
+            sp.heightOffset + (1.0 - sp.life) * 0.52,
+            Math.sin(ang) * radius * 0.6 + 0.35
+          );
+          sp.mesh.rotation.y += safeDt * 4.0;
+          sp.mesh.rotation.z += safeDt * 2.5;
+          const sc = Math.sin(sp.life * Math.PI) * (0.75 + 0.25 * (i % 2));
+          sp.mesh.scale.set(sc, sc, sc);
+          sp.mat.opacity = Math.sin(sp.life * Math.PI) * 0.85;
+          if (sp.life <= 0.01) sp.mesh.visible = false;
+        }
       }
     }
 
-    // When placed in AR mode, keep Mochi's front face oriented directly towards the viewer (camera)
-    if ((isPlaced || isARMode) && cameraPos) {
-      const dx = cameraPos.x - anchorPos.x;
-      const dy = cameraPos.y - anchorPos.y;
-      const dz = cameraPos.z - anchorPos.z;
-      const horizDist = Math.max(0.001, Math.hypot(dx, dz));
-      targetFacingYaw = Math.atan2(dx, dz);
-      targetFacingPitch = -Math.atan2(dy, horizDist) * 0.72;
-    } else if (!isPlaced) {
-      targetFacingYaw = 0.0;
-      targetFacingPitch = 0.0;
+    // Automatic blink + happy squint
+    blinkTimer -= safeDt;
+    if (blinkTimer <= 0.0) {
+      blinkPhase = 1.0;
+      blinkTimer = 2.5 + Math.random() * 2.8;
     }
-
-    const yawDiff = Math.atan2(Math.sin(targetFacingYaw - facingYaw), Math.cos(targetFacingYaw - facingYaw));
-    facingYaw += yawDiff * Math.min(1.0, safeDt * 12.0);
-    facingPitch += (targetFacingPitch - facingPitch) * Math.min(1.0, safeDt * 12.0);
-
-    const s = animState.baseScale;
-    const m = animState.mood || 'idle';
-    const voiceBoost = m === 'speaking' ? (0.4 + animState.audioLevel * 1.4) : (m === 'listening' ? animState.audioLevel * 0.7 : 0.0);
-    const breathSpeed = m === 'thinking' ? 3.8 : (m === 'speaking' ? 5.6 : (m === 'happy' ? 4.4 : 2.3));
-    const breathAmp = m === 'speaking' ? (0.04 + voiceBoost * 0.055) : (m === 'thinking' ? 0.048 : 0.035);
-    const breath = Math.sin(animState.time * breathSpeed) * breathAmp;
-    const moodTiltZ = m === 'confused' ? 0.14 : (m === 'thinking' ? -0.09 : (m === 'listening' ? 0.05 : 0.0));
-    const moodTiltX = m === 'listening' ? 0.08 : (m === 'thinking' ? -0.07 : 0.0);
-    const bodyLookScale = (isPlaced || isARMode) ? (faceViewerHoldTimer > 0 ? 0.0 : 0.06) : 1.0;
-    const swayX = (Math.sin(animState.time * (m === 'happy' ? 2.6 : 1.35)) * (m === 'happy' ? 0.09 : 0.06) + animState.currentLook.x * 0.15 * bodyLookScale) * s;
-    const jumpY =
-      (Math.sin(animState.time * breathSpeed) * (0.045 + voiceBoost * 0.05) +
-        (m === 'happy' ? Math.abs(Math.sin(animState.time * 4.5)) * 0.08 : 0.0) +
-        Math.abs(Math.sin(animState.boopPhase)) * animState.boopImpulse * 0.32) *
-        s;
-
-    const squash =
-      1.0 +
-      breath +
-      Math.cos(animState.boopPhase * 2.0) * animState.boopImpulse * 0.14;
-
-    const prevX = root.position.x;
-    const prevY = root.position.y;
-    const prevZ = root.position.z;
-    const prevRotZ = root.rotation.z;
-    const prevRotY = root.rotation.y;
-
-    root.position.set(
-      anchorPos.x + swayX,
-      anchorPos.y + jumpY + hop,
-      anchorPos.z
-    );
-    root.scale.set((1.0 / Math.sqrt(squash)) * s, squash * s, (1.0 / Math.sqrt(squash)) * s);
-    root.rotation.y = facingYaw + animState.currentLook.x * 0.38 * bodyLookScale + Math.sin(animState.time * 0.9) * (isPlaced ? 0.03 : 0.08);
-    root.rotation.x = facingPitch + moodTiltX - animState.currentLook.y * 0.22 * bodyLookScale + Math.cos(animState.time * 1.8) * (isPlaced ? 0.02 : 0.04);
-    root.rotation.z = moodTiltZ -(swayX / s) * 0.35 + Math.sin(animState.boopPhase) * animState.boopImpulse * 0.18;
-
-    // Compute instantaneous creature velocity & angular velocity for GPGPU fur inertia
-    animState.velocity.set(
-      (root.position.x - prevX) / (safeDt * s),
-      (root.position.y - prevY) / (safeDt * s),
-      (root.position.z - prevZ) / (safeDt * s)
-    );
-    animState.angularVelocity.set(
-      0,
-      (root.rotation.y - prevRotY) / safeDt,
-      (root.rotation.z - prevRotZ) / safeDt
-    );
-
-    // Blinking and happy squint during boop
-    animState.blinkTimer += safeDt;
-    let blinkScaleY = 1.0;
-    if (animState.blinkTimer > animState.nextBlink) {
-      const blinkProgress = (animState.blinkTimer - animState.nextBlink) / 0.16;
-      if (blinkProgress < 1.0) {
-        blinkScaleY = Math.max(0.08, Math.abs(Math.cos(blinkProgress * Math.PI)));
-      } else {
-        animState.blinkTimer = 0;
-        animState.nextBlink = 2.4 + Math.random() * 2.5;
-      }
+    if (blinkPhase > 0.0) {
+      blinkPhase = Math.max(0.0, blinkPhase - safeDt * 6.5);
     }
-    if (animState.boopImpulse > 0.25) {
-      blinkScaleY = Math.min(blinkScaleY, 0.18);
-    }
+    const blinkScaleY = 1.0 - Math.sin(blinkPhase * Math.PI) * 0.88;
+    const isSquinting = isHappy || currentAction === 'boop' || currentAction === 'celebrate_twirl';
+    const eyeScaleY = isSquinting
+      ? 0.42
+      : isAlert
+      ? 1.15 * blinkScaleY
+      : blinkScaleY;
+    const eyeScaleX = isSquinting ? 1.18 : 1.0;
+    leftEyeGroup.scale.set(eyeScaleX, eyeScaleY, 1.0);
+    rightEyeGroup.scale.set(eyeScaleX, eyeScaleY, 1.0);
 
-    for (const eye of eyes) {
-      eye.pivot.scale.y = blinkScaleY;
-      eye.catchlightMain.position.x = -eye.side * 0.042 + animState.currentLook.x * 0.028;
-      eye.catchlightMain.position.y = 0.052 + animState.currentLook.y * 0.025;
+    // Spring-inertia vector transformed into object space for fur physics
+    if (cameraPos) {
+      frameDeltaPos.subVectors(rootGroup.position, prevRootPos);
     }
+    const invDt = safeDt > 0.0001 ? 1.0 / safeDt : 0.0;
+    animState.velocity.copy(frameDeltaPos).multiplyScalar(Math.min(60, invDt) * 0.08);
+    animState.angularVelocity.set(headVelY * 0.1, headVelX * 0.1, actionRotZ);
+    springVel.addScaledVector(frameDeltaPos, -32.0);
+    springVel.addScaledVector(springPos, -130.0 * safeDt);
+    springVel.multiplyScalar(Math.exp(-8.5 * safeDt));
+    springPos.addScaledVector(springVel, safeDt);
+    springPos.clampLength(0, 0.35);
+
+    tmpEuler.set(-rootGroup.rotation.x, -rootGroup.rotation.y, -rootGroup.rotation.z, 'YXZ');
+    localInertia.copy(springPos).applyEuler(tmpEuler);
+
+    return {
+      rootGroup,
+      boopStrength,
+      jumpVelocity,
+      localInertia,
+      isCustomPlaced,
+      arAnchorX,
+      arAnchorZ,
+      currentAction
+    };
   }
 
   return {
-    root,
-    bodyMesh,
+    root: rootGroup,
+    rootGroup,
     bodyGeometry,
-    skinMaterial,
+    bodyMesh: baseBodyMesh,
+    baseBodyMesh,
+    skinMaterial: baseBodyMat,
+    faceGroup,
     animState,
-    setEnvironmentScale,
     triggerBoop,
+    triggerAction,
     setMood,
+    setEnvironmentScale,
+    updateTentacleColors,
     placeAt,
     resetPlacement,
-    isPlaced: () => isPlaced,
-    getAnchorPosition: () => anchorPos,
     update
   };
 }
-
