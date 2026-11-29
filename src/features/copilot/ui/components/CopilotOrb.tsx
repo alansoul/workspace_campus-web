@@ -4,15 +4,15 @@ import React from 'react';
 import dynamic from 'next/dynamic';
 import { SlidersHorizontal } from 'lucide-react';
 import { useMochiConfig } from '../../hooks/useMochiConfig';
-import { MochiMood } from '../../types/mochi.types';
+import { MochiAction, MochiMood } from '../../types/mochi.types';
 
 const MochiCanvas = dynamic(
   () => import('./MochiCanvas').then((m) => m.MochiCanvas),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center rounded-3xl bg-purple-50/60">
-        <div className="h-12 w-12 animate-pulse rounded-full bg-linear-to-tr from-purple-500 to-pink-400 opacity-80" />
+      <div className="flex h-full w-full items-center justify-center">
+        <div className="h-14 w-14 animate-pulse rounded-full bg-linear-to-tr from-sky-200 to-indigo-200 opacity-75" />
       </div>
     ),
   },
@@ -23,6 +23,9 @@ interface CopilotOrbProps {
   mood?: MochiMood;
   audioLevel?: number;
   boopTrigger?: number;
+  activeAction?: MochiAction;
+  actionTrigger?: number;
+  onTriggerAction?: (action: MochiAction) => void;
   compact?: boolean;
   onCustomize?: () => void;
 }
@@ -37,11 +40,21 @@ const MOOD_LABELS: Record<MochiMood, string> = {
   alert: 'Heads up!',
 };
 
+const QUICK_ACTIONS: Array<{ id: MochiAction; label: string }> = [
+  { id: 'wave_tentacles', label: 'Wave' },
+  { id: 'swim_pulse', label: 'Swim' },
+  { id: 'celebrate_twirl', label: 'Twirl' },
+  { id: 'excited_hop', label: 'Hop' },
+];
+
 export function CopilotOrb({
   show,
   mood = 'idle',
   audioLevel = 0,
   boopTrigger = 0,
+  activeAction = 'idle',
+  actionTrigger = 0,
+  onTriggerAction,
   compact = false,
   onCustomize,
 }: CopilotOrbProps) {
@@ -67,24 +80,28 @@ export function CopilotOrb({
     );
   }
 
+  const isTransparent = config.environment === 'transparent';
+
   return (
     <div
       className={`flex flex-col items-center transition-all duration-700 ${
-        compact ? 'mb-0' : 'mb-4'
+        compact ? 'mb-0' : 'mb-3'
       } ${show ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-90 translate-y-4'}`}
     >
       <div
-        className={`relative overflow-hidden rounded-3xl border border-white/80 shadow-[0_18px_45px_rgba(109,40,217,0.14)] ${
-          config.environment === 'transparent'
-            ? 'bg-linear-to-b from-purple-50/70 via-white/80 to-pink-50/70 backdrop-blur-md'
-            : 'bg-slate-950/90'
-        } ${compact ? 'h-20 w-24' : 'h-40 w-52 sm:h-44 sm:w-60'}`}
+        className={`relative overflow-visible ${
+          isTransparent
+            ? 'bg-transparent'
+            : 'overflow-hidden rounded-3xl border border-white/80 shadow-[0_18px_45px_rgba(109,40,217,0.14)] bg-slate-950/90'
+        } ${compact ? 'h-24 w-28' : 'h-48 w-64 sm:h-52 sm:w-72'}`}
       >
         <MochiCanvas
           config={config}
           mood={mood}
           audioLevel={audioLevel}
           boopTrigger={boopTrigger}
+          activeAction={activeAction}
+          actionTrigger={actionTrigger}
           className="h-full w-full"
           showHint={false}
         />
@@ -116,6 +133,20 @@ export function CopilotOrb({
             }`}
           />
           <span>{MOOD_LABELS[mood]}</span>
+        </div>
+      )}
+      {!compact && onTriggerAction && (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+          {QUICK_ACTIONS.map((act) => (
+            <button
+              key={act.id}
+              type="button"
+              onClick={() => onTriggerAction(act.id)}
+              className="rounded-full border border-sky-200/80 bg-white/85 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700 shadow-2xs transition hover:border-sky-300 hover:bg-sky-50 cursor-pointer"
+            >
+              {act.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

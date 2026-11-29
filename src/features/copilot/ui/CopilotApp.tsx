@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Sparkles,
   Search,
   Plus,
   ArrowUp,
@@ -21,6 +21,8 @@ import {
   Mic,
   MicOff,
   SlidersHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { useCopilotOrchestrator } from '../hooks/useCopilotOrchestrator';
@@ -33,6 +35,7 @@ export function CopilotApp() {
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [configModalTab, setConfigModalTab] = useState<'engine' | 'mochi'>('engine');
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [quotaWarning] = useState(false);
 
   const {
@@ -51,6 +54,9 @@ export function CopilotApp() {
     audioLevel,
     setAudioLevel,
     boopTrigger,
+    mochiAction,
+    actionTrigger,
+    triggerMochiAction,
     isListeningVoice,
     setIsListeningVoice,
     showShell,
@@ -166,22 +172,35 @@ export function CopilotApp() {
         .animate-cursor { animation: cursorBlink 1s infinite; }
       `}</style>
 
-      {/* Slim Left Navigation Rail */}
+      {/* Collapsible Left Navigation Rail */}
       <aside
-        className={`w-16 shrink-0 flex flex-col items-center justify-between py-5 bg-white border-r border-slate-200/80 z-20 transition-all duration-700 ease-out ${
+        className={`${
+          isSidebarExpanded ? 'w-52 px-3 items-stretch' : 'w-16 items-center'
+        } shrink-0 flex flex-col justify-between py-5 bg-white border-r border-slate-200/80 z-20 transition-all duration-300 ease-out ${
           showShell ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-6'
         }`}
       >
-        <div className="flex flex-col items-center gap-6 w-full">
-          <Link
-            href="/dashboard"
-            className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md hover:scale-105 active:scale-95 transition-all"
-            title="Back to Dashboard"
-          >
-            <Sparkles className="w-5 h-5 text-purple-400" />
-          </Link>
+        <div className={`flex flex-col gap-5 w-full ${isSidebarExpanded ? 'items-stretch' : 'items-center'}`}>
+          <div className={`flex items-center ${isSidebarExpanded ? 'justify-between px-1' : 'flex-col gap-2'}`}>
+            <Link
+              href="/dashboard"
+              className="w-10 h-10 rounded-2xl overflow-hidden shadow-md hover:scale-105 active:scale-95 transition-all shrink-0"
+              title="Back to Dashboard"
+            >
+              <Image src="/icons/mochi.svg" alt="Mochi AI" width={40} height={40} className="w-10 h-10 object-cover" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsSidebarExpanded((v) => !v)}
+              title={isSidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+              aria-label={isSidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            >
+              {isSidebarExpanded ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+            </button>
+          </div>
 
-          <nav className="flex flex-col items-center gap-2 w-full px-2">
+          <nav className={`flex flex-col gap-1.5 w-full ${isSidebarExpanded ? 'px-0' : 'px-2 items-center'}`}>
             {[
               { id: 'chat', icon: MessageSquare, tooltip: 'Orchestrator' },
               { id: 'history', icon: History, tooltip: 'History' },
@@ -196,33 +215,42 @@ export function CopilotApp() {
                   key={item.id}
                   onClick={() => setActiveNav(item.id)}
                   title={item.tooltip}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
+                  className={`${
+                    isSidebarExpanded ? 'w-full px-3 justify-start gap-2.5' : 'w-10 justify-center'
+                  } h-10 rounded-xl flex items-center transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-purple-50 text-purple-600 font-semibold shadow-xs'
-                      : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                      ? 'bg-sky-50 text-sky-700 font-semibold shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {isSidebarExpanded && <span className="text-xs truncate">{item.tooltip}</span>}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex flex-col items-center gap-3">
-          <button title="Help" className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
-            <HelpCircle className="w-4 h-4" />
+        <div className={`flex flex-col gap-2.5 ${isSidebarExpanded ? 'items-stretch' : 'items-center'}`}>
+          <button
+            title="Help"
+            className={`${
+              isSidebarExpanded ? 'w-full px-3 justify-start gap-2.5' : 'w-9 justify-center'
+            } h-9 rounded-xl flex items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer`}
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" />
+            {isSidebarExpanded && <span className="text-xs">Help</span>}
           </button>
           <button
-  onClick={() => setIsConfigModalOpen(true)}
-  title="AI Settings & API Keys"
-  className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
->
-  <Settings className="w-4 h-4" />
-</button>
-          <div className="w-9 h-9 rounded-full bg-linear-to-tr from-purple-500 to-indigo-600 text-white flex items-center justify-center text-xs font-bold ring-2 ring-purple-100 shadow-xs cursor-pointer">
-            R
-          </div>
+            onClick={() => setIsConfigModalOpen(true)}
+            title="AI Settings & API Keys"
+            className={`${
+              isSidebarExpanded ? 'w-full px-3 justify-start gap-2.5' : 'w-9 justify-center'
+            } h-9 rounded-xl flex items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer`}
+          >
+            <Settings className="w-4 h-4 shrink-0" />
+            {isSidebarExpanded && <span className="text-xs">Settings</span>}
+          </button>
         </div>
       </aside>
 
@@ -285,6 +313,9 @@ export function CopilotApp() {
                 mood={mochiMood}
                 audioLevel={audioLevel}
                 boopTrigger={boopTrigger}
+                activeAction={mochiAction}
+                actionTrigger={actionTrigger}
+                onTriggerAction={(act) => triggerMochiAction(act)}
                 onCustomize={() => {
                   setConfigModalTab('mochi');
                   setIsConfigModalOpen(true);
@@ -366,6 +397,8 @@ export function CopilotApp() {
                     mood={mochiMood}
                     audioLevel={audioLevel}
                     boopTrigger={boopTrigger}
+                    activeAction={mochiAction}
+                    actionTrigger={actionTrigger}
                   />
                   <div>
                     <p className="text-xs font-bold text-slate-800">Mochi AI Companion</p>

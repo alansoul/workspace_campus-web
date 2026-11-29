@@ -1,8 +1,23 @@
 // src/app/layout.tsx
 import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/features/auth/hooks/useAuthSession';
 import { Toaster } from 'sonner';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: {
@@ -27,8 +42,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" dir="ltr">
-      <body className="antialiased bg-white text-slate-900">
+    <html
+      lang="en"
+      dir="ltr"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="font-sans antialiased bg-white text-slate-900">
         {/* Skip-to-content link for keyboard/screen-reader users */}
         <a
           href="#main-content"

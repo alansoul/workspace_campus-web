@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { CopilotMessage, ExampleStarter } from '../types/copilot.types';
-import { MochiMood } from '../types/mochi.types';
+import { MochiAction, MochiMood } from '../types/mochi.types';
 import { inferMochiMoodFromText } from '../utils/mochi-settings';
+import { recordWorkspaceActivity } from '@/features/dashboard/utils/activityTracker';
 import { copilotService } from '../services/copilot.service';
 import {
   GraduationCap,
@@ -20,7 +21,7 @@ export function useCopilotOrchestrator() {
     return 'Good Evening';
   });
 
-  const [inputPrompt, setInputPrompt] = useState<string>('');
+  const [inputPrompt, setInputPromptState] = useState<string>('');
   const [typedPlaceholder, setTypedPlaceholder] = useState<string>('');
   const [citationsEnabled, setCitationsEnabled] = useState<boolean>(true);
   const [selectedModel, setSelectedModel] = useState<string>('Campus Mind Orchestrator');
@@ -32,9 +33,36 @@ export function useCopilotOrchestrator() {
   const [mochiMood, setMochiMood] = useState<MochiMood>('idle');
   const [audioLevel, setAudioLevel] = useState<number>(0);
   const [boopTrigger, setBoopTrigger] = useState<number>(0);
+  const [mochiAction, setMochiAction] = useState<MochiAction>('idle');
+  const [actionTrigger, setActionTrigger] = useState<number>(0);
   const [isListeningVoice, setIsListeningVoice] = useState<boolean>(false);
 
   const moodTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypeActionRef = useRef<number>(0);
+
+  const triggerMochiAction = useCallback((action: MochiAction, resetAfterMs = 1750) => {
+    if (actionTimeoutRef.current) clearTimeout(actionTimeoutRef.current);
+    setMochiAction(action);
+    if (action !== 'idle') {
+      setActionTrigger((c) => c + 1);
+      actionTimeoutRef.current = setTimeout(() => {
+        setMochiAction('idle');
+      }, resetAfterMs);
+    }
+  }, []);
+
+  const setInputPrompt = useCallback(
+    (value: string) => {
+      setInputPromptState(value);
+      const now = Date.now();
+      if (value.trim().length > 2 && now - lastTypeActionRef.current > 850) {
+        lastTypeActionRef.current = now;
+        triggerMochiAction('typing_curious', 1350);
+      }
+    },
+    [triggerMochiAction],
+  );
 
   // Entrance animation flags
   const [showShell, setShowShell] = useState<boolean>(false);
@@ -122,8 +150,13 @@ export function useCopilotOrchestrator() {
     };
 
     setMessages((prev) => [...prev, userMsg]);
-    setInputPrompt('');
+    setInputPromptState('');
     setIsProcessing(true);
+    recordWorkspaceActivity('AI');
+    triggerMochiAction('swim_pulse', 1650);
+    const waveHintTimer = setTimeout(() => {
+      triggerMochiAction('wave_tentacles', 1800);
+    }, 650);
 
     const assistantMsgId = `assistant-${Date.now()}`;
     setExpandedThoughtId(assistantMsgId);
@@ -161,8 +194,19 @@ export function useCopilotOrchestrator() {
             : m
         )
       );
-      pulseSpeakingMood(inferMochiMoodFromText(query, result.content));
+      const nextReplyMood = inferMochiMoodFromText(query, result.content);
+      pulseSpeakingMood(nextReplyMood);
+      clearTimeout(waveHintTimer);
+      triggerMochiAction(
+        nextReplyMood === 'happy'
+          ? 'celebrate_twirl'
+          : nextReplyMood === 'alert' || nextReplyMood === 'confused'
+          ? 'startled_shake'
+          : 'excited_hop',
+        1850,
+      );
     } catch {
+      clearTimeout(waveHintTimer);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
@@ -175,7 +219,9 @@ export function useCopilotOrchestrator() {
         )
       );
       pulseSpeakingMood('alert');
+      triggerMochiAction('startled_shake', 1200);
     } finally {
+      clearTimeout(waveHintTimer);
       setIsProcessing(false);
     }
   };
@@ -222,6 +268,9 @@ export function useCopilotOrchestrator() {
     audioLevel,
     setAudioLevel,
     boopTrigger,
+    mochiAction,
+    actionTrigger,
+    triggerMochiAction,
     isListeningVoice,
     setIsListeningVoice,
     showShell,

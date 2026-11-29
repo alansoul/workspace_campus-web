@@ -20,7 +20,7 @@ function WorkspaceLoader() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFD] flex flex-col items-center justify-center select-none font-['Google_Sans',sans-serif] p-4 text-center">
+    <div className="min-h-screen bg-[#F8FAFD] flex flex-col items-center justify-center select-none font-sans antialiased p-4 text-center">
       <div className="flex flex-col items-center gap-4 animate-in fade-in duration-300 max-w-sm">
         <NorthstarLogo size={76} mode="signature" interactive3d />
         <div className="space-y-2 w-full">
@@ -71,7 +71,7 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   return (
     <CallProvider>
-      <div className="min-h-screen bg-[#F8FAFD] text-slate-900 flex flex-col font-['Google_Sans',sans-serif]">
+      <div className="min-h-screen bg-[#F8FAFD] text-slate-900 flex flex-col font-sans antialiased">
         {/* Universal Workspace Header Bar — Clean White */}
         <header className="h-14 border-b border-slate-200 bg-white text-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
           <div className="flex items-center gap-3 min-w-0">

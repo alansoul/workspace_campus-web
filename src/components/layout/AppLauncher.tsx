@@ -1,75 +1,110 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import {
-  Grid,
-  BookOpen,
-  Briefcase,
-  MessageSquare,
-  ShieldCheck,
-  Home,
-  Settings,
-} from 'lucide-react';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
+import { Grid3X3 } from 'lucide-react';
+import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 
-interface App {
+interface LauncherApp {
   name: string;
   href: string;
-  icon: typeof BookOpen;
-  color: string;
+  iconSrc: string;
   adminOnly?: boolean;
 }
 
-const APPS: App[] = [
-  { name: 'Home', href: '/dashboard', icon: Home, color: 'text-slate-300' },
-  { name: 'Academics', href: '/academics', icon: BookOpen, color: 'text-blue-400' },
-  { name: 'Freelance', href: '/freelance', icon: Briefcase, color: 'text-emerald-400' },
-  { name: 'Chat', href: '/chat', icon: MessageSquare, color: 'text-purple-400' },
-  { name: 'Admin', href: '/admin', icon: ShieldCheck, color: 'text-amber-400', adminOnly: true },
-  { name: 'Settings', href: '/settings', icon: Settings, color: 'text-cyan-400' }, // 👈 Direct link to /settings page
+const APPS: LauncherApp[] = [
+  { name: 'Overview', href: '/dashboard', iconSrc: '/icons/northstar-campus-icon.svg' },
+  { name: 'Mochi AI', href: '/copilot', iconSrc: '/icons/mochi.svg' },
+  { name: 'Academics', href: '/academics', iconSrc: '/icons/academics.svg' },
+  { name: 'Chat', href: '/chat', iconSrc: '/icons/chat.svg' },
+  { name: 'Freelance', href: '/freelance', iconSrc: '/icons/freelance.svg' },
+  { name: 'Settings', href: '/settings', iconSrc: '/icons/settings.svg' },
+  { name: 'Admin', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
 ];
 
-export function AppLauncher({ userRole }: { userRole: string }) {
-  const [open, setOpen] = useState(false);
+export interface AppLauncherProps {
+  userRole?: string;
+}
 
-  const allowedAdminRoles = ['ADMIN', 'CAMPUS_ADMIN', 'SUPER_ADMIN'];
-  const visibleApps = APPS.filter(
-    (a) => !a.adminOnly || allowedAdminRoles.includes(userRole),
-  );
+export function AppLauncher({ userRole }: AppLauncherProps = {}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuthSession();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const effectiveRole = (userRole ?? user?.role) as string | undefined;
+  const isAdmin =
+    effectiveRole === 'CAMPUS_ADMIN' ||
+    effectiveRole === 'ADMIN' ||
+    effectiveRole === 'SUPER_ADMIN';
+
+  const visibleApps = APPS.filter((app) => !app.adminOnly || isAdmin);
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition cursor-pointer"
-        title="Campus Workspace Apps"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label="Workspace Apps"
+        aria-expanded={open}
+        className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
       >
-        <Grid className="w-5 h-5" />
+        <Grid3X3 className="w-5 h-5" />
       </button>
 
       {open && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute right-0 mt-3 w-72 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl grid grid-cols-3 gap-2 z-50 font-['Google_Sans',sans-serif]">
-            {visibleApps.map((app) => (
-              <Link
-                key={app.name}
-                href={app.href}
-                onClick={() => setOpen(false)}
-                className="flex flex-col items-center justify-center p-3 rounded-xl hover:bg-slate-800/60 transition text-center group cursor-pointer"
-              >
-                <app.icon className={`w-6 h-6 mb-2 ${app.color} group-hover:scale-110 transition-transform`} />
-                <span className="text-[11px] font-medium text-slate-300 group-hover:text-white">
-                  {app.name}
-                </span>
-              </Link>
-            ))}
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-slate-800/80 shadow-2xl p-3 z-50"
+        >
+          <div className="px-1.5 pb-2 mb-2 border-b border-slate-800/80 flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Northstar Suite
+            </span>
+            <span className="text-[10px] font-medium text-slate-500">
+              {visibleApps.length} apps
+            </span>
           </div>
-        </>
+          <div className="grid grid-cols-3 gap-1.5">
+            {visibleApps.map((app) => {
+              const active = pathname === app.href || pathname?.startsWith(`${app.href}/`);
+              return (
+                <Link
+                  key={app.href}
+                  href={app.href}
+                  onClick={() => setOpen(false)}
+                  role="menuitem"
+                  className={`flex flex-col items-center justify-center gap-1.5 rounded-xl p-2.5 text-center transition-all ${
+                    active
+                      ? 'bg-white/12 ring-1 ring-white/25 text-white'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                  }`}
+                >
+                  <Image
+                    src={app.iconSrc}
+                    alt={`${app.name} icon`}
+                    width={36}
+                    height={36}
+                    className="w-9 h-9 rounded-xl object-contain shrink-0"
+                  />
+                  <span className="text-[11px] font-medium leading-tight">{app.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );

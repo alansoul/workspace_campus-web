@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
@@ -9,6 +10,15 @@ import { useMochiConfig } from '@/features/copilot/hooks/useMochiConfig';
 import { academicsService } from '@/features/academics/services/academics.service';
 import type { CampusNotice } from '@/features/academics/types/academics.types';
 import { LinkCampusModal } from './LinkCampusModal';
+import type { MochiAction } from '@/features/copilot/types/mochi.types';
+import {
+  getWeeklyActivitySeries,
+  loadActivityStore,
+  recordWorkspaceActivity,
+  WORKSPACE_ACTIVITY_EVENT,
+  type ActivityFilter,
+  type WeeklyActivityStore,
+} from '../utils/activityTracker';
 import {
   Compass,
   LayoutGrid,
@@ -26,6 +36,8 @@ import {
   ArrowUpRight,
   ShieldCheck,
   TrendingUp,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 const MochiCanvas = dynamic(
@@ -36,17 +48,14 @@ const MochiCanvas = dynamic(
   { ssr: false },
 );
 
-type CategoryFilter = 'All' | 'AI' | 'Academics' | 'Marketplace' | 'Communication';
+type CategoryFilter = ActivityFilter;
 
-const ACTIVITY_SERIES: Record<CategoryFilter, number[]> = {
-  All: [42, 68, 54, 86, 74, 94, 62],
-  AI: [30, 55, 48, 82, 70, 96, 58],
-  Academics: [60, 72, 66, 80, 75, 68, 40],
-  Marketplace: [25, 40, 62, 58, 84, 78, 52],
-  Communication: [48, 64, 70, 90, 82, 88, 74],
-};
-
-const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const COMPANION_ACTIONS: Array<{ id: MochiAction; label: string }> = [
+  { id: 'wave_tentacles', label: 'Wave' },
+  { id: 'swim_pulse', label: 'Swim' },
+  { id: 'celebrate_twirl', label: 'Twirl' },
+  { id: 'excited_hop', label: 'Hop' },
+];
 
 function DashboardContent() {
   const { user } = useAuthSession();
@@ -59,6 +68,17 @@ function DashboardContent() {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [notices, setNotices] = useState<CampusNotice[]>([]);
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [activityStore, setActivityStore] = useState<WeeklyActivityStore>(() =>
+    loadActivityStore(),
+  );
+  const [companionAction, setCompanionAction] = useState<MochiAction>('idle');
+  const [companionActionTick, setCompanionActionTick] = useState(0);
+
+  const triggerCompanionAction = (action: MochiAction) => {
+    setCompanionAction(action);
+    setCompanionActionTick((t) => t + 1);
+  };
 
   const urlWantsModal = searchParams.get('modal') === 'link-campus';
   const modalOpen = urlWantsModal || manualModalOpen;
@@ -85,6 +105,19 @@ function DashboardContent() {
     };
   }, [isIndividual]);
 
+  useEffect(() => {
+    const onActivityUpdate = (ev: Event) => {
+      const custom = ev as CustomEvent<WeeklyActivityStore>;
+      if (custom.detail) {
+        setActivityStore(custom.detail);
+      } else {
+        setActivityStore(loadActivityStore());
+      }
+    };
+    window.addEventListener(WORKSPACE_ACTIVITY_EVENT, onActivityUpdate);
+    return () => window.removeEventListener(WORKSPACE_ACTIVITY_EVENT, onActivityUpdate);
+  }, []);
+
   const closeModal = () => {
     setManualModalOpen(false);
     if (urlWantsModal) {
@@ -100,6 +133,7 @@ function DashboardContent() {
       label: 'AI Assistant',
       href: '/copilot',
       icon: Sparkles,
+      iconSrc: '/icons/mochi.svg',
       accent: 'from-purple-600 to-fuchsia-600',
       badgeBg: 'bg-purple-50 text-purple-700',
       desc: '3D Mochi companion for research, timetable queries & multi-agent workflows.',
@@ -111,6 +145,7 @@ function DashboardContent() {
       label: 'University',
       href: '/academics',
       icon: BookOpen,
+      iconSrc: '/icons/academics.svg',
       accent: 'from-blue-600 to-indigo-600',
       badgeBg: 'bg-blue-50 text-blue-700',
       desc: 'Attendance tracker, PYQ notes repository, exams, and timetable sync.',
@@ -122,6 +157,7 @@ function DashboardContent() {
       label: 'Channels & Calls',
       href: '/chat',
       icon: MessageSquare,
+      iconSrc: '/icons/chat.svg',
       accent: 'from-indigo-600 to-cyan-600',
       badgeBg: 'bg-indigo-50 text-indigo-700',
       desc: 'Verified university channels, direct threads, and LiveKit voice/video rooms.',
@@ -133,6 +169,7 @@ function DashboardContent() {
       label: 'Escrow Gigs',
       href: '/freelance',
       icon: Briefcase,
+      iconSrc: '/icons/freelance.svg',
       accent: 'from-emerald-600 to-teal-600',
       badgeBg: 'bg-emerald-50 text-emerald-700',
       desc: 'Peer bounties, UI/dev sprints, and milestone escrow payouts.',
@@ -144,6 +181,7 @@ function DashboardContent() {
       label: 'Personalize',
       href: '/settings',
       icon: SlidersHorizontal,
+      iconSrc: '/icons/settings.svg',
       accent: 'from-slate-700 to-slate-900',
       badgeBg: 'bg-slate-100 text-slate-700',
       desc: 'Customize Mochi fur shaders, colors, lighting & campus links.',
@@ -155,6 +193,7 @@ function DashboardContent() {
       label: 'Governance',
       href: '/admin',
       icon: ShieldAlert,
+      iconSrc: '/icons/admin-shield.svg',
       accent: 'from-amber-600 to-orange-600',
       badgeBg: 'bg-amber-50 text-amber-700',
       desc: 'University member directory, domain allowlists & notices.',
@@ -173,7 +212,12 @@ function DashboardContent() {
     return true;
   });
 
-  const bars = ACTIVITY_SERIES[categoryFilter];
+  const bars = getWeeklyActivitySeries(categoryFilter, activityStore, {
+    noticesCount: notices.length,
+    isAdmin,
+    isMochiEnabled: mochiConfig.enabled,
+  });
+  const totalWeeklyEvents = bars.reduce((sum, item) => sum + item.count, 0);
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return 'Good Morning';
@@ -182,104 +226,159 @@ function DashboardContent() {
   })();
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F5F7FB] flex flex-col lg:flex-row text-slate-900 font-['Google_Sans',sans-serif]">
-      {/* Left SaaS Sidebar Rail */}
-      <aside className="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200/80 p-4 flex lg:flex-col justify-between gap-4 shrink-0">
-        <div className="flex lg:flex-col gap-1.5 overflow-x-auto">
+    <div className="min-h-[calc(100vh-56px)] bg-[#F5F7FB] flex flex-col lg:flex-row text-slate-900 font-sans antialiased">
+      {/* Collapsible Left SaaS Sidebar Rail */}
+      <aside
+        className={`w-full bg-white border-b lg:border-b-0 lg:border-r border-slate-200/80 flex lg:flex-col justify-between gap-4 shrink-0 transition-all duration-300 ${
+          isSidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-64 p-4'
+        }`}
+      >
+        <div className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible">
+          <div className="hidden lg:flex items-center justify-between px-1 pb-2">
+            {!isSidebarCollapsed && (
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Workspace
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className={`rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer ${
+                isSidebarCollapsed ? 'mx-auto' : ''
+              }`}
+            >
+              {isSidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0 ${
+            title="Overview"
+            className={`flex items-center gap-3 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0 ${
+              isSidebarCollapsed ? 'lg:justify-center px-3' : 'justify-between px-4'
+            } ${
               activeTab === 'overview'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <Compass className="w-4 h-4" />
-              <span>Overview</span>
+              <Compass className="w-4 h-4 shrink-0" />
+              {!isSidebarCollapsed && <span>Overview</span>}
             </span>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                activeTab === 'overview'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              Live
-            </span>
+            {!isSidebarCollapsed && (
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                  activeTab === 'overview'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                Live
+              </span>
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('apps')}
-            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0 ${
+            title="App Directory"
+            className={`flex items-center gap-2.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0 ${
+              isSidebarCollapsed ? 'lg:justify-center px-3' : 'px-4'
+            } ${
               activeTab === 'apps'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <LayoutGrid className="w-4 h-4" />
-            <span>App Directory</span>
+            <LayoutGrid className="w-4 h-4 shrink-0" />
+            {!isSidebarCollapsed && <span>App Directory</span>}
           </button>
 
-          <div className="hidden lg:block pt-4 pb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Quick Jump
-          </div>
+          {!isSidebarCollapsed && (
+            <div className="hidden lg:block pt-4 pb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Quick Jump
+            </div>
+          )}
 
           {[
-            { label: 'Mochi AI Copilot', href: '/copilot', icon: Sparkles },
-            { label: 'Academics & Drive', href: '/academics', icon: BookOpen },
-            { label: 'Campus Chat', href: '/chat', icon: MessageSquare },
-            { label: 'Freelance Hub', href: '/freelance', icon: Briefcase },
-            { label: 'Settings & Mochi', href: '/settings', icon: SlidersHorizontal },
+            { label: 'Mochi AI Copilot', href: '/copilot', iconSrc: '/icons/mochi.svg', category: 'AI' as const },
+            { label: 'Academics & Drive', href: '/academics', iconSrc: '/icons/academics.svg', category: 'Academics' as const },
+            { label: 'Campus Chat', href: '/chat', iconSrc: '/icons/chat.svg', category: 'Communication' as const },
+            { label: 'Freelance Hub', href: '/freelance', iconSrc: '/icons/freelance.svg', category: 'Marketplace' as const },
+            { label: 'Settings & Mochi', href: '/settings', iconSrc: '/icons/settings.svg', category: 'AI' as const },
           ].map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="hidden lg:flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+              title={item.label}
+              onClick={() => recordWorkspaceActivity(item.category)}
+              className={`hidden lg:flex items-center rounded-2xl text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition ${
+                isSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between px-3.5 py-2'
+              }`}
             >
               <span className="flex items-center gap-2.5">
-                <item.icon className="w-4 h-4 text-slate-400" />
-                <span>{item.label}</span>
+                <Image
+                  src={item.iconSrc}
+                  alt={item.label}
+                  width={22}
+                  height={22}
+                  className="w-5.5 h-5.5 rounded-md object-contain shrink-0"
+                />
+                {!isSidebarCollapsed && <span>{item.label}</span>}
               </span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300" />
+              {!isSidebarCollapsed && <ArrowUpRight className="w-3.5 h-3.5 text-slate-300" />}
             </Link>
           ))}
         </div>
 
-        {/* Bottom verification pill */}
-        <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-            <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
-            <span className="truncate">
+        {/* Bottom verification pill — hidden cleanly when collapsed */}
+        {!isSidebarCollapsed && (
+          <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
+            <div className="flex items-start gap-2 text-xs font-bold text-slate-800">
+              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <span
+                className="line-clamp-2 leading-snug"
+                title={
+                  isIndividual
+                    ? 'Individual Account'
+                    : user?.universityName || 'Verified Campus'
+                }
+              >
+                {isIndividual
+                  ? 'Individual Account'
+                  : user?.universityName || 'Verified Campus'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
               {isIndividual
-                ? 'Individual Account'
-                : user?.universityName || 'Verified Campus'}
-            </span>
+                ? 'Link your college email to unlock lecture notes & notices.'
+                : 'Domain-isolated campus access is active.'}
+            </p>
+            {isIndividual ? (
+              <button
+                type="button"
+                onClick={() => setManualModalOpen(true)}
+                className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 py-1.5 text-[11px] font-semibold text-white transition cursor-pointer"
+              >
+                Link Campus Email
+              </button>
+            ) : (
+              <Link
+                href={isAdmin ? '/admin' : '/settings'}
+                className="block text-center w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-700 transition"
+              >
+                {isAdmin ? 'Open Admin Console' : 'Manage Account'}
+              </Link>
+            )}
           </div>
-          <p className="text-[11px] text-slate-500 leading-snug">
-            {isIndividual
-              ? 'Link your college email to unlock lecture notes & notices.'
-              : 'Domain-isolated campus access is active.'}
-          </p>
-          {isIndividual ? (
-            <button
-              type="button"
-              onClick={() => setManualModalOpen(true)}
-              className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 py-1.5 text-[11px] font-semibold text-white transition cursor-pointer"
-            >
-              Link Campus Email
-            </button>
-          ) : (
-            <Link
-              href={isAdmin ? '/admin' : '/settings'}
-              className="block text-center w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-700 transition"
-            >
-              {isAdmin ? 'Open Admin Console' : 'Manage Account'}
-            </Link>
-          )}
-        </div>
+        )}
       </aside>
 
       {/* Main Content */}
@@ -437,11 +536,16 @@ function DashboardContent() {
               <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">
-                      Workspace Activity Pulse
-                    </h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold text-slate-900">
+                        Workspace Activity Pulse
+                      </h2>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {totalWeeklyEvents} live events
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-500">
-                      Filter across University, AI, Chat, and Freelance focus areas
+                      Real usage tracked across AI, Academics, Chat, and Freelance modules
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -466,16 +570,31 @@ function DashboardContent() {
 
                 {/* Clean Dribbble-style Mini Bar Visualization */}
                 <div className="grid grid-cols-7 gap-3 items-end h-36 pt-4 px-2 rounded-2xl bg-slate-50/80 border border-slate-100">
-                  {bars.map((val, idx) => (
-                    <div key={WEEK_DAYS[idx]} className="flex flex-col items-center gap-2 h-full justify-end">
-                      <div className="w-full max-w-8 rounded-xl bg-slate-200/70 h-24 flex items-end overflow-hidden">
+                  {bars.map((bar) => (
+                    <div
+                      key={bar.day}
+                      title={`${bar.day}: ${bar.count} tracked event${bar.count === 1 ? '' : 's'}`}
+                      className="flex flex-col items-center gap-1.5 h-full justify-end group"
+                    >
+                      <span className="text-[10px] font-mono font-medium text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {bar.count}
+                      </span>
+                      <div
+                        className={`w-full max-w-8 rounded-xl bg-slate-200/70 h-24 flex items-end overflow-hidden ${
+                          bar.isToday ? 'ring-2 ring-sky-400/60 ring-offset-1' : ''
+                        }`}
+                      >
                         <div
-                          className="w-full rounded-xl bg-linear-to-t from-blue-600 via-indigo-500 to-purple-500 transition-all duration-500"
-                          style={{ height: `${val}%` }}
+                          className="w-full rounded-xl bg-linear-to-t from-blue-600 via-indigo-500 to-sky-400 transition-all duration-500"
+                          style={{ height: `${bar.pct}%` }}
                         />
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-500 pb-1.5">
-                        {WEEK_DAYS[idx]}
+                      <span
+                        className={`text-[11px] font-semibold pb-1.5 ${
+                          bar.isToday ? 'text-blue-600' : 'text-slate-500'
+                        }`}
+                      >
+                        {bar.day}
                       </span>
                     </div>
                   ))}
@@ -488,15 +607,18 @@ function DashboardContent() {
                   <Link
                     key={app.id}
                     href={app.href}
+                    onClick={() => recordWorkspaceActivity(app.category)}
                     className="group rounded-3xl border border-slate-200/80 bg-white p-5 shadow-2xs hover:shadow-md hover:border-blue-300 transition flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <div
-                          className={`w-11 h-11 rounded-2xl bg-linear-to-tr ${app.accent} text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}
-                        >
-                          <app.icon className="w-5 h-5" />
-                        </div>
+                        <Image
+                          src={app.iconSrc}
+                          alt={`${app.name} icon`}
+                          width={46}
+                          height={46}
+                          className="w-11.5 h-11.5 rounded-2xl object-contain shadow-xs group-hover:scale-105 transition-transform shrink-0"
+                        />
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${app.badgeBg}`}>
                           {app.label}
                         </span>
@@ -521,8 +643,8 @@ function DashboardContent() {
 
             {/* Right 4 columns: Live Mochi Card + Notices */}
             <div className="lg:col-span-4 space-y-6">
-              {/* Interactive Mochi Companion Card */}
-              <div className="rounded-3xl border border-purple-200/70 bg-linear-to-b from-purple-50/70 via-white to-pink-50/60 p-5 shadow-2xs space-y-3">
+              {/* Interactive Mochi Companion Card — Seamless Blender Surface */}
+              <div className="rounded-3xl border border-sky-200/70 bg-linear-to-b from-sky-50/75 via-white to-indigo-50/55 p-5 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
@@ -534,18 +656,26 @@ function DashboardContent() {
                   </div>
                   <Link
                     href="/settings"
-                    className="p-2 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-purple-700 transition"
+                    className="p-2 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-sky-700 transition"
                     title="Customize Mochi Colors"
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                   </Link>
                 </div>
 
-                <div className="h-44 w-full rounded-2xl overflow-hidden border border-white/80 bg-white/60">
+                <div
+                  className={`h-52 w-full ${
+                    mochiConfig.environment === 'transparent'
+                      ? 'bg-transparent overflow-visible'
+                      : 'rounded-2xl overflow-hidden bg-slate-950/90'
+                  }`}
+                >
                   {mochiConfig.enabled ? (
                     <MochiCanvas
                       config={mochiConfig}
                       mood="happy"
+                      activeAction={companionAction}
+                      actionTrigger={companionActionTick}
                       className="h-full w-full"
                     />
                   ) : (
@@ -555,11 +685,27 @@ function DashboardContent() {
                   )}
                 </div>
 
+                {mochiConfig.enabled && (
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    {COMPANION_ACTIONS.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => triggerCompanionAction(act.id)}
+                        className="rounded-full border border-sky-200/80 bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-50 transition cursor-pointer"
+                      >
+                        {act.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <Link
                   href="/copilot"
+                  onClick={() => recordWorkspaceActivity('AI')}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-slate-800 py-2.5 text-xs font-semibold text-white transition"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300" />
                   <span>Open Mochi AI Copilot</span>
                 </Link>
               </div>
@@ -646,14 +792,17 @@ function DashboardContent() {
               <Link
                 key={app.id}
                 href={app.href}
+                onClick={() => recordWorkspaceActivity(app.category)}
                 className="group rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs hover:shadow-md hover:border-blue-400 transition flex flex-col justify-between gap-4"
               >
                 <div className="flex items-center gap-4">
-                  <div
-                    className={`w-14 h-14 rounded-2xl bg-linear-to-tr ${app.accent} text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform shrink-0`}
-                  >
-                    <app.icon className="w-7 h-7" />
-                  </div>
+                  <Image
+                    src={app.iconSrc}
+                    alt={`${app.name} icon`}
+                    width={54}
+                    height={54}
+                    className="w-13.5 h-13.5 rounded-2xl object-contain shadow-xs group-hover:scale-105 transition-transform shrink-0"
+                  />
                   <div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${app.badgeBg}`}>
                       {app.label}

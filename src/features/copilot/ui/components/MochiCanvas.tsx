@@ -8,6 +8,7 @@ import { createGPUFurPhysics } from '../../engine/gpuPhysics.js';
 import { createGPUFurSystem } from '../../engine/furSystem.js';
 import { createEnvironmentManager } from '../../engine/environments.js';
 import {
+  MochiAction,
   MochiCustomizationConfig,
   MochiMood,
 } from '../../types/mochi.types';
@@ -17,6 +18,8 @@ interface MochiCanvasProps {
   mood?: MochiMood;
   audioLevel?: number;
   boopTrigger?: number;
+  activeAction?: MochiAction;
+  actionTrigger?: number;
   className?: string;
   interactiveZoom?: boolean;
   showHint?: boolean;
@@ -26,6 +29,7 @@ interface MochiRuntimeHandle {
   applyConfig: (cfg: MochiCustomizationConfig) => void;
   setMood: (mood: MochiMood, audioLevel: number) => void;
   boop: () => void;
+  triggerAction: (action: MochiAction) => void;
   toggleMirror: () => void;
   flipCamera: () => void;
   resetAR: () => void;
@@ -36,6 +40,8 @@ export function MochiCanvas({
   mood = 'idle',
   audioLevel = 0,
   boopTrigger = 0,
+  activeAction = 'idle',
+  actionTrigger = 0,
   className = '',
   interactiveZoom = false,
   showHint = false,
@@ -68,6 +74,12 @@ export function MochiCanvas({
   }, [boopTrigger]);
 
   useEffect(() => {
+    if (actionTrigger > 0 && activeAction !== 'idle') {
+      runtimeRef.current?.triggerAction(activeAction);
+    }
+  }, [actionTrigger, activeAction]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -85,11 +97,12 @@ export function MochiCanvas({
 
     const width = Math.max(120, container.clientWidth);
     const height = Math.max(120, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = configRef.current.environment === 'highrise';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.position = 'relative';
     renderer.domElement.style.zIndex = '1';
@@ -176,7 +189,7 @@ export function MochiCanvas({
       const deskZ = isDesk ? 0.42 : 0.0;
 
       creature.setEnvironmentScale(s, deskX, deskZ);
-      const targetY = -0.94 * (1.0 - s) + 0.05 * s;
+      const targetY = isDesk || isAR ? -0.94 * (1.0 - s) + 0.05 * s : -0.14;
       if (isAR) {
         controls.target.set(0.0, targetY, 0.0);
         camera.position.set(0.0, 0.35, 6.2 * zoomAdjust);
@@ -186,8 +199,8 @@ export function MochiCanvas({
         controls.target.set(deskX, targetY, deskZ);
         camera.position.set(
           deskX,
-          targetY + 0.30 * s,
-          deskZ + (envId === 'transparent' ? 6.4 : 6.2) * s * zoomAdjust,
+          targetY + 0.25 * s,
+          deskZ + (envId === 'transparent' ? 5.65 : 6.2) * s * zoomAdjust,
         );
         controls.minDistance = 2.4 * s;
         controls.maxDistance = 14.0 * s * zoomAdjust;
@@ -217,8 +230,11 @@ export function MochiCanvas({
       if (cfg.environment !== currentEnv) {
         currentEnv = cfg.environment;
         envManager.setEnvironment(cfg.environment);
+        renderer.shadowMap.autoUpdate = cfg.environment === 'highrise';
         frameCameraForEnv(cfg.environment);
       }
+
+      creature.updateTentacleColors(cfg.baseColor, cfg.tipColor);
 
       const u = furSystem.sharedUniforms;
       u.uBaseColor.value.set(cfg.baseColor);
@@ -255,6 +271,12 @@ export function MochiCanvas({
         }
       },
       boop: triggerBoop,
+      triggerAction: (nextAction) => {
+        creature.triggerAction(nextAction);
+        if (nextAction !== 'idle') {
+          boopShockwave = Math.max(boopShockwave, 0.55);
+        }
+      },
       toggleMirror: () => setMirrored(envManager.toggleMirror()),
       flipCamera: () => envManager.flipCamera(),
       resetAR: () => {
@@ -336,9 +358,18 @@ export function MochiCanvas({
     const webglVel = new THREE.Vector3();
     const webglForce = new THREE.Vector3();
     let rafId = 0;
+    let isDisposed = false;
+    let isVisible = true;
+
+    const scheduleNextFrame = () => {
+      if (isDisposed || !isVisible || document.hidden) return;
+      rafId = requestAnimationFrame(animate);
+    };
 
     const animate = () => {
-      rafId = requestAnimationFrame(animate);
+      rafId = 0;
+      if (isDisposed || !isVisible || document.hidden) return;
+      scheduleNextFrame();
       const dt = Math.min(clock.getDelta(), 0.033);
       elapsedTime += dt;
       controls.update();
@@ -405,10 +436,40 @@ export function MochiCanvas({
       renderer.render(scene, camera);
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && isVisible && rafId === 0) {
+        clock.getDelta();
+        scheduleNextFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visibleNow = entries.some((entry) => entry.isIntersecting);
+              isVisible = visibleNow;
+              if (visibleNow && !document.hidden && rafId === 0) {
+                clock.getDelta();
+                scheduleNextFrame();
+              } else if (!visibleNow && rafId !== 0) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      intersectionObserver?.disconnect();
       resizeObserver.disconnect();
       domEl.removeEventListener('pointermove', onPointerMove);
       domEl.removeEventListener('pointerdown', onPointerDown);
