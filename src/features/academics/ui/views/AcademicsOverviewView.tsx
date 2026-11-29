@@ -1,6 +1,13 @@
 'use client';
 
 import React from 'react';
+import {
+  CalendarClock,
+  ClipboardList,
+  GraduationCap,
+  ShieldCheck,
+  AlertTriangle,
+} from 'lucide-react';
 import { ScheduleSlot, AssignmentItem, CampusNotice, AcademicTab } from '../../types/academics.types';
 
 interface AttendanceItem {
@@ -70,37 +77,111 @@ export function AcademicsOverviewView({
 
   return (
     <div className="space-y-6">
-      {/* 4 Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <p className="text-xs text-slate-500">Classes today</p>
-          <p className="text-3xl font-bold text-slate-900 mt-1">{classesTodayCount}</p>
-          <p className="text-xs text-indigo-600 font-medium mt-1 truncate">{nextClassText}</p>
-        </div>
+      {/* 4 Bento KPI Cards */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => onNavigate('timetable')}
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Classes today</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <CalendarClock className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+            {classesTodayCount}
+          </p>
+          <p className="mt-1.5 truncate text-xs font-semibold text-indigo-600">{nextClassText}</p>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <p className="text-xs text-slate-500">Due this week</p>
-          <p className="text-3xl font-bold text-slate-900 mt-1">{dueCount}</p>
-          <p className={`text-xs font-medium mt-1 ${overdueCount > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+        <button
+          type="button"
+          onClick={() => onNavigate('assignments')}
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Due this week</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <ClipboardList className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">{dueCount}</p>
+          <p
+            className={`mt-1.5 text-xs font-semibold ${
+              overdueCount > 0 ? 'text-rose-600' : 'text-slate-500'
+            }`}
+          >
             {overdueCount > 0 ? `${overdueCount} overdue` : 'On track'}
           </p>
-        </div>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <p className="text-xs text-slate-500">Next exam</p>
-          <p className="text-3xl font-bold text-slate-900 mt-1">{nextExamTime}</p>
-          <p className="text-xs text-slate-500 mt-1 truncate">{nextExamSubject}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('exams')}
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Next exam</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+              <GraduationCap className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 truncate text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            {nextExamTime}
+          </p>
+          <p className="mt-1.5 truncate text-xs font-medium text-slate-500">{nextExamSubject}</p>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs">
-          <p className="text-xs text-slate-500">Avg attendance</p>
-          <p className={`text-3xl font-bold mt-1 ${isAttendanceWarning ? 'text-amber-600' : 'text-slate-900'}`}>
+        <button
+          type="button"
+          onClick={() => onNavigate('attendance')}
+          className={`group cursor-pointer rounded-3xl border p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md ${
+            isAttendanceWarning
+              ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400'
+              : 'border-slate-200/80 bg-white hover:border-emerald-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500">Avg attendance</p>
+            <div
+              className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                isAttendanceWarning
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-emerald-50 text-emerald-600'
+              }`}
+            >
+              {isAttendanceWarning ? (
+                <AlertTriangle className="h-4 w-4" />
+              ) : (
+                <ShieldCheck className="h-4 w-4" />
+              )}
+            </div>
+          </div>
+          <p
+            className={`mt-2 text-3xl font-extrabold tracking-tight ${
+              isAttendanceWarning ? 'text-amber-700' : 'text-slate-900'
+            }`}
+          >
             {avgAttendance}%
           </p>
-          <p className={`text-xs font-medium mt-1 ${isAttendanceWarning ? 'text-amber-600' : 'text-emerald-600'}`}>
-            {isAttendanceWarning ? 'Attention required' : 'On track'}
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full ${
+                isAttendanceWarning ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, avgAttendance))}%` }}
+            />
+          </div>
+          <p
+            className={`mt-1.5 text-[11px] font-semibold ${
+              isAttendanceWarning ? 'text-amber-700' : 'text-emerald-600'
+            }`}
+          >
+            {isAttendanceWarning ? 'Below 75% goal' : '75% safe threshold'}
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

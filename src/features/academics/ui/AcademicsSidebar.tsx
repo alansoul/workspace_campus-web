@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { X } from 'lucide-react';
 import { AcademicTab, StudentProfile } from '../types/academics.types';
 import { Icons } from './AcademicsIcons';
 
@@ -9,6 +10,8 @@ interface SidebarProps {
   activeTab: AcademicTab;
   onSelectTab: (tab: AcademicTab) => void;
   profile: StudentProfile;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 const NAV_ITEMS: { id: AcademicTab; label: string; icon: keyof typeof Icons }[] = [
@@ -29,7 +32,13 @@ const NAV_ITEMS: { id: AcademicTab; label: string; icon: keyof typeof Icons }[] 
   { id: 'profile', label: 'Profile', icon: 'Profile' },
 ];
 
-export function AcademicsSidebar({ activeTab, onSelectTab, profile }: SidebarProps) {
+export function AcademicsSidebar({
+  activeTab,
+  onSelectTab,
+  profile,
+  mobileOpen = false,
+  onCloseMobile,
+}: SidebarProps) {
   // Compute clean display name & initial from dynamic institution
   const collegeDisplayName = profile.collegeName.includes('IIIT')
     ? 'IIIT Naya Raipur'
@@ -39,27 +48,49 @@ export function AcademicsSidebar({ activeTab, onSelectTab, profile }: SidebarPro
 
   const collegeInitial = collegeDisplayName.trim()[0] || 'I';
 
+  const handleSelect = (tab: AcademicTab) => {
+    onSelectTab(tab);
+    onCloseMobile?.();
+  };
+
   return (
-    <aside className="w-64 shrink-0 bg-white/95 border-r border-slate-200/80 flex flex-col justify-between h-screen sticky top-0 backdrop-blur-md select-none z-30">
+    <aside
+      className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 select-none flex-col justify-between border-r border-slate-200/80 bg-white/95 backdrop-blur-md transition-transform duration-200 md:sticky md:top-0 md:z-30 md:translate-x-0 ${
+        mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+      }`}
+    >
       <div>
         {/* Dynamic College Identity Header */}
-        <div className="flex items-center gap-3.5 px-6 py-5 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-2xl bg-linear-to-tr from-indigo-600 to-blue-500 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-indigo-200 shrink-0">
-            {collegeInitial}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-tr from-indigo-600 to-blue-500 text-lg font-bold text-white shadow-sm shadow-indigo-200">
+              {collegeInitial}
+            </div>
+            <div className="overflow-hidden">
+              <h1
+                className="truncate text-sm leading-tight font-bold tracking-tight text-slate-900"
+                title={profile.collegeName}
+              >
+                {collegeDisplayName}
+              </h1>
+              <p className="text-[11px] font-medium text-slate-500">Academic OS</p>
+            </div>
           </div>
-          <div className="overflow-hidden">
-            <h1
-              className="font-semibold text-slate-900 text-sm tracking-tight truncate leading-tight"
-              title={profile.collegeName}
+
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 md:hidden"
             >
-              {collegeDisplayName}
-            </h1>
-            <p className="text-xs text-slate-500 font-normal">Campus Workspace</p>
-          </div>
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Scrollable Navigation List */}
-        <nav className="p-3 space-y-0.5 overflow-y-auto max-h-[calc(100vh-160px)] scrollbar-none">
+        <nav className="scrollbar-none max-h-[calc(100vh-156px)] space-y-0.5 overflow-y-auto p-3">
           {NAV_ITEMS.map((item) => {
             const IconComp = Icons[item.icon];
             const isActive = activeTab === item.id;
@@ -67,16 +98,18 @@ export function AcademicsSidebar({ activeTab, onSelectTab, profile }: SidebarPro
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 font-normal ${
+                onClick={() => handleSelect(item.id)}
+                className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-all duration-150 ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-medium shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                    ? 'bg-indigo-50/90 font-semibold text-indigo-700 shadow-2xs ring-1 ring-indigo-200/60'
+                    : 'font-medium text-slate-600 hover:bg-slate-100/75 hover:text-slate-900'
                 }`}
               >
                 <IconComp
-                  className={`w-4 h-4 shrink-0 transition-colors ${
-                    isActive ? 'text-indigo-600 stroke-2' : 'text-slate-400'
+                  className={`h-4 w-4 shrink-0 transition-colors ${
+                    isActive
+                      ? 'stroke-2 text-indigo-600'
+                      : 'text-slate-400 group-hover:text-slate-600'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -87,14 +120,14 @@ export function AcademicsSidebar({ activeTab, onSelectTab, profile }: SidebarPro
       </div>
 
       {/* Bottom Profile Pill */}
-      <div className="p-3 border-t border-slate-100">
+      <div className="border-t border-slate-100 p-3">
         <button
           type="button"
-          onClick={() => onSelectTab('profile')}
-          className={`w-full flex items-center gap-3 p-2.5 rounded-2xl border transition-all duration-150 text-left ${
+          onClick={() => handleSelect('profile')}
+          className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-150 ${
             activeTab === 'profile'
-              ? 'bg-indigo-50/80 border-indigo-200 shadow-2xs'
-              : 'bg-slate-50/60 border-slate-200/70 hover:bg-white hover:border-slate-300'
+              ? 'border-indigo-200 bg-indigo-50/80 shadow-2xs'
+              : 'border-slate-200/70 bg-slate-50/60 hover:border-slate-300 hover:bg-white'
           }`}
         >
           {profile.avatarUrl ? (
