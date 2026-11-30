@@ -150,25 +150,35 @@ export function MochiCanvas({
     const creature = createBlobCreature();
     scene.add(creature.root);
 
-    const gpuPhysics = createGPUFurPhysics(renderer);
-    const activeGpu = initial.gpuFurEnabled && gpuPhysics.isGPGPUActive;
-    const furSystem = createGPUFurSystem(creature.bodyGeometry, {
-      ...initial,
-      gpuFurEnabled: activeGpu,
-    });
-    creature.root.add(furSystem.shellMesh);
-    creature.root.add(furSystem.strandMesh);
+    let gpuPhysics: ReturnType<typeof createGPUFurPhysics>;
+    let furSystem: ReturnType<typeof createGPUFurSystem>;
+    let envManager: ReturnType<typeof createEnvironmentManager>;
+    try {
+      gpuPhysics = createGPUFurPhysics(renderer);
+      const activeGpu = initial.gpuFurEnabled && gpuPhysics.isGPGPUActive;
+      furSystem = createGPUFurSystem(creature.bodyGeometry, {
+        ...initial,
+        gpuFurEnabled: activeGpu,
+      });
+      creature.root.add(furSystem.shellMesh);
+      creature.root.add(furSystem.strandMesh);
 
-    const envManager = createEnvironmentManager({
-      scene,
-      renderer,
-      container,
-      keyLight,
-      rimLight,
-      hemiLight,
-      furSystem,
-      camera,
-    });
+      envManager = createEnvironmentManager({
+        scene,
+        renderer,
+        container,
+        keyLight,
+        rimLight,
+        hemiLight,
+        furSystem,
+        camera,
+      });
+    } catch {
+      renderer.dispose();
+      renderer.domElement.remove();
+      queueMicrotask(() => setWebglError(true));
+      return;
+    }
 
     envManager.onARStatusChange((status: string) => {
       setArStatus(status);

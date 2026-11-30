@@ -89,7 +89,8 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   shellGeometry.attributes.normal = baseGeometry.attributes.normal;
   shellGeometry.attributes.uv = baseGeometry.attributes.uv;
   shellGeometry.attributes.aFollicleMask = baseGeometry.attributes.aFollicleMask;
-  shellGeometry.attributes.aGroomTangent = baseGeometry.attributes.aGroomTangent;
+  shellGeometry.attributes.aGroomTangent =
+    baseGeometry.attributes.aGroomTangent || baseGeometry.attributes.aGroomDir;
   shellGeometry.attributes.aPlushZone = baseGeometry.attributes.aPlushZone;
 
   const shellIndices = new Float32Array(SHELL_COUNT);
@@ -128,7 +129,9 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
   const posAttr = baseGeometry.attributes.position;
   const normAttr = baseGeometry.attributes.normal;
   const idxAttr = baseGeometry.index;
-  const triCount = idxAttr.count / 3;
+  const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+  const getTriVertex = (t, corner) =>
+    idxAttr ? idxAttr.getX(t * 3 + corner) : t * 3 + corner;
 
   const cumulativeAreas = new Float32Array(triCount);
   const vA = new THREE.Vector3();
@@ -140,9 +143,9 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
 
   let totalArea = 0;
   for (let t = 0; t < triCount; t++) {
-    const i0 = idxAttr.getX(t * 3);
-    const i1 = idxAttr.getX(t * 3 + 1);
-    const i2 = idxAttr.getX(t * 3 + 2);
+    const i0 = getTriVertex(t, 0);
+    const i1 = getTriVertex(t, 1);
+    const i2 = getTriVertex(t, 2);
     vA.fromBufferAttribute(posAttr, i0);
     vB.fromBufferAttribute(posAttr, i1);
     vC.fromBufferAttribute(posAttr, i2);
@@ -165,7 +168,7 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
       if (cumulativeAreas[mid] < rArea) lo = mid + 1;
       else hi = mid;
     }
-    const i0 = idxAttr.getX(lo * 3);
+    const i0 = getTriVertex(lo, 0);
     clumpCenters[c * 3] = posAttr.getX(i0);
     clumpCenters[c * 3 + 1] = posAttr.getY(i0);
     clumpCenters[c * 3 + 2] = posAttr.getZ(i0);
@@ -196,9 +199,9 @@ export function createGPUFurSystem(baseGeometry, initialParams) {
       else hi = mid;
     }
 
-    const i0 = idxAttr.getX(lo * 3);
-    const i1 = idxAttr.getX(lo * 3 + 1);
-    const i2 = idxAttr.getX(lo * 3 + 2);
+    const i0 = getTriVertex(lo, 0);
+    const i1 = getTriVertex(lo, 1);
+    const i2 = getTriVertex(lo, 2);
 
     let r1 = Math.sqrt(nextRand());
     let r2 = nextRand();
