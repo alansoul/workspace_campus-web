@@ -7,6 +7,8 @@ import {
   loadMochiConfig,
   saveMochiConfig,
 } from '@/features/copilot/utils/mochi-settings';
+import { createBlobCreature } from '@/features/copilot/engine/blobCreature.js';
+import { createGPUFurSystem } from '@/features/copilot/engine/furSystem.js';
 
 describe('Mochi customization config & mood reaction', () => {
   beforeEach(() => {
@@ -45,5 +47,19 @@ describe('Mochi customization config & mood reaction', () => {
     expect(inferMochiMoodFromText('Hello!', 'Great, all set!')).toBe('happy');
     expect(inferMochiMoodFromText('Check exam', 'Warning: missed deadline')).toBe('alert');
     expect(inferMochiMoodFromText('Summarize notes', 'Here is your summary.')).toBe('speaking');
+  });
+
+  it('initializes 3D jellyfish plushy geometry and fur system without runtime errors', () => {
+    const creature = createBlobCreature();
+    expect(creature.bodyGeometry.index).not.toBeNull();
+    expect(creature.bodyGeometry.attributes.aGroomTangent).toBeDefined();
+    expect(creature.bodyGeometry.attributes.aPlushZone).toBeDefined();
+    expect(creature.bodyGeometry.attributes.aFollicleMask).toBeDefined();
+
+    const fur = createGPUFurSystem(creature.bodyGeometry, DEFAULT_MOCHI_CONFIG);
+    expect(fur.shellMesh).toBeDefined();
+    expect(fur.strandMesh).toBeDefined();
+    expect(() => creature.triggerAction('swim_pulse')).not.toThrow();
+    expect(() => creature.triggerAction('celebrate_twirl')).not.toThrow();
   });
 });

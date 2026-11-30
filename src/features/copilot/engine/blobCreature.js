@@ -127,7 +127,7 @@ export function sculptBlobPosition(nx, ny, nz) {
 }
 
 function buildSculptedBodyGeometry() {
-  const geo = new THREE.IcosahedronGeometry(1.0, 5);
+  const geo = new THREE.SphereGeometry(1.0, 64, 48);
   const posAttr = geo.attributes.position;
   const count = posAttr.count;
   const sculptedPos = new Float32Array(count * 3);
@@ -166,7 +166,7 @@ function buildSculptedBodyGeometry() {
   }
 
   geo.setAttribute('aFollicleMask', new THREE.BufferAttribute(maskArray, 1));
-  geo.setAttribute('aGroomDir', new THREE.BufferAttribute(groomArray, 3));
+  geo.setAttribute('aGroomTangent', new THREE.BufferAttribute(groomArray, 3));
   geo.setAttribute('aPlushZone', new THREE.BufferAttribute(plushZoneArray, 1));
   return geo;
 }
