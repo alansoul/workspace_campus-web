@@ -37,12 +37,18 @@ export function AiConfigModal({
   const [activeTab, setActiveTab] = useState<'engine' | 'mochi'>(initialTab);
   const { config: mochiConfig, updateConfig, applyPreset, resetConfig } = useMochiConfig();
   const [provider, setProvider] = useState<AiProvider>(() => {
-    if (typeof window === 'undefined') return 'system';
+    if (typeof window === 'undefined') return 'huggingface';
     const saved = localStorage.getItem('northstar_ai_provider');
-    if (saved === 'local' || saved === 'huggingface' || saved === 'gemini' || saved === 'groq') {
+    if (
+      saved === 'local' ||
+      saved === 'huggingface' ||
+      saved === 'gemini' ||
+      saved === 'groq' ||
+      saved === 'system'
+    ) {
       return saved;
     }
-    return 'system';
+    return 'huggingface';
   });
 
   const [apiKey, setApiKey] = useState<string>(() => {
@@ -71,7 +77,7 @@ export function AiConfigModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 transition-all">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -185,12 +191,12 @@ export function AiConfigModal({
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900">Hugging Face</span>
-                <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
-                  Open Source
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                  Pre-Configured
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 mt-2">
-                Meta Llama 3.2 3B via free HF Serverless API.
+                Meta Llama 3.2 / Qwen 2.5 via server HF key (optional personal hf_ token override).
               </p>
             </div>
 

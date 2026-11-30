@@ -8,6 +8,9 @@ import { useRouter } from 'next/navigation';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { useMochiConfig } from '@/features/copilot/hooks/useMochiConfig';
 import { MochiCustomizationPanel } from '@/features/copilot/ui/components/MochiCustomizationPanel';
+import { ObsidianMoonToggle } from '@/components/ui/ObsidianMoonToggle';
+import { ACCENT_PALETTES, type ToggleAccent } from '@/features/theme/theme-config';
+import { useThemeSettings } from '@/features/theme/ThemeProvider';
 import { axiosInstance } from '@/lib/api';
 import { toast } from 'sonner';
 import {
@@ -33,6 +36,12 @@ export default function SettingsPage() {
   const { user, refreshSession, isLoading } = useAuthSession();
   const router = useRouter();
   const [isUnlinking, setIsUnlinking] = useState(false);
+  const {
+    settings: themeSettings,
+    isDark,
+    updateSettings: updateThemeSettings,
+    resetSettings: resetThemeSettings,
+  } = useThemeSettings();
   const {
     config: mochiConfig,
     updateConfig: updateMochiConfig,
@@ -104,7 +113,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#F8FAFD] p-6 md:p-10 font-['Google_Sans',sans-serif]">
+    <div className="min-h-[calc(100vh-64px)] bg-[#F8FAFD] dark:bg-[#070a11] p-6 md:p-10 font-sans antialiased">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <Link
@@ -118,6 +127,131 @@ export default function SettingsPage() {
             <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
           </div>
         </div>
+
+        {/* Obsidian Chrome Theme & Hardware Toggle Customization Studio */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-sky-500" /> Theme &amp; Obsidian Chrome Toggle Studio
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Customize workspace Dark/Light mode, electric crescent glow, backdrop, speed, and hardware sound.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={resetThemeSettings}
+              className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              Reset Toggle
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-6 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5">
+            <div className="flex flex-col items-center justify-center shrink-0">
+              <ObsidianMoonToggle size={118} />
+              <span className="mt-1 text-[11px] font-semibold text-slate-500">
+                {isDark ? 'Obsidian Dark Active' : 'Brushed Chrome Light Active'}
+              </span>
+            </div>
+
+            <div className="flex-1 w-full space-y-4">
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Electric Crescent Glow Accent
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(ACCENT_PALETTES) as ToggleAccent[]).map((key) => {
+                    const pal = ACCENT_PALETTES[key];
+                    const active = themeSettings.accent === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => updateThemeSettings({ accent: key })}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: pal.glow, boxShadow: `0 0 6px ${pal.glow}` }}
+                        />
+                        <span>{pal.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Toggle Frame Style
+                  </span>
+                  <div className="flex gap-1.5">
+                    {(['transparent', 'studio'] as const).map((bp) => (
+                      <button
+                        key={bp}
+                        type="button"
+                        onClick={() => updateThemeSettings({ backdrop: bp })}
+                        className={`flex-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                          themeSettings.backdrop === bp
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-600'
+                        }`}
+                      >
+                        {bp === 'transparent' ? 'Transparent Pill' : 'Studio Stage'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <span>Animation Speed</span>
+                    <span className="font-mono text-slate-700">{themeSettings.speed.toFixed(1)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={2.0}
+                    step={0.1}
+                    value={themeSettings.speed}
+                    onChange={(e) => updateThemeSettings({ speed: Number(e.target.value) })}
+                    className="h-1.5 w-full cursor-pointer accent-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => updateThemeSettings({ soundEnabled: !themeSettings.soundEnabled })}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    themeSettings.soundEnabled
+                      ? 'border-sky-300 bg-sky-50 text-sky-800'
+                      : 'border-slate-200 bg-white text-slate-600'
+                  }`}
+                >
+                  {themeSettings.soundEnabled ? 'Tactile Switch Audio: ON' : 'Tactile Switch Audio: OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateThemeSettings({ mode: isDark ? 'light' : 'dark' })
+                  }
+                  className="rounded-full bg-slate-900 px-3.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Switch to {isDark ? 'Light Mode' : 'Dark Mode'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Mochi AI Companion Customization Studio */}
         <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
@@ -152,7 +286,7 @@ export default function SettingsPage() {
           </div>
 
           {mochiConfig.enabled && (
-            <div className="relative h-64 w-full overflow-hidden rounded-3xl border border-slate-200 bg-linear-to-b from-purple-50/70 via-white to-pink-50/70">
+            <div className="relative h-72 w-full bg-transparent">
               <MochiCanvas
                 config={mochiConfig}
                 mood="happy"

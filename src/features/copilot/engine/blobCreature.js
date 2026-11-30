@@ -600,7 +600,7 @@ export function createBlobCreature() {
       actionRotX += 0.10;
     }
 
-    const activeScale = (isARMode ? 0.34 : 0.72) * envScale;
+    const activeScale = (isARMode ? 0.36 : 0.88) * envScale;
     if (isARMode) {
       const followRate = 1.0 - Math.exp(-8.5 * safeDt);
       arAnchorX += (arTargetX - arAnchorX) * followRate;

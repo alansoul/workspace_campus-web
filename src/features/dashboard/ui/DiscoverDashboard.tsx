@@ -12,11 +12,14 @@ import type { CampusNotice } from '@/features/academics/types/academics.types';
 import { LinkCampusModal } from './LinkCampusModal';
 import type { MochiAction } from '@/features/copilot/types/mochi.types';
 import {
+  QUESTION_HISTORY_EVENT,
+  WORKSPACE_ACTIVITY_EVENT,
   getWeeklyActivitySeries,
   loadActivityStore,
+  loadQuestionHistory,
   recordWorkspaceActivity,
-  WORKSPACE_ACTIVITY_EVENT,
   type ActivityFilter,
+  type TrackedQuestionEntry,
   type WeeklyActivityStore,
 } from '../utils/activityTracker';
 import {
@@ -72,6 +75,9 @@ function DashboardContent() {
   const [activityStore, setActivityStore] = useState<WeeklyActivityStore>(() =>
     loadActivityStore(),
   );
+  const [questionHistory, setQuestionHistory] = useState<TrackedQuestionEntry[]>(() =>
+    loadQuestionHistory(),
+  );
   const [companionAction, setCompanionAction] = useState<MochiAction>('idle');
   const [companionActionTick, setCompanionActionTick] = useState(0);
 
@@ -114,8 +120,20 @@ function DashboardContent() {
         setActivityStore(loadActivityStore());
       }
     };
+    const onQuestionUpdate = (ev: Event) => {
+      const custom = ev as CustomEvent<TrackedQuestionEntry[]>;
+      if (custom.detail) {
+        setQuestionHistory(custom.detail);
+      } else {
+        setQuestionHistory(loadQuestionHistory());
+      }
+    };
     window.addEventListener(WORKSPACE_ACTIVITY_EVENT, onActivityUpdate);
-    return () => window.removeEventListener(WORKSPACE_ACTIVITY_EVENT, onActivityUpdate);
+    window.addEventListener(QUESTION_HISTORY_EVENT, onQuestionUpdate);
+    return () => {
+      window.removeEventListener(WORKSPACE_ACTIVITY_EVENT, onActivityUpdate);
+      window.removeEventListener(QUESTION_HISTORY_EVENT, onQuestionUpdate);
+    };
   }, []);
 
   const closeModal = () => {
@@ -643,8 +661,8 @@ function DashboardContent() {
 
             {/* Right 4 columns: Live Mochi Card + Notices */}
             <div className="lg:col-span-4 space-y-6">
-              {/* Interactive Mochi Companion Card — Seamless Blender Surface */}
-              <div className="rounded-3xl border border-sky-200/70 bg-linear-to-b from-sky-50/75 via-white to-indigo-50/55 p-5 shadow-2xs space-y-3">
+              {/* Interactive Mochi Companion Card — Large Seamless Blender Surface */}
+              <div className="rounded-3xl border border-sky-200/70 dark:border-sky-900/40 bg-linear-to-b from-sky-50/75 via-white to-indigo-50/55 dark:from-slate-900 dark:via-[#0f1523] dark:to-slate-950 p-5 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
@@ -664,7 +682,7 @@ function DashboardContent() {
                 </div>
 
                 <div
-                  className={`h-52 w-full ${
+                  className={`h-64 sm:h-72 w-full ${
                     mochiConfig.environment === 'transparent'
                       ? 'bg-transparent overflow-visible'
                       : 'rounded-2xl overflow-hidden bg-slate-950/90'
@@ -708,6 +726,44 @@ function DashboardContent() {
                   <Sparkles className="w-3.5 h-3.5 text-sky-300" />
                   <span>Open Mochi AI Copilot</span>
                 </Link>
+              </div>
+
+              {/* Real Tracked User Questions Feed */}
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Tracked Questions ({questionHistory.length})
+                  </h3>
+                  <Link
+                    href="/copilot"
+                    className="text-[11px] font-semibold text-blue-600 hover:underline"
+                  >
+                    Ask AI →
+                  </Link>
+                </div>
+                {questionHistory.length === 0 ? (
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Every question you ask Mochi AI across Academics, Chat, or Freelance is tracked here for fast follow-ups.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {questionHistory.slice(0, 4).map((q) => (
+                      <Link
+                        key={q.id}
+                        href="/copilot"
+                        className="block rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 hover:border-sky-200 transition"
+                      >
+                        <div className="text-xs font-semibold text-slate-800 line-clamp-1">
+                          {q.question}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                          <span className="font-semibold text-sky-600">{q.category}</span>
+                          <span>{new Date(q.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Notices & Onboarding Readiness */}

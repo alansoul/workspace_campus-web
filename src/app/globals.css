@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 
 :root {
@@ -191,10 +192,91 @@ body.search-modal-open {
 }
 
 .chat-glass-panel {
-  border: 1px solid rgb(255 255 255 / 80%);
-  background: rgb(255 255 255 / 78%);
+  border: 1px solid rgb(226 232 240 / 85%);
+  background: rgb(255 255 255 / 96%);
   box-shadow: 0 8px 30px rgb(80 75 160 / 5%);
-  backdrop-filter: blur(18px);
+}
+
+/* ==========================================================================
+   GLOBAL DARK MODE THEME TOKENS (OBSIDIAN SUITE CROSS-PAGE HARMONIZATION)
+   ========================================================================== */
+[data-theme="dark"] body,
+.dark body {
+  background: #070a11;
+  color: #e2e8f0;
+}
+
+.dark .bg-white {
+  background-color: #0f1523 !important;
+}
+
+.dark .bg-white\/85,
+.dark .bg-white\/80,
+.dark .bg-white\/70,
+.dark .bg-white\/90 {
+  background-color: rgba(15, 21, 35, 0.94) !important;
+}
+
+.dark .bg-\[\#F5F7FB\],
+.dark .bg-\[\#F8FAFD\],
+.dark .bg-slate-50,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-50\/70 {
+  background-color: #080b12 !important;
+}
+
+.dark .bg-slate-100 {
+  background-color: #161f33 !important;
+}
+
+.dark .bg-slate-900 {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-slate-50:hover {
+  background-color: #1b263d !important;
+}
+
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.dark .text-slate-700,
+.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-500,
+.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+.dark .border-slate-200,
+.dark .border-slate-200\/80,
+.dark .border-slate-200\/60,
+.dark .border-slate-100 {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+.dark .chat-mesh-bg {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgb(56 189 248 / 12%), transparent 40%),
+    radial-gradient(ellipse at 95% 10%, rgb(139 92 246 / 14%), transparent 42%),
+    linear-gradient(145deg, #070a11 0%, #0b101b 55%, #070a11 100%) !important;
+}
+
+.dark .chat-glass-panel {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 21, 35, 0.94);
+}
+
+/* Crisp hardware-accelerated overlays without heavy backdrop blur haze */
+[class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .chat-soft-border {

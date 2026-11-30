@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/features/auth/hooks/useAuthSession';
+import { ThemeProvider } from '@/features/theme/ThemeProvider';
 import { Toaster } from 'sonner';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -45,9 +46,10 @@ export default function RootLayout({
     <html
       lang="en"
       dir="ltr"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans antialiased bg-white text-slate-900">
+      <body className="font-sans antialiased bg-white dark:bg-[#070a11] text-slate-900 dark:text-slate-100">
         {/* Skip-to-content link for keyboard/screen-reader users */}
         <a
           href="#main-content"
@@ -55,14 +57,16 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        {/* AuthProvider wraps the whole app so login, dashboard, and header can access session */}
-        <AuthProvider>
-          <main id="main-content">
-            {children}
-          </main>
-          {/* 🔔 Clean Toast Notification Container */}
-          <Toaster position="top-right" richColors />
-        </AuthProvider>
+        {/* AuthProvider & ThemeProvider wrap the whole app */}
+        <ThemeProvider>
+          <AuthProvider>
+            <main id="main-content">
+              {children}
+            </main>
+            {/* 🔔 Clean Toast Notification Container */}
+            <Toaster position="top-right" richColors />
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

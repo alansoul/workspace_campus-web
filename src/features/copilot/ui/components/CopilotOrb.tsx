@@ -93,7 +93,11 @@ export function CopilotOrb({
           isTransparent
             ? 'bg-transparent'
             : 'overflow-hidden rounded-3xl border border-white/80 shadow-[0_18px_45px_rgba(109,40,217,0.14)] bg-slate-950/90'
-        } ${compact ? 'h-24 w-28' : 'h-48 w-64 sm:h-52 sm:w-72'}`}
+        } ${
+          compact
+            ? 'h-28 w-36'
+            : 'h-64 w-full max-w-2xl sm:h-72 md:h-80'
+        }`}
       >
         <MochiCanvas
           config={config}

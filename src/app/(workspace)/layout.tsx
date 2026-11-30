@@ -9,6 +9,7 @@ import { AppLauncher } from '@/components/layout/AppLauncher';
 import { UserProfileMenu } from '@/components/layout/UserProfileMenu';
 import { CallProvider } from '@/features/chat/context/CallContext';
 import { NorthstarLogo } from '@/components/ui/NorthstarLogo';
+import { ObsidianMoonToggle } from '@/components/ui/ObsidianMoonToggle';
 
 // Self-contained loader: mounts & unmounts with isLoading (No cascading setState)
 function WorkspaceLoader() {
@@ -86,6 +87,9 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            {/* 3D Obsidian Chrome Dark/Light Theme Switch */}
+            <ObsidianMoonToggle size={52} />
+
             {/* 9-Dot App Launcher */}
             <AppLauncher userRole={user.role || 'STUDENT'} />
 

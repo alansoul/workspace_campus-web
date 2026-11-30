@@ -209,8 +209,8 @@ export function MochiCanvas({
         controls.target.set(deskX, targetY, deskZ);
         camera.position.set(
           deskX,
-          targetY + 0.25 * s,
-          deskZ + (envId === 'transparent' ? 5.65 : 6.2) * s * zoomAdjust,
+          targetY + 0.22 * s,
+          deskZ + (envId === 'transparent' ? 5.15 : 6.0) * s * zoomAdjust,
         );
         controls.minDistance = 2.4 * s;
         controls.maxDistance = 14.0 * s * zoomAdjust;
@@ -473,12 +473,30 @@ export function MochiCanvas({
         : null;
     intersectionObserver?.observe(container);
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const onContextRestored = () => {
+      if (!isDisposed && isVisible && !document.hidden && rafId === 0) {
+        clock.getDelta();
+        scheduleNextFrame();
+      }
+    };
+
+    domEl.addEventListener('webglcontextlost', onContextLost, false);
+    domEl.addEventListener('webglcontextrestored', onContextRestored, false);
+
     animate();
 
     return () => {
       isDisposed = true;
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      domEl.removeEventListener('webglcontextlost', onContextLost, false);
+      domEl.removeEventListener('webglcontextrestored', onContextRestored, false);
       intersectionObserver?.disconnect();
       resizeObserver.disconnect();
       domEl.removeEventListener('pointermove', onPointerMove);
@@ -505,10 +523,10 @@ export function MochiCanvas({
   return (
     <div
       ref={containerRef}
-      className={`relative overflow-hidden select-none ${className}`}
+      className={`relative overflow-visible select-none ${className}`}
     >
       {config.environment === 'ar' && (
-        <div className="pointer-events-auto absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/30 bg-slate-900/70 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+        <div className="pointer-events-auto absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/30 bg-slate-900/85 px-3 py-1 text-[11px] font-medium text-white">
           {arStatus && <span className="max-w-36 truncate text-white/80">{arStatus}</span>}
           <button
             type="button"

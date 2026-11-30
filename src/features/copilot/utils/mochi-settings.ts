@@ -5,7 +5,7 @@ import {
   MochiMood,
 } from '../types/mochi.types';
 
-export const MOCHI_SETTINGS_STORAGE_KEY = 'northstar_mochi_settings_v2';
+export const MOCHI_SETTINGS_STORAGE_KEY = 'northstar_mochi_settings_v3';
 export const MOCHI_SETTINGS_EVENT = 'northstar-mochi-settings-changed';
 
 export const MOCHI_PRESETS: MochiFurPreset[] = [

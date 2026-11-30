@@ -25,6 +25,7 @@ const API_URL = RAW_API_URL.replace(/\/+$/, '');
 // Create pre-configured Axios instance
 export const axiosInstance = axios.create({
   baseURL: API_URL,
+  timeout: 25000,
   withCredentials: true, // Always include HttpOnly session cookies
   headers: {
     'Content-Type': 'application/json',
@@ -63,14 +64,19 @@ axiosInstance.interceptors.response.use(
   async (error: AxiosError) => {
     const config = error.config as CustomAxiosRequestConfig | undefined;
 
-    // ⚡ 1. Render Free Tier 502 Cold Boot Auto-Retry (Max 1 retry after 2.5s)
+    // ⚡ 1. Render Cold Boot / Transient Network Auto-Retry (502/503/504 or offline hiccup on GET)
+    const isTransient =
+      error.response?.status === 502 ||
+      error.response?.status === 503 ||
+      error.response?.status === 504 ||
+      (!error.response && (config?.method || '').toLowerCase() === 'get');
     if (
-      error.response?.status === 502 &&
+      isTransient &&
       config &&
       (!config._retryCount || config._retryCount < 1)
     ) {
       config._retryCount = (config._retryCount || 0) + 1;
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       return axiosInstance(config);
     }
 
@@ -129,6 +135,10 @@ axiosInstance.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError);
 
+        const refreshAxiosErr = refreshError as AxiosError | undefined;
+        const refreshStatus = refreshAxiosErr?.response?.status;
+        const isExplicitAuthInvalid = refreshStatus === 401 || refreshStatus === 403;
+
         const currentPath = window.location.pathname;
         const isPublic =
           currentPath === '/' ||
@@ -139,7 +149,8 @@ axiosInstance.interceptors.response.use(
           currentPath.startsWith('/register') ||
           currentPath.startsWith('/setup');
 
-        if (!isPublic) {
+        // Only kick user to /login if server explicitly rejected session (not transient Wi-Fi loss)
+        if (isExplicitAuthInvalid && !isPublic) {
           const loginUrl = new URL('/login', window.location.origin);
           loginUrl.searchParams.set(
             'redirect',
