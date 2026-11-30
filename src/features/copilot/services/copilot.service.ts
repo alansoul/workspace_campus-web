@@ -13,7 +13,7 @@ export const copilotService = {
     }
   > {
     const provider =
-      localStorage.getItem('northstar_ai_provider') || 'system';
+      localStorage.getItem('northstar_ai_provider') || 'huggingface';
 
     const userApiKey =
       sessionStorage.getItem('northstar_ai_key') || '';

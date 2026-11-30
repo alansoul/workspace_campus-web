@@ -1,19 +1,21 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import {
   WORKSPACE_ACTIVITY_STORAGE_KEY,
+  clearQuestionHistory,
   getTodayWeekdayLabel,
   getWeeklyActivitySeries,
   loadActivityStore,
+  loadQuestionHistory,
+  recordAskedQuestion,
   recordWorkspaceActivity,
 } from '@/features/dashboard/utils/activityTracker';
 
-describe('activityTracker', () => {
+describe('activityTracker & question history tracking', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
   it('maps JavaScript weekdays to Mon..Sun accurately', () => {
-    // 2026-11-30 is Monday, 2026-11-29 is Sunday
     expect(getTodayWeekdayLabel(new Date('2026-11-30T10:00:00Z'))).toBe('Mon');
     expect(getTodayWeekdayLabel(new Date('2026-11-29T10:00:00Z'))).toBe('Sun');
   });
@@ -37,5 +39,24 @@ describe('activityTracker', () => {
     expect(mktBars.every((b) => b.count === 0 && b.pct === 8)).toBe(true);
 
     expect(window.localStorage.getItem(WORKSPACE_ACTIVITY_STORAGE_KEY)).toBeTruthy();
+  });
+
+  it('tracks asked questions with domain classification, deduplication, and clearing', () => {
+    const mon = new Date('2026-11-30T10:00:00Z');
+    recordAskedQuestion('Calculate my 75% attendance buffer in CSE', 'huggingface', mon);
+    recordAskedQuestion('Are there any open Flutter bounties?', 'huggingface', mon);
+
+    const history = loadQuestionHistory();
+    expect(history).toHaveLength(2);
+    expect(history[0]?.category).toBe('Marketplace');
+    expect(history[1]?.category).toBe('Academics');
+    expect(history[0]?.provider).toBe('huggingface');
+
+    const store = loadActivityStore();
+    expect(store.Mon?.Academics).toBe(1);
+    expect(store.Mon?.Marketplace).toBe(1);
+
+    clearQuestionHistory();
+    expect(loadQuestionHistory()).toHaveLength(0);
   });
 });

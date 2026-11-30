@@ -4,7 +4,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { CopilotMessage, ExampleStarter } from '../types/copilot.types';
 import { MochiAction, MochiMood } from '../types/mochi.types';
 import { inferMochiMoodFromText } from '../utils/mochi-settings';
-import { recordWorkspaceActivity } from '@/features/dashboard/utils/activityTracker';
+import {
+  clearQuestionHistory,
+  loadQuestionHistory,
+  recordAskedQuestion,
+  type TrackedQuestionEntry,
+} from '@/features/dashboard/utils/activityTracker';
 import { copilotService } from '../services/copilot.service';
 import {
   GraduationCap,
@@ -28,6 +33,9 @@ export function useCopilotOrchestrator() {
   const [activeNav, setActiveNav] = useState<string>('chat');
 
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
+  const [questionHistory, setQuestionHistory] = useState<TrackedQuestionEntry[]>(() =>
+    loadQuestionHistory(),
+  );
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [expandedThoughtId, setExpandedThoughtId] = useState<string | null>(null);
   const [mochiMood, setMochiMood] = useState<MochiMood>('idle');
@@ -152,7 +160,12 @@ export function useCopilotOrchestrator() {
     setMessages((prev) => [...prev, userMsg]);
     setInputPromptState('');
     setIsProcessing(true);
-    recordWorkspaceActivity('AI');
+    const activeProvider =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('northstar_ai_provider') || 'huggingface'
+        : 'huggingface';
+    const nextHistory = recordAskedQuestion(query, activeProvider);
+    setQuestionHistory(nextHistory);
     triggerMochiAction('swim_pulse', 1650);
     const waveHintTimer = setTimeout(() => {
       triggerMochiAction('wave_tentacles', 1800);
@@ -261,6 +274,11 @@ export function useCopilotOrchestrator() {
     activeNav,
     setActiveNav,
     messages,
+    questionHistory,
+    clearHistory: () => {
+      clearQuestionHistory();
+      setQuestionHistory([]);
+    },
     isProcessing,
     expandedThoughtId,
     setExpandedThoughtId,

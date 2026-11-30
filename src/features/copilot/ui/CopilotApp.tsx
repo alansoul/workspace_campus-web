@@ -25,6 +25,7 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { ObsidianMoonToggle } from '@/components/ui/ObsidianMoonToggle';
 import { useCopilotOrchestrator } from '../hooks/useCopilotOrchestrator';
 import { CopilotOrb } from './components/CopilotOrb';
 import { CopilotPromptBox } from './components/CopilotPromptBox';
@@ -36,6 +37,7 @@ export function CopilotApp() {
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [configModalTab, setConfigModalTab] = useState<'engine' | 'mochi'>('engine');
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<string>('All');
   const [quotaWarning] = useState(false);
 
   const {
@@ -49,6 +51,8 @@ export function CopilotApp() {
     activeNav,
     setActiveNav,
     messages,
+    questionHistory,
+    clearHistory,
     isProcessing,
     mochiMood,
     audioLevel,
@@ -258,7 +262,7 @@ export function CopilotApp() {
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* Header */}
         <header
-          className={`h-16 shrink-0 flex items-center justify-between px-8 border-b border-slate-200/60 bg-white/70 backdrop-blur-md sticky top-0 z-10 transition-all duration-700 ease-out ${
+          className={`h-16 shrink-0 flex items-center justify-between px-4 sm:px-8 border-b border-slate-200/70 bg-white sticky top-0 z-10 transition-all duration-700 ease-out ${
             showShell ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
           }`}
         >
@@ -277,6 +281,8 @@ export function CopilotApp() {
           </div>
 
           <div className="flex items-center gap-3">
+            <ObsidianMoonToggle size={48} />
+
             <button
               onClick={() => {
                 setConfigModalTab('mochi');
@@ -305,7 +311,96 @@ export function CopilotApp() {
 
         {/* Center Workspace */}
         <main className="flex-1 overflow-y-auto px-4 py-4">
-          {messages.length === 0 ? (
+          {activeNav === 'history' ? (
+            <div className="max-w-3xl mx-auto py-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Tracked Questions &amp; Prompt Log
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Real history of questions asked across AI, Academics, Marketplace, and Chat ({questionHistory.length} saved).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {questionHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearHistory}
+                      className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Clear History
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('chat')}
+                    className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Back to Copilot
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {['All', 'AI', 'Academics', 'Marketplace', 'Communication'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setHistoryFilter(cat)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                      historyFilter === cat
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              {questionHistory.filter((q) => historyFilter === 'All' || q.category === historyFilter).length === 0 ? (
+                <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center space-y-2">
+                  <p className="text-sm font-semibold text-slate-700">No tracked questions yet</p>
+                  <p className="text-xs text-slate-500">
+                    Ask Mochi AI anything about attendance, timetables, notices, or freelance bounties to build your personal activity log.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {questionHistory
+                    .filter((q) => historyFilter === 'All' || q.category === historyFilter)
+                    .map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveNav('chat');
+                          void handleSendMessage(entry.question);
+                        }}
+                        className="w-full text-left rounded-2xl border border-slate-200/80 bg-white p-4 hover:border-sky-300 transition flex items-start justify-between gap-4 cursor-pointer"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 line-clamp-2">
+                            {entry.question}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                            <span className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700">
+                              {entry.category}
+                            </span>
+                            <span className="font-mono uppercase">{entry.provider}</span>
+                            <span>{new Date(entry.timestamp).toLocaleString()}</span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs font-semibold text-sky-600">
+                          Re-ask →
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+          ) : messages.length === 0 ? (
             <div className="flex min-h-full w-full flex-col items-center">
               <div className="my-auto flex w-full max-w-3xl flex-col items-center py-2">
               <CopilotOrb
@@ -389,7 +484,7 @@ export function CopilotApp() {
             </div>
           ) : (
             <div className="max-w-3xl mx-auto space-y-6 pb-24">
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-4 rounded-3xl border border-white/80 bg-white/85 px-4 py-2.5 shadow-sm backdrop-blur-md">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-sm">
                 <div className="flex items-center gap-3">
                   <CopilotOrb
                     show={true}
@@ -494,8 +589,8 @@ export function CopilotApp() {
         </main>
 
         {/* Footer input when conversation is active */}
-        {messages.length > 0 && (
-          <footer className="p-4 bg-white/80 backdrop-blur-md border-t border-slate-200/80">
+        {messages.length > 0 && activeNav !== 'history' && (
+          <footer className="p-4 bg-white border-t border-slate-200/80">
             <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs p-2 flex items-center gap-2">
               <input
                 type="text"

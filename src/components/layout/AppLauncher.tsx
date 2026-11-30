@@ -67,7 +67,7 @@ export function AppLauncher({ userRole }: AppLauncherProps = {}) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-slate-800/80 shadow-2xl p-3 z-50"
+          className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl p-3 z-50"
         >
           <div className="px-1.5 pb-2 mb-2 border-b border-slate-800/80 flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
