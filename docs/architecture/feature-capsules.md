@@ -35,3 +35,19 @@ src/features/<capsule-name>/
 ├── services/               # Typed HTTP clients interacting with backend endpoints
 ├── types/                  # Authoritative TypeScript domain interfaces
 └── data/                   # Fallback initializers, default presets, and constants
+```
+
+---
+
+## Registered Capsules (`src/features/`)
+
+- **`academics`**: Timetables, attendance calculator, assignments, practicals, exams, notes, events, tasks, and `CampusAiDrawer`.
+- **`admin`**: Tenant administrator console (`AdminConsoleView`) and `TelemetryGrid`.
+- **`auth`**: Domain resolver, OTP auth flows, Turnstile widget, and session hook.
+- **`chat`**: Channels, DMs, presence roster, Multer file attachments, and LiveKit call overlay.
+- **`copilot`**: Multi-agent `CopilotApp`, Three.js Mochi shaders/physics canvas, and BYOK modal.
+- **`dashboard`**: `DiscoverDashboard`, campus link modal, and question pulse tracker.
+- **`freelance`**: University-scoped gigs, bids, and contract/escrow modals.
+- **`marketing`**: Public landing sections, pricing matrix, FAQ, and interactive preview.
+- **`setup-wizard`**: Five-step institution onboarding flow.
+- **`theme`**: Light/Dark appearance context and CSS variable mapping.
