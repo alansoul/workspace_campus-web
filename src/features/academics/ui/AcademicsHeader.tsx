@@ -56,28 +56,28 @@ export function AcademicsHeader({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* 2. Branch & Semester Matrix Selectors */}
-        <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 p-1 text-xs">
+        {/* 2. Branch & Semester Matrix Selectors (Desktop inline + compact mobile pill) */}
+        <div className="flex items-center gap-1 sm:gap-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-100/85 dark:bg-slate-800/85 p-1 text-[11px] sm:text-xs">
           <select
             value={selectedBranch}
             onChange={(e) => onBranchChange(e.target.value)}
             aria-label="Select branch"
-            className="cursor-pointer bg-transparent px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 outline-hidden"
+            className="cursor-pointer bg-transparent px-1.5 sm:px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 outline-hidden"
           >
-            <option value="CSE">CSE</option>
-            <option value="ECE">ECE</option>
-            <option value="DSAI">DSAI</option>
-            <option value="MECH">MECH</option>
+            <option value="CSE" className="dark:bg-slate-900">CSE</option>
+            <option value="ECE" className="dark:bg-slate-900">ECE</option>
+            <option value="DSAI" className="dark:bg-slate-900">DSAI</option>
+            <option value="MECH" className="dark:bg-slate-900">MECH</option>
           </select>
           <span className="text-slate-300 dark:text-slate-600">|</span>
           <select
             value={selectedSemester}
             onChange={(e) => onSemesterChange(Number(e.target.value))}
             aria-label="Select semester"
-            className="cursor-pointer bg-transparent px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 outline-hidden"
+            className="cursor-pointer bg-transparent px-1 sm:px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 outline-hidden"
           >
             {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-              <option key={sem} value={sem}>
+              <option key={sem} value={sem} className="dark:bg-slate-900">
                 Sem {sem}
               </option>
             ))}
@@ -92,7 +92,7 @@ export function AcademicsHeader({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search courses, notes..."
-            className="w-36 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-100/75 dark:bg-slate-800/80 py-2 pl-9 pr-3 text-xs text-slate-800 dark:text-slate-100 shadow-2xs outline-hidden transition placeholder:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus:w-48 focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 sm:w-56 sm:pr-11 sm:focus:w-64"
+            className="w-28 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-100/75 dark:bg-slate-800/80 py-2 pl-9 pr-2.5 text-xs text-slate-800 dark:text-slate-100 shadow-2xs outline-hidden transition placeholder:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus:w-40 focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 sm:w-56 sm:pr-11 sm:focus:w-64"
           />
           <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block">
             ⌘K

@@ -735,7 +735,7 @@ ${noticesSummary}
                       setTestResult(null);
                     }}
                     placeholder="AIzaSy... or AQ.Ab8..."
-                    className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono outline-hidden focus:border-indigo-500 focus:bg-white"
+                    className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 dark:bg-[#131C31] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono outline-hidden focus:border-indigo-500 focus:bg-white dark:focus:bg-[#162038]"
                   />
                   <button
                     type="button"

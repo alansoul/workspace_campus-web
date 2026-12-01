@@ -30,6 +30,7 @@ import { CalendarView } from './views/CalendarView';
 import { PracticalsView } from './views/PracticalsView';
 import { ExamsView } from './views/ExamsView';
 import { ResourcesView } from './views/ResourcesView';
+import { SubjectsView } from './views/SubjectsView';
 
 export function AcademicsApp() {
   const {
@@ -418,17 +419,17 @@ export function AcademicsApp() {
                               setActiveTab('events');
                               setDismissedQuery(searchQuery);
                             }}
-                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100 flex items-center justify-between cursor-pointer group"
+                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition border border-transparent hover:border-slate-100 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer group"
                           >
                             <div className="truncate mr-2">
-                              <p className="font-semibold text-slate-800 group-hover:text-indigo-600 transition truncate">
+                              <p className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
                                 {evt.title}
                               </p>
                               <p className="text-[11px] text-slate-400 truncate">
                                 {evt.venue} · {evt.dateTimeStr}
                               </p>
                             </div>
-                            <span className="text-[10px] text-indigo-600 font-medium bg-indigo-50 px-2 py-0.5 rounded-full shrink-0">
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-300 font-medium bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded-full shrink-0">
                               View →
                             </span>
                           </button>
@@ -452,17 +453,17 @@ export function AcademicsApp() {
                               setActiveTab('assignments');
                               setDismissedQuery(searchQuery);
                             }}
-                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100 flex items-center justify-between cursor-pointer group"
+                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition border border-transparent hover:border-slate-100 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer group"
                           >
                             <div className="truncate mr-2">
-                              <p className="font-semibold text-slate-800 group-hover:text-indigo-600 transition truncate">
+                              <p className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
                                 {asg.title}
                               </p>
                               <p className="text-[11px] text-slate-400 truncate">
                                 {asg.subject} · {asg.relativeDue || asg.dueDate}
                               </p>
                             </div>
-                            <span className="text-[10px] text-indigo-600 font-medium bg-indigo-50 px-2 py-0.5 rounded-full shrink-0">
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-300 font-medium bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded-full shrink-0">
                               View →
                             </span>
                           </button>
@@ -486,17 +487,17 @@ export function AcademicsApp() {
                               setActiveTab('notices');
                               setDismissedQuery(searchQuery);
                             }}
-                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100 flex items-center justify-between cursor-pointer group"
+                            className="w-full text-left p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition border border-transparent hover:border-slate-100 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer group"
                           >
                             <div className="truncate mr-2">
-                              <p className="font-semibold text-slate-800 group-hover:text-indigo-600 transition truncate">
+                              <p className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
                                 {notice.title}
                               </p>
                               <p className="text-[11px] text-slate-400 truncate">
                                 {notice.category} · {notice.dateStr}
                               </p>
                             </div>
-                            <span className="text-[10px] text-indigo-600 font-medium bg-indigo-50 px-2 py-0.5 rounded-full shrink-0">
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-300 font-medium bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded-full shrink-0">
                               Read →
                             </span>
                           </button>
@@ -570,20 +571,20 @@ export function AcademicsApp() {
           {/* TAB 2: Events */}
           {activeTab === 'events' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0F1626]/95 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
+                  <p className="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-400 uppercase">
                     Campus Life
                   </p>
-                  <h2 className="text-3xl font-bold text-slate-900 tracking-tight mt-0.5">Events</h2>
-                  <p className="text-sm text-slate-500 mt-0.5">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">Events</h2>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                     What&apos;s happening around {profile.collegeName || 'Campus'}.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsEventModalOpen(true)}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-2xl shadow-sm shadow-indigo-500/20 transition cursor-pointer shrink-0 w-fit"
                 >
                   + Host Event
                 </button>
@@ -613,22 +614,22 @@ export function AcademicsApp() {
           {/* TAB 4: Lecture Drive */}
           {activeTab === 'drive' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0F1626]/95 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
+                  <p className="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-400 uppercase">
                     {profile.branch} · Semester {profile.semester}
                   </p>
-                  <h2 className="text-3xl font-bold text-slate-900 tracking-tight mt-0.5">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                     Lecture Drive
                   </h2>
-                  <p className="text-sm text-slate-500 mt-0.5">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                     Verified lecture slides, handwritten notes, and past exam question papers.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(true)}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-2xl shadow-sm shadow-indigo-500/20 transition cursor-pointer shrink-0 w-fit"
                 >
                   ↑ Upload Material
                 </button>
@@ -672,86 +673,13 @@ export function AcademicsApp() {
 
           {/* TAB 8: Subjects */}
           {activeTab === 'subjects' && (
-            <div className="space-y-6">
-              <div>
-                <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-                  Semester {selectedSemester} · {selectedBranch}
-                </p>
-                <h2 className="text-3xl font-bold text-slate-900 tracking-tight mt-0.5">
-                  Subjects
-                </h2>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {searchQuery
-                    ? `Showing results matching "${searchQuery}"`
-                    : `Extracted directly from the master timetable for ${roomNo}.`}
-                </p>
-              </div>
-
-              {subjects.length === 0 ? (
-                <div className="p-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-3xl bg-white dark:bg-[#0F1626]">
-                  <span className="text-3xl">🔍</span>
-                  <p className="text-slate-800 dark:text-slate-100 font-semibold text-sm mt-2">No subjects found</p>
-                  <p className="text-slate-400 text-xs mt-0.5">
-                    No subject matches &quot;{searchQuery}&quot;
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {subjects.map((sub) => (
-                    <div
-                      key={sub.id}
-                      className="bg-white dark:bg-[#0F1626] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs hover:shadow-md transition-all space-y-4"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-semibold text-slate-900 dark:text-white text-base">{sub.name}</h3>
-                          <p className="text-xs text-slate-400 mt-0.5">
-                            {sub.code} · {sub.faculty}
-                          </p>
-                        </div>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
-                          {sub.credits} cr
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 dark:border-slate-800 text-center">
-                        <div>
-                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.classesPerWeek}</p>
-                          <p className="text-[10px] text-slate-400">classes/wk</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.assignmentsCount}</p>
-                          <p className="text-[10px] text-slate-400">assignments</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.filesCount}</p>
-                          <p className="text-[10px] text-slate-400">files</p>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-slate-500 dark:text-slate-400">
-                            Syllabus {sub.unitsCompleted}/{sub.totalUnits} units
-                          </span>
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                            Attendance {sub.attendancePct}%
-                          </span>
-                        </div>
-                        <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                          <div
-                            className="bg-indigo-600 h-full rounded-full"
-                            style={{
-                              width: `${(sub.unitsCompleted / sub.totalUnits) * 100}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <SubjectsView
+              subjects={subjects}
+              selectedBranch={selectedBranch}
+              selectedSemester={selectedSemester}
+              roomNo={roomNo}
+              searchQuery={searchQuery}
+            />
           )}
 
           {/* TAB 9: Assignments */}
