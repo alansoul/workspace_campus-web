@@ -124,6 +124,7 @@ export function useAcademicsCoursework(
           backendNotes,
           backendExams,
           backendPracticals,
+          backendTasks,
         ] = await Promise.allSettled([
           academicsService.getNotices(),
           academicsService.getAttendance(),
@@ -131,6 +132,7 @@ export function useAcademicsCoursework(
           academicsService.getNotes(),
           academicsService.getExams(),
           academicsService.getPracticals(),
+          academicsService.getTasks(),
         ]);
 
         if (!isMounted) return;
@@ -222,6 +224,18 @@ export function useAcademicsCoursework(
           setPracticals(backendPracticals.value);
           if (typeof window !== 'undefined') {
             localStorage.setItem(`${storagePrefix}_practicals`, JSON.stringify(backendPracticals.value));
+          }
+        }
+
+        // Student Tasks: Sync from PostgreSQL
+        if (
+          backendTasks.status === 'fulfilled' &&
+          Array.isArray(backendTasks.value) &&
+          backendTasks.value.length > 0
+        ) {
+          setTasks(backendTasks.value);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(backendTasks.value));
           }
         }
       } catch {}
@@ -727,9 +741,11 @@ export function useAcademicsCoursework(
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
+    const title = newTaskTitle.trim();
+    const tempId = `task-${Date.now()}`;
     const item: AcademicTask = {
-      id: `task-${Date.now()}`,
-      title: newTaskTitle.trim(),
+      id: tempId,
+      title,
       category: newTaskCategory,
       priority: newTaskPriority,
       dueDateText: 'Due soon',
@@ -744,6 +760,20 @@ export function useAcademicsCoursework(
       return next;
     });
     setNewTaskTitle('');
+    void academicsService
+      .createTask({
+        title,
+        category: newTaskCategory,
+        priority: newTaskPriority,
+        dueDate: 'Due soon',
+      })
+      .then((created) => {
+        if (created?.id) {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === tempId ? { ...t, id: created.id } : t)),
+          );
+        }
+      });
   };
 
   const deleteTask = useCallback(
@@ -756,20 +786,29 @@ export function useAcademicsCoursework(
         }
         return next;
       });
+      void academicsService.deleteTask(taskId);
     },
     [storagePrefix, setTasks],
   );
 
   const toggleTaskCompletion = useCallback(
     (taskId: string) => {
+      let nextCompleted = false;
       setTasks((prev) => {
-        const next = prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t));
+        const next = prev.map((t) => {
+          if (t.id === taskId) {
+            nextCompleted = !t.completed;
+            return { ...t, completed: nextCompleted };
+          }
+          return t;
+        });
         if (typeof window !== 'undefined') {
           localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(next));
           localStorage.setItem('campus_tasks', JSON.stringify(next));
         }
         return next;
       });
+      void academicsService.toggleTask(taskId, nextCompleted);
     },
     [storagePrefix, setTasks],
   );

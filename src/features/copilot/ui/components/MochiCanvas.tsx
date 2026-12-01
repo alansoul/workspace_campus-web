@@ -282,7 +282,17 @@ export function MochiCanvas({
       },
       boop: triggerBoop,
       triggerAction: (nextAction) => {
-        creature.triggerAction(nextAction);
+        const mapped =
+          nextAction === 'happy_spin' || nextAction === 'rainbow_aura_twirl'
+            ? 'celebrate_twirl'
+            : nextAction === 'wave_bounce'
+              ? 'wave_tentacles'
+              : nextAction === 'speed_typing'
+                ? 'typing_curious'
+                : nextAction === 'surprised_jump' || nextAction === 'mind_blown'
+                  ? 'startled_shake'
+                  : nextAction;
+        creature.triggerAction(mapped);
         if (nextAction !== 'idle') {
           boopShockwave = Math.max(boopShockwave, 0.55);
         }

@@ -10,6 +10,9 @@ import type {
   ExamItem,
   DayTimetable,
   PracticalExperiment,
+  AcademicTask,
+  FacultyContact,
+  LostItem,
 } from '../types/academics.types';
 
 export interface TimetableSyncResponse {
@@ -413,5 +416,108 @@ export const academicsService = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  // 10. Personal Student Tasks
+  async getTasks(): Promise<AcademicTask[]> {
+    try {
+      const res = await apiFetch<
+        Array<{
+          id: string;
+          title: string;
+          category?: string;
+          priority?: string;
+          dueDate?: string;
+          isCompleted?: boolean;
+        }>
+      >('/universities/tasks', { method: 'GET' });
+      if (!Array.isArray(res)) return [];
+      return res.map((t) => ({
+        id: t.id,
+        title: t.title,
+        category:
+          t.category === 'Assignment' || t.category === 'Personal' || t.category === 'Practical' || t.category === 'Reminder'
+            ? t.category
+            : t.category === 'Exam Prep' || t.category === 'Exam prep'
+              ? 'Exam prep'
+              : 'Personal',
+        priority:
+          t.priority === 'HIGH' || t.priority === 'High'
+            ? 'High'
+            : t.priority === 'Low' || t.priority === 'LOW'
+              ? 'Low'
+              : 'Medium',
+        dueDateText: t.dueDate || 'Due soon',
+        completed: Boolean(t.isCompleted),
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async createTask(payload: {
+    title: string;
+    category?: string;
+    priority?: string;
+    dueDate?: string;
+  }): Promise<{ id: string } | null> {
+    try {
+      return await apiFetch<{ id: string }>('/universities/tasks', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  async toggleTask(id: string, isCompleted: boolean): Promise<void> {
+    try {
+      await apiFetch(`/universities/tasks/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isCompleted }),
+      });
+    } catch {}
+  },
+
+  async deleteTask(id: string): Promise<void> {
+    try {
+      await apiFetch(`/universities/tasks/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    } catch {}
+  },
+
+  // 11. Campus Resources & Academic Summary
+  async getResources(): Promise<{
+    faculty: FacultyContact[];
+    lostItems: LostItem[];
+  }> {
+    try {
+      const res = await apiFetch<{
+        faculty?: FacultyContact[];
+        lostItems?: LostItem[];
+      }>('/universities/resources', { method: 'GET' });
+      return {
+        faculty: Array.isArray(res?.faculty) ? res.faculty : [],
+        lostItems: Array.isArray(res?.lostItems) ? res.lostItems : [],
+      };
+    } catch {
+      return { faculty: [], lostItems: [] };
+    }
+  },
+
+  async getAcademicSummary(): Promise<{
+    avgAttendance?: number;
+    openTasks?: number;
+    pendingAssignments?: number;
+    upcomingExams?: number;
+    recentNotices?: number;
+  } | null> {
+    try {
+      return await apiFetch('/universities/summary', { method: 'GET' });
+    } catch {
+      return null;
+    }
   },
 };

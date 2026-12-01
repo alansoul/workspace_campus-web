@@ -72,23 +72,30 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   return (
     <CallProvider>
-      <div className="min-h-screen bg-[#F8FAFD] text-slate-900 flex flex-col font-sans antialiased">
-        {/* Universal Workspace Header Bar — Clean White */}
-        <header className="h-14 border-b border-slate-200 bg-white text-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group cursor-pointer">
-              <NorthstarLogo size={36} mode="signature" interactive3d />
-              <span className="font-semibold text-sm tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors truncate max-w-50 sm:max-w-xs">
+      <div className="min-h-screen bg-[#F8FAFD] text-slate-900 flex flex-col font-sans antialiased overflow-x-clip">
+        {/* Universal Workspace Header Bar — Responsive & Collision-Free */}
+        <header className="h-14 border-b border-slate-200 bg-white/95 backdrop-blur-md text-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+            <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
+              <span className="shrink-0">
+                <NorthstarLogo size={34} mode="signature" interactive3d />
+              </span>
+              <span className="font-semibold text-xs sm:text-sm tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors truncate">
                 {universityTitle}
               </span>
             </Link>
-            <span className="text-slate-300">/</span>
-            <span className="text-xs text-slate-500 font-medium truncate">{currentApp}</span>
+            <span className="hidden sm:inline text-slate-300 shrink-0">/</span>
+            <span className="hidden sm:inline text-xs text-slate-500 font-medium truncate">{currentApp}</span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {/* 3D Obsidian Chrome Dark/Light Theme Switch */}
-            <ObsidianMoonToggle size={52} />
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* 3D Obsidian Chrome Dark/Light Theme Switch (Responsive sizing prevents mobile title overlap) */}
+            <span className="inline-flex sm:hidden overflow-hidden rounded-full">
+              <ObsidianMoonToggle size={36} />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <ObsidianMoonToggle size={48} />
+            </span>
 
             {/* 9-Dot App Launcher */}
             <AppLauncher userRole={user.role || 'STUDENT'} />
