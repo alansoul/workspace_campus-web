@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Atlas AI Copilot - Northstar Emblem">
+  <title>Atlas AI Copilot - Northstar Emblem</title>
+  <defs>
+    <linearGradient id="atlas-bg" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="52%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#05070D"/>
+    </linearGradient>
+    <radialGradient id="atlas-halo" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="atlas-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C4B5FD" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#F0ABFC" stop-opacity="0.45"/>
+    </linearGradient>
+    <radialGradient id="atlas-orb" cx="38%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="38%" stop-color="#EDE9FE"/>
+      <stop offset="76%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </radialGradient>
+    <linearGradient id="atlas-ring" x1="110" y1="340" x2="400" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="48%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E879F9"/>
+    </linearGradient>
+    <linearGradient id="atlas-visor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D1A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M 144 28 L 368 28 C 438 28, 484 74, 484 144 L 484 368 C 484 438, 438 484, 368 484 L 144 484 C 74 484, 28 438, 28 368 L 28 144 C 28 74, 74 28, 144 28 Z" fill="url(#atlas-bg)"/>
+  <circle cx="256" cy="252" r="200" fill="url(#atlas-halo)"/>
+  <path d="M 144 28 L 368 28 C 438 28, 484 74, 484 144 L 484 368 C 484 438, 438 484, 368 484 L 144 484 C 74 484, 28 438, 28 368 L 28 144 C 28 74, 74 28, 144 28 Z" fill="none" stroke="url(#atlas-rim)" stroke-width="2.5"/>
+
+  <!-- Rear Orbital Halo Ribbon -->
+  <path d="M 122 248 C 176 178, 336 150, 396 196 C 406 204, 405 218, 393 224 C 344 186, 198 206, 134 260 Z" fill="url(#atlas-ring)" opacity="0.34"/>
+
+  <!-- Cute Rounded Ears -->
+  <ellipse cx="176" cy="184" rx="28" ry="34" transform="rotate(-24 176 184)" fill="#C084FC"/>
+  <ellipse cx="336" cy="184" rx="28" ry="34" transform="rotate(24 336 184)" fill="#C084FC"/>
+  <ellipse cx="176" cy="187" rx="14" ry="18" transform="rotate(-24 176 187)" fill="#F5D0FE"/>
+  <ellipse cx="336" cy="187" rx="14" ry="18" transform="rotate(24 336 187)" fill="#F5D0FE"/>
+
+  <!-- 3D Sculpted Atlas Companion Head -->
+  <circle cx="256" cy="264" r="102" fill="url(#atlas-orb)"/>
+  <ellipse cx="228" cy="198" rx="46" ry="18" transform="rotate(-14 228 198)" fill="#FFFFFF" opacity="0.55"/>
+
+  <!-- Glossy Visor Faceplate -->
+  <rect x="180" y="232" width="152" height="72" rx="34" fill="url(#atlas-visor)" stroke="#67E8F9" stroke-opacity="0.38" stroke-width="2"/>
+  <rect x="210" y="250" width="22" height="34" rx="11" fill="#38BDF8"/>
+  <circle cx="218" cy="259" r="5" fill="#FFFFFF"/>
+  <rect x="280" y="250" width="22" height="34" rx="11" fill="#38BDF8"/>
+  <circle cx="288" cy="259" r="5" fill="#FFFFFF"/>
+  <path d="M 244 282 Q 256 293 268 282" fill="none" stroke="#F472B6" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Foreground Orbital Ring -->
+  <path d="M 118 294 C 102 326, 134 344, 198 330 C 276 312, 360 256, 396 210 C 412 190, 404 174, 382 178 C 396 184, 390 202, 366 226 C 322 268, 246 306, 184 316 C 142 323, 122 314, 132 292 Z" fill="url(#atlas-ring)"/>
+
+  <!-- Polaris Northstar Sparkle -->
+  <path d="M 382 110 C 384 128, 392 136, 410 138 C 392 140, 384 148, 382 166 C 380 148, 372 140, 354 138 C 372 136, 380 128, 382 110 Z" fill="#FFFDF8"/>
+</svg>
