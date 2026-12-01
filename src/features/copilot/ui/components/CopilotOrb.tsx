@@ -2,10 +2,14 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Dice5, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { ATLAS_ANIMATIONS, pickRandomAtlasAct } from '../../engine/atlasAnimations';
-import { useMochiConfig } from '../../hooks/useMochiConfig';
+import { Dice5, Sparkles } from 'lucide-react';
 import { MochiAction, MochiMood } from '../../types/mochi.types';
+import { useMochiConfig } from '../../hooks/useMochiConfig';
+import {
+  ATLAS_ANIMATIONS,
+  AtlasAnimationDef,
+  pickRandomAtlasAct,
+} from '../../engine/atlasAnimations';
 import type { AtlasActStatus } from './AtlasCanvas';
 
 const MochiCanvas = dynamic(
@@ -13,8 +17,10 @@ const MochiCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="h-14 w-14 animate-pulse rounded-full bg-linear-to-tr from-sky-200 to-indigo-200 opacity-75" />
+      <div className="w-full h-full flex items-center justify-center">
+        <div className="w-16 h-16 rounded-full bg-purple-100/70 dark:bg-purple-900/30 animate-pulse flex items-center justify-center">
+          <Sparkles className="w-6 h-6 text-purple-500 animate-spin" />
+        </div>
       </div>
     ),
   },
@@ -25,56 +31,61 @@ const AtlasCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="h-16 w-16 animate-pulse rounded-full bg-linear-to-tr from-purple-400 via-fuchsia-400 to-indigo-400 opacity-75" />
+      <div className="w-full h-full flex items-center justify-center">
+        <div className="w-20 h-20 rounded-full bg-linear-to-br from-purple-400/30 via-fuchsia-400/20 to-sky-400/30 animate-pulse flex items-center justify-center">
+          <Sparkles className="w-6 h-6 text-purple-500 animate-spin" />
+        </div>
       </div>
     ),
   },
 );
 
 interface CopilotOrbProps {
-  show: boolean;
-  mood?: MochiMood;
+  mood: MochiMood;
+  activeAction: MochiAction;
+  actionTrigger: number;
   audioLevel?: number;
-  boopTrigger?: number;
-  activeAction?: MochiAction;
-  actionTrigger?: number;
-  onTriggerAction?: (action: MochiAction) => void;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   compact?: boolean;
-  onCustomize?: () => void;
+  showActPill?: boolean;
+  showStatusPill?: boolean;
+  showPresetBadge?: boolean;
+  showQuickActions?: boolean;
+  onTriggerAction?: (actId: MochiAction) => void;
+  className?: string;
 }
 
-const MOOD_LABELS: Record<MochiMood, string> = {
-  idle: 'Ready · Click to bounce, drag to pet, dbl-click for trick',
-  listening: 'Listening to you...',
-  thinking: 'Analyzing campus context...',
-  speaking: 'Responding',
-  happy: 'Happy to help!',
-  confused: 'Inspecting question...',
-  alert: 'Heads up!',
+const SIZE_CLASSES: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
+  xs: 'w-12 h-12',
+  sm: 'w-20 h-20',
+  md: 'w-36 h-36 sm:w-44 sm:h-44',
+  lg: 'w-44 h-44 sm:w-52 sm:h-52',
 };
 
-const QUICK_ACTIONS: Array<{ id: MochiAction; icon: string; label: string }> = [
-  { id: 'happy_spin', icon: '💫', label: 'Spin' },
-  { id: 'blow_kiss', icon: '😘', label: 'Love' },
-  { id: 'victory_backflip', icon: '🤸', label: 'Flip' },
-  { id: 'supernova_burst', icon: '🌌', label: 'Supernova' },
-  { id: 'sleepy_nap', icon: '💤', label: 'Nap' },
+const QUICK_ACTIONS: Array<{ id: MochiAction; label: string; icon: string }> = [
+  { id: 'happy_spin', label: 'Spin', icon: '💫' },
+  { id: 'love_struck_float', label: 'Love', icon: '😍' },
+  { id: 'victory_backflip', label: 'Flip', icon: '🤸' },
+  { id: 'supernova_burst', label: 'Supernova', icon: '🌌' },
+  { id: 'sleepy_nap', label: 'Nap', icon: '💤' },
 ];
 
 export function CopilotOrb({
-  show,
-  mood = 'idle',
+  mood,
+  activeAction,
+  actionTrigger,
   audioLevel = 0,
-  boopTrigger = 0,
-  activeAction = 'idle',
-  actionTrigger = 0,
-  onTriggerAction,
+  size = 'lg',
   compact = false,
-  onCustomize,
+  showActPill = false,
+  showStatusPill = false,
+  showPresetBadge = false,
+  showQuickActions = false,
+  onTriggerAction,
+  className = '',
 }: CopilotOrbProps) {
-  const { config, updateConfig } = useMochiConfig();
-  const [recentActs, setRecentActs] = useState<string[]>([]);
+  const { config } = useMochiConfig();
+  const [boopTrigger, setBoopTrigger] = useState(0);
   const [actStatus, setActStatus] = useState<AtlasActStatus>({
     actId: null,
     actName: 'Idle: Gentle Float',
@@ -82,55 +93,33 @@ export function CopilotOrb({
     index: 0,
     total: ATLAS_ANIMATIONS.length,
   });
-
-  if (!config.enabled) {
-    return (
-      <div
-        className={`flex flex-col items-center mb-4 transition-all duration-700 ${
-          show ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-50 translate-y-6'
-        }`}
-      >
-        <div className="animate-orb-float relative cursor-pointer group">
-          <div
-            className="w-16 h-16 rounded-full shadow-[0_16px_50px_rgba(168,85,247,0.45)] group-hover:scale-105 transition-transform duration-300"
-            style={{
-              background:
-                'radial-gradient(circle at 32% 28%, #FFFFFF 0%, #E9D5FF 20%, #C084FC 45%, #9333EA 75%, #581C87 100%)',
-            }}
-          />
-        </div>
-      </div>
-    );
-  }
+  const [recentSurpriseIds, setRecentSurpriseIds] = useState<string[]>([]);
 
   const isAtlas = config.persona !== 'mochi';
-  const isWorkspaceTransparent =
-    (isAtlas && config.atlasBgTheme === 'workspace') ||
-    (!isAtlas && config.environment === 'transparent');
 
   const triggerSurprise = () => {
-    const chosen = pickRandomAtlasAct(ATLAS_ANIMATIONS, recentActs);
-    setRecentActs((prev) => [...prev.slice(-4), chosen.id]);
-    onTriggerAction?.(chosen.id);
+    const picked: AtlasAnimationDef = pickRandomAtlasAct(ATLAS_ANIMATIONS, recentSurpriseIds);
+    setRecentSurpriseIds((prev) => [...prev.slice(-4), picked.id]);
+    if (onTriggerAction) {
+      onTriggerAction(picked.id);
+    } else {
+      setBoopTrigger((n) => n + 1);
+    }
   };
 
-  return (
-    <div
-      className={`flex w-full flex-col items-center transition-all duration-700 ${
-        compact ? 'mb-0' : 'mb-3'
-      } ${show ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-90 translate-y-4'}`}
-    >
+  if (size === 'xs') {
+    return (
       <div
-        className={`relative transition-all ${
-          isWorkspaceTransparent
-            ? 'bg-transparent overflow-visible'
-            : 'overflow-hidden rounded-3xl border border-purple-200/40 dark:border-purple-400/20 shadow-[0_18px_45px_rgba(109,40,217,0.16)] bg-slate-950/90'
-        } ${
-          compact
-            ? 'h-24 w-32'
-            : 'h-60 w-full max-w-2xl sm:h-72 md:h-80'
-        }`}
+        className={`relative rounded-full overflow-hidden shrink-0 ${SIZE_CLASSES.xs} ${className}`}
+        onClick={() => setBoopTrigger((n) => n + 1)}
+        title={isAtlas ? 'Atlas 3D Companion' : 'Mochi Companion'}
       >
+        <div
+          className="pointer-events-none absolute -inset-2 rounded-full blur-md opacity-45"
+          style={{
+            background: `radial-gradient(circle, ${config.atlasGlowColor}88, transparent 70%)`,
+          }}
+        />
         {isAtlas ? (
           <AtlasCanvas
             config={config}
@@ -139,9 +128,8 @@ export function CopilotOrb({
             boopTrigger={boopTrigger}
             activeAction={activeAction}
             actionTrigger={actionTrigger}
-            onActStatusChange={setActStatus}
-            className="h-full w-full"
-            showActPill={!compact}
+            showActPill={false}
+            className="w-full h-full relative z-10"
           />
         ) : (
           <MochiCanvas
@@ -151,59 +139,81 @@ export function CopilotOrb({
             boopTrigger={boopTrigger}
             activeAction={activeAction}
             actionTrigger={actionTrigger}
-            className="h-full w-full"
-            showHint={false}
+            className="w-full h-full relative z-10"
           />
         )}
+      </div>
+    );
+  }
 
-        {onCustomize && !compact && (
-          <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                updateConfig({ persona: isAtlas ? 'mochi' : 'atlas' })
-              }
-              title="Switch 3D Companion (Atlas / Mochi)"
-              className="inline-flex items-center gap-1 rounded-full border border-purple-200/70 bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-[10px] font-semibold text-purple-700 dark:text-purple-200 shadow-xs backdrop-blur-md transition hover:scale-105 cursor-pointer"
-            >
-              <Sparkles className="h-3 w-3" />
-              <span>{isAtlas ? 'Atlas Bot' : 'Mochi Fur'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onCustomize}
-              title="Customize Atlas AI & Colors"
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-[10px] font-semibold text-slate-700 dark:text-slate-200 shadow-xs backdrop-blur-md transition hover:bg-white cursor-pointer"
-            >
-              <SlidersHorizontal className="h-3 w-3 text-purple-600" />
-              <span>{isAtlas ? config.atlasPresetName : config.presetName}</span>
-            </button>
+  return (
+    <div className={`relative flex flex-col items-center ${className}`}>
+      <div
+        className={`relative flex items-center justify-center ${
+          SIZE_CLASSES[size] || SIZE_CLASSES.md
+        }`}
+      >
+        {/* Multi-layered AI Aura radiating cleanly from behind the 3D sphere */}
+        {!compact && (
+          <div className="pointer-events-none absolute -inset-12 sm:-inset-16">
+            <div
+              className="absolute inset-0 rounded-full blur-3xl opacity-35 dark:opacity-30 transition-all duration-700"
+              style={{
+                background: `radial-gradient(circle at 42% 38%, ${config.atlasGlowColor || '#a855f7'}99, #818cf855 45%, transparent 72%)`,
+              }}
+            />
+            <div
+              className="absolute -inset-6 rounded-full blur-3xl opacity-25 dark:opacity-20"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 65% 58%, rgba(56, 189, 248, 0.55), rgba(244, 114, 182, 0.32) 48%, transparent 74%)',
+              }}
+            />
+          </div>
+        )}
+
+        <div className="relative z-10 w-full h-full flex items-center justify-center">
+          {isAtlas ? (
+            <AtlasCanvas
+              config={config}
+              mood={mood}
+              audioLevel={audioLevel}
+              boopTrigger={boopTrigger}
+              activeAction={activeAction}
+              actionTrigger={actionTrigger}
+              showActPill={showActPill}
+              onActStatusChange={setActStatus}
+              className="w-full h-full"
+            />
+          ) : (
+            <MochiCanvas
+              config={config}
+              mood={mood}
+              audioLevel={audioLevel}
+              boopTrigger={boopTrigger}
+              activeAction={activeAction}
+              actionTrigger={actionTrigger}
+              showHint={false}
+              className="w-full h-full"
+            />
+          )}
+        </div>
+
+        {showPresetBadge && !compact && (
+          <div className="pointer-events-none absolute top-1 right-1 z-20 flex items-center gap-1 rounded-full bg-slate-900/75 dark:bg-slate-800/80 text-white px-2.5 py-0.5 text-[10px] font-semibold border border-white/10 backdrop-blur-md">
+            <span>{isAtlas ? '🤖 Atlas Bot' : '✨ Mochi Fur'}</span>
           </div>
         )}
       </div>
 
-      {!compact && (
-        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-purple-200/80 dark:border-purple-400/25 bg-white/90 dark:bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-200 shadow-2xs backdrop-blur-md">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              mood === 'thinking'
-                ? 'animate-ping bg-amber-500'
-                : mood === 'speaking' || mood === 'listening'
-                  ? 'animate-pulse bg-emerald-500'
-                  : mood === 'alert'
-                    ? 'bg-rose-500'
-                    : 'bg-purple-500'
-            }`}
-          />
-          <span>
-            {isAtlas && actStatus.actId
-              ? `${actStatus.icon} ${actStatus.actName}`
-              : MOOD_LABELS[mood]}
-          </span>
+      {showStatusPill && !compact && (
+        <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 dark:bg-slate-900/75 border border-purple-200/70 dark:border-purple-500/30 shadow-2xs text-[11px] font-semibold text-purple-900 dark:text-purple-200 backdrop-blur-md">
+          <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
+          <span>{actStatus.actId ? `${actStatus.icon} ${actStatus.actName}` : 'Ready'}</span>
         </div>
       )}
 
-      {!compact && onTriggerAction && (
+      {showQuickActions && !compact && onTriggerAction && (
         <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 px-2">
           <button
             type="button"

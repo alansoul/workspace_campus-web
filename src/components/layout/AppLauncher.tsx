@@ -1,113 +1,128 @@
+// src/components/layout/AppLauncher.tsx
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Grid3X3 } from 'lucide-react';
-import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { Sparkles } from 'lucide-react';
 
 interface LauncherApp {
   name: string;
+  subtitle: string;
   href: string;
   iconSrc: string;
   adminOnly?: boolean;
 }
 
 const APPS: LauncherApp[] = [
-  { name: 'Overview', href: '/dashboard', iconSrc: '/icons/northstar-campus-icon.svg' },
-  { name: 'Mochi AI', href: '/copilot', iconSrc: '/icons/mochi.svg' },
-  { name: 'Academics', href: '/academics', iconSrc: '/icons/academics.svg' },
-  { name: 'Chat', href: '/chat', iconSrc: '/icons/chat.svg' },
-  { name: 'Freelance', href: '/freelance', iconSrc: '/icons/freelance.svg' },
-  { name: 'Settings', href: '/settings', iconSrc: '/icons/settings.svg' },
-  { name: 'Admin', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
+  { name: 'Overview', subtitle: 'Workspace Home', href: '/dashboard', iconSrc: '/icons/northstar-campus-icon.svg' },
+  { name: 'Atlas AI', subtitle: 'Multimodal Copilot', href: '/copilot', iconSrc: '/icons/atlas.svg' },
+  { name: 'Academics', subtitle: 'Attendance & Notes', href: '/academics', iconSrc: '/icons/academics.svg' },
+  { name: 'Chat', subtitle: 'Channels & Calls', href: '/chat', iconSrc: '/icons/chat.svg' },
+  { name: 'Freelance', subtitle: 'Gigs & Escrow', href: '/freelance', iconSrc: '/icons/freelance.svg' },
+  { name: 'Settings', subtitle: 'Theme & 3D Studio', href: '/settings', iconSrc: '/icons/settings.svg' },
+  { name: 'Admin', subtitle: 'Moderation', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
 ];
 
-export interface AppLauncherProps {
-  userRole?: string;
-}
-
-export function AppLauncher({ userRole }: AppLauncherProps = {}) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { user } = useAuthSession();
+export function AppLauncher({ userRole }: { userRole?: string }) {
+  const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
-  const effectiveRole = (userRole ?? user?.role) as string | undefined;
-  const isAdmin =
-    effectiveRole === 'CAMPUS_ADMIN' ||
-    effectiveRole === 'ADMIN' ||
-    effectiveRole === 'SUPER_ADMIN';
-
-  const visibleApps = APPS.filter((app) => !app.adminOnly || isAdmin);
+  const visibleApps = APPS.filter((app) => !app.adminOnly || userRole === 'ADMIN');
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label="Workspace Apps"
-        aria-expanded={open}
-        className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+        onClick={() => setIsOpen(!isOpen)}
+        aria-label="Workspace App Switcher"
+        aria-expanded={isOpen}
+        title="Switch Workspace Apps"
+        className={`group relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-200 cursor-pointer ${
+          isOpen
+            ? 'border-purple-400/70 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-200 shadow-sm shadow-purple-500/15'
+            : 'border-slate-200/90 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:border-purple-300 dark:hover:border-purple-500/50 hover:bg-purple-50/70 dark:hover:bg-slate-800/90 hover:text-purple-700 dark:hover:text-white'
+        }`}
       >
-        <Grid3X3 className="w-5 h-5" />
+        {/* Crisp 9-box rounded Bento Matrix */}
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 18 18"
+          fill="none"
+          aria-hidden="true"
+          className="transition-transform duration-200 group-hover:scale-105"
+        >
+          <rect x="1.25" y="1.25" width="4.1" height="4.1" rx="1.2" fill="currentColor" />
+          <rect x="6.95" y="1.25" width="4.1" height="4.1" rx="1.2" fill="currentColor" fillOpacity="0.72" />
+          <rect x="12.65" y="1.25" width="4.1" height="4.1" rx="1.2" fill="currentColor" />
+          <rect x="1.25" y="6.95" width="4.1" height="4.1" rx="1.2" fill="currentColor" fillOpacity="0.72" />
+          <rect x="6.95" y="6.95" width="4.1" height="4.1" rx="1.2" className="text-purple-600 dark:text-purple-400" fill="currentColor" />
+          <rect x="12.65" y="6.95" width="4.1" height="4.1" rx="1.2" fill="currentColor" fillOpacity="0.72" />
+          <rect x="1.25" y="12.65" width="4.1" height="4.1" rx="1.2" fill="currentColor" />
+          <rect x="6.95" y="12.65" width="4.1" height="4.1" rx="1.2" fill="currentColor" fillOpacity="0.72" />
+          <rect x="12.65" y="12.65" width="4.1" height="4.1" rx="1.2" fill="currentColor" />
+        </svg>
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl p-3 z-50"
-        >
-          <div className="px-1.5 pb-2 mb-2 border-b border-slate-800/80 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Northstar Suite
-            </span>
-            <span className="text-[10px] font-medium text-slate-500">
-              {visibleApps.length} apps
-            </span>
+      {isOpen && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+          <div className="absolute right-0 mt-2.5 w-80 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white/98 dark:bg-[#0B111E]/98 backdrop-blur-xl p-3.5 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-1 pb-2.5 mb-2 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Northstar Suite Apps
+                </span>
+              </div>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                {visibleApps.length} modules
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {visibleApps.map((app) => {
+                const active = pathname.startsWith(app.href);
+                return (
+                  <Link
+                    key={app.name}
+                    href={app.href}
+                    onClick={() => setIsOpen(false)}
+                    className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-all text-center group cursor-pointer border ${
+                      active
+                        ? 'bg-purple-50/90 dark:bg-purple-500/15 border-purple-300/70 dark:border-purple-500/40 shadow-2xs'
+                        : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-slate-200/70 dark:hover:border-slate-700/60'
+                    }`}
+                  >
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center p-0.5 transition-transform duration-200 group-hover:scale-105 group-hover:-translate-y-0.5 shadow-xs bg-slate-900/5 dark:bg-white/5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={app.iconSrc}
+                        alt={app.name}
+                        className="w-full h-full object-contain rounded-xl"
+                      />
+                    </div>
+                    <div className="min-w-0 w-full">
+                      <span
+                        className={`block text-[11px] font-semibold truncate ${
+                          active
+                            ? 'text-purple-700 dark:text-purple-200'
+                            : 'text-slate-800 dark:text-slate-200 group-hover:text-slate-950 dark:group-hover:text-white'
+                        }`}
+                      >
+                        {app.name}
+                      </span>
+                      <span className="block text-[9.5px] text-slate-400 dark:text-slate-500 truncate">
+                        {app.subtitle}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {visibleApps.map((app) => {
-              const active = pathname === app.href || pathname?.startsWith(`${app.href}/`);
-              return (
-                <Link
-                  key={app.href}
-                  href={app.href}
-                  onClick={() => setOpen(false)}
-                  role="menuitem"
-                  className={`flex flex-col items-center justify-center gap-1.5 rounded-xl p-2.5 text-center transition-all ${
-                    active
-                      ? 'bg-white/12 ring-1 ring-white/25 text-white'
-                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
-                  }`}
-                >
-                  <Image
-                    src={app.iconSrc}
-                    alt={`${app.name} icon`}
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 rounded-xl object-contain shrink-0"
-                  />
-                  <span className="text-[11px] font-medium leading-tight">{app.name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
+        </>
       )}
     </div>
   );
 }
-
-export default AppLauncher;
