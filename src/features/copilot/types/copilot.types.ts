@@ -15,6 +15,19 @@ export interface CopilotMessage {
   agentSteps?: AgentStep[];
   citations?: string[];
   suggestedFollowUps?: string[];
+  actedAnimation?: {
+    id: string;
+    name: string;
+    icon: string;
+  };
+}
+
+export interface BookmarkedCopilotItem {
+  id: string;
+  question: string;
+  answer: string;
+  savedAt: string;
+  actedLabel?: string;
 }
 
 export interface ExampleStarter {

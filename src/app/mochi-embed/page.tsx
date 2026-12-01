@@ -8,6 +8,8 @@ import {
   sanitizeHex,
 } from '@/features/copilot/utils/mochi-settings';
 import {
+  CompanionPersona,
+  MochiAction,
   MochiCustomizationConfig,
   MochiEnvironmentId,
   MochiMood,
@@ -21,6 +23,14 @@ const MochiCanvas = dynamic(
   { ssr: false },
 );
 
+const AtlasCanvas = dynamic(
+  () =>
+    import('@/features/copilot/ui/components/AtlasCanvas').then(
+      (m) => m.AtlasCanvas,
+    ),
+  { ssr: false },
+);
+
 declare global {
   interface Window {
     setMochiConfig?: (patch: Partial<MochiCustomizationConfig>) => void;
@@ -28,6 +38,7 @@ declare global {
       mood?: MochiMood;
       audioLevel?: number;
       boop?: boolean;
+      action?: MochiAction;
     }) => void;
   }
 }
@@ -37,9 +48,11 @@ export default function MochiEmbedPage() {
     const base: MochiCustomizationConfig = {
       ...DEFAULT_MOCHI_CONFIG,
       environment: 'transparent',
+      atlasBgTheme: 'workspace',
     };
     if (typeof window === 'undefined') return base;
     const params = new URLSearchParams(window.location.search);
+    const personaParam = params.get('persona') as CompanionPersona | null;
     const envParam = params.get('env') as MochiEnvironmentId | null;
     const validEnvs = new Set<MochiEnvironmentId>([
       'transparent',
@@ -50,9 +63,14 @@ export default function MochiEmbedPage() {
     ]);
     return {
       ...base,
+      persona: personaParam === 'mochi' ? 'mochi' : 'atlas',
       baseColor: sanitizeHex(params.get('baseColor'), base.baseColor),
       tipColor: sanitizeHex(params.get('tipColor'), base.tipColor),
       keyColor: sanitizeHex(params.get('keyColor'), base.keyColor),
+      atlasBodyColor: sanitizeHex(params.get('atlasBodyColor'), base.atlasBodyColor),
+      atlasGlowColor: sanitizeHex(params.get('atlasGlowColor'), base.atlasGlowColor),
+      atlasRingColor: sanitizeHex(params.get('atlasRingColor'), base.atlasRingColor),
+      atlasStarColor: sanitizeHex(params.get('atlasStarColor'), base.atlasStarColor),
       furLength: clampNum(params.get('furLength'), 0.14, 0.56, base.furLength),
       furDensity: clampNum(params.get('furDensity'), 0.15, 1.0, base.furDensity),
       curliness: clampNum(params.get('curliness'), 0, 1, base.curliness),
@@ -70,6 +88,8 @@ export default function MochiEmbedPage() {
   const [mood, setMood] = useState<MochiMood>('idle');
   const [audioLevel, setAudioLevel] = useState(0);
   const [boopTrigger, setBoopTrigger] = useState(0);
+  const [activeAction, setActiveAction] = useState<MochiAction>('idle');
+  const [actionTrigger, setActionTrigger] = useState(0);
 
   useEffect(() => {
     window.setMochiConfig = (patch) => {
@@ -84,6 +104,10 @@ export default function MochiEmbedPage() {
       if (next.boop) {
         setBoopTrigger((c) => c + 1);
       }
+      if (next.action) {
+        setActiveAction(next.action);
+        setActionTrigger((c) => c + 1);
+      }
     };
 
     return () => {
@@ -94,14 +118,28 @@ export default function MochiEmbedPage() {
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-transparent">
-      <MochiCanvas
-        config={config}
-        mood={mood}
-        audioLevel={audioLevel}
-        boopTrigger={boopTrigger}
-        className="h-full w-full"
-        interactiveZoom={false}
-      />
+      {config.persona === 'atlas' ? (
+        <AtlasCanvas
+          config={config}
+          mood={mood}
+          audioLevel={audioLevel}
+          boopTrigger={boopTrigger}
+          activeAction={activeAction}
+          actionTrigger={actionTrigger}
+          className="h-full w-full"
+        />
+      ) : (
+        <MochiCanvas
+          config={config}
+          mood={mood}
+          audioLevel={audioLevel}
+          boopTrigger={boopTrigger}
+          activeAction={activeAction}
+          actionTrigger={actionTrigger}
+          className="h-full w-full"
+          interactiveZoom={false}
+        />
+      )}
     </div>
   );
 }

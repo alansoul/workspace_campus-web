@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AtlasColorPreset,
   MochiCustomizationConfig,
   MochiFurPreset,
 } from '../types/mochi.types';
@@ -46,7 +47,7 @@ export function useMochiConfig() {
           ...prev,
           ...patch,
           presetName:
-            patch.presetName !== undefined ? patch.presetName : 'Custom',
+            patch.presetName !== undefined ? patch.presetName : prev.presetName,
         };
         saveMochiConfig(next);
         return next;
@@ -54,6 +55,22 @@ export function useMochiConfig() {
     },
     [],
   );
+
+  const applyAtlasPreset = useCallback((preset: AtlasColorPreset) => {
+    setConfig((prev) => {
+      const next: MochiCustomizationConfig = {
+        ...prev,
+        persona: 'atlas',
+        atlasPresetName: preset.name,
+        atlasBodyColor: preset.body,
+        atlasGlowColor: preset.glow,
+        atlasRingColor: preset.ring,
+        atlasStarColor: preset.star,
+      };
+      saveMochiConfig(next);
+      return next;
+    });
+  }, []);
 
   const applyPreset = useCallback((preset: MochiFurPreset) => {
     setConfig((prev) => {
@@ -80,5 +97,5 @@ export function useMochiConfig() {
     setConfig(DEFAULT_MOCHI_CONFIG);
   }, []);
 
-  return { config, setConfig, updateConfig, applyPreset, resetConfig };
+  return { config, setConfig, updateConfig, applyPreset, applyAtlasPreset, resetConfig };
 }

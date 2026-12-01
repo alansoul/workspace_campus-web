@@ -9,7 +9,11 @@ import React, {
   useMemo,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserSession, LoginPayload } from '../types/auth.types';
+import {
+  UserSession,
+  LoginPayload,
+  UpdateProfilePayload,
+} from '../types/auth.types';
 import { authService } from '../services/auth.service';
 
 export interface AuthContextType {
@@ -19,6 +23,7 @@ export interface AuthContextType {
   login: (payload: LoginPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
+  updateSessionProfile: (payload: UpdateProfilePayload) => Promise<void>;
 }
 
 const defaultAuthContext: AuthContextType = {
@@ -28,6 +33,7 @@ const defaultAuthContext: AuthContextType = {
   login: async () => {},
   logout: async () => {},
   refreshSession: async () => {},
+  updateSessionProfile: async () => {},
 };
 
 export const AuthContext = createContext<AuthContextType>(defaultAuthContext);
@@ -128,6 +134,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
+  const updateSessionProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    const res = await authService.updateProfile(payload);
+    if (res?.user) {
+      setUser((prev) => ({ ...(prev || ({} as UserSession)), ...res.user }));
+    }
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -136,8 +149,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
       refreshSession,
+      updateSessionProfile,
     }),
-    [user, isLoading, login, logout, refreshSession],
+    [user, isLoading, login, logout, refreshSession, updateSessionProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

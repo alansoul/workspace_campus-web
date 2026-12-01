@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import { useAcademicsWorkspace, type BranchCode } from '../hooks/useAcademicsWorkspace';
+import type { AcademicTab } from '../types/academics.types';
 import { AcademicsSidebar } from './AcademicsSidebar';
 import { AcademicsHeader } from './AcademicsHeader';
 
@@ -112,6 +113,32 @@ export function AcademicsApp() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  // Support deep links such as /academics?tab=profile
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawTab = new URLSearchParams(window.location.search).get('tab');
+    const validTabs: AcademicTab[] = [
+      'dashboard',
+      'timetable',
+      'calendar',
+      'subjects',
+      'drive',
+      'assignments',
+      'practicals',
+      'exams',
+      'attendance',
+      'notices',
+      'events',
+      'tasks',
+      'resources',
+      'plugins',
+      'profile',
+    ];
+    if (rawTab && (validTabs as string[]).includes(rawTab)) {
+      setActiveTab(rawTab as AcademicTab);
+    }
+  }, [setActiveTab]);
+
   // Persist deleted file IDs in localStorage so deleted cards never reappear on refresh
   const [deletedFileIds, setDeletedFileIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -194,7 +221,7 @@ export function AcademicsApp() {
     notices.length;
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc] text-slate-800 antialiased font-sans">
+    <div className="flex min-h-screen bg-[#f8f9fc] dark:bg-[#0B0F1A] text-slate-800 dark:text-slate-100 antialiased font-sans">
       {/* 1. Floating Animated Campus AI Drawer (Right Edge) */}
       <CampusAiDrawer
         isOpen={isAiDrawerOpen}
@@ -278,10 +305,10 @@ export function AcademicsApp() {
             />
 
             {/* Dropdown Container pinned below search input using canonical Tailwind classes */}
-            <div className="absolute right-4 sm:right-8 top-16 z-50 w-[calc(100vw-2rem)] sm:w-104 max-h-128 overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-200 p-4 space-y-4 animate-in fade-in zoom-in-95 duration-100">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="absolute right-4 sm:right-8 top-16 z-50 w-[calc(100vw-2rem)] sm:w-104 max-h-128 overflow-y-auto bg-white dark:bg-[#0F1626] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4 animate-in fade-in zoom-in-95 duration-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Quick Search</h4>
+                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">Quick Search</h4>
                   <p className="text-[11px] text-slate-400">
                     Results for &ldquo;<span className="font-semibold text-indigo-600">{searchQuery}</span>&rdquo; ({totalMatches})
                   </p>
@@ -485,11 +512,11 @@ export function AcademicsApp() {
 
         {/* Quick Action & Context Strip */}
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-0 sm:px-8">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50/70 px-3 py-1 font-semibold text-indigo-700">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 px-3 py-1 font-semibold text-indigo-700 dark:text-indigo-300">
               {selectedBranch} · Sem {selectedSemester}
             </span>
-            <span className="rounded-full border border-slate-200/80 bg-white px-2.5 py-1 font-medium text-slate-600">
+            <span className="rounded-full border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-[#0F1626] px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
               {roomNo}
             </span>
           </div>
@@ -498,16 +525,16 @@ export function AcademicsApp() {
             <button
               type="button"
               onClick={() => setIsAiDrawerOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-100"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-500/20 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 shadow-2xs transition hover:bg-indigo-100 dark:hover:bg-indigo-500/30"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Ask Mochi AI</span>
+              <span>Ask Atlas AI</span>
             </button>
             <button
               type="button"
               onClick={onManualSync}
               disabled={isSyncing}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-indigo-300 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F1626] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-all hover:border-indigo-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin text-indigo-600' : ''}`} />
               <span>{isSyncing ? 'Syncing Inbox...' : 'Sync Campus Mail'}</span>
@@ -661,9 +688,9 @@ export function AcademicsApp() {
               </div>
 
               {subjects.length === 0 ? (
-                <div className="p-12 text-center border-2 border-dashed border-slate-200 rounded-3xl bg-white">
+                <div className="p-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-3xl bg-white dark:bg-[#0F1626]">
                   <span className="text-3xl">🔍</span>
-                  <p className="text-slate-800 font-semibold text-sm mt-2">No subjects found</p>
+                  <p className="text-slate-800 dark:text-slate-100 font-semibold text-sm mt-2">No subjects found</p>
                   <p className="text-slate-400 text-xs mt-0.5">
                     No subject matches &quot;{searchQuery}&quot;
                   </p>
@@ -673,45 +700,45 @@ export function AcademicsApp() {
                   {subjects.map((sub) => (
                     <div
                       key={sub.id}
-                      className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs hover:shadow-md transition-all space-y-4"
+                      className="bg-white dark:bg-[#0F1626] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs hover:shadow-md transition-all space-y-4"
                     >
                       <div className="flex items-start justify-between">
                         <div>
-                          <h3 className="font-semibold text-slate-900 text-base">{sub.name}</h3>
+                          <h3 className="font-semibold text-slate-900 dark:text-white text-base">{sub.name}</h3>
                           <p className="text-xs text-slate-400 mt-0.5">
                             {sub.code} · {sub.faculty}
                           </p>
                         </div>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
                           {sub.credits} cr
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 text-center">
+                      <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 dark:border-slate-800 text-center">
                         <div>
-                          <p className="text-base font-bold text-slate-800">{sub.classesPerWeek}</p>
+                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.classesPerWeek}</p>
                           <p className="text-[10px] text-slate-400">classes/wk</p>
                         </div>
                         <div>
-                          <p className="text-base font-bold text-slate-800">{sub.assignmentsCount}</p>
+                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.assignmentsCount}</p>
                           <p className="text-[10px] text-slate-400">assignments</p>
                         </div>
                         <div>
-                          <p className="text-base font-bold text-slate-800">{sub.filesCount}</p>
+                          <p className="text-base font-bold text-slate-800 dark:text-slate-100">{sub.filesCount}</p>
                           <p className="text-[10px] text-slate-400">files</p>
                         </div>
                       </div>
 
                       <div>
                         <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-slate-500">
+                          <span className="text-slate-500 dark:text-slate-400">
                             Syllabus {sub.unitsCompleted}/{sub.totalUnits} units
                           </span>
-                          <span className="font-semibold text-emerald-600">
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                             Attendance {sub.attendancePct}%
                           </span>
                         </div>
-                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                           <div
                             className="bg-indigo-600 h-full rounded-full"
                             style={{

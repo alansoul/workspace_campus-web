@@ -1,9 +1,20 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { CopilotMessage, ExampleStarter } from '../types/copilot.types';
+import {
+  BookmarkedCopilotItem,
+  CopilotMessage,
+  ExampleStarter,
+} from '../types/copilot.types';
 import { MochiAction, MochiMood } from '../types/mochi.types';
 import { inferMochiMoodFromText } from '../utils/mochi-settings';
+import {
+  ATLAS_ANIMATIONS,
+  matchAtlasActsForPrompt,
+  pickRandomAtlasAct,
+  playAtlasSound,
+} from '../engine/atlasAnimations';
+import { useMochiConfig } from './useMochiConfig';
 import {
   clearQuestionHistory,
   loadQuestionHistory,
@@ -18,7 +29,23 @@ import {
   MessagesSquare,
 } from 'lucide-react';
 
+const BOOKMARKS_KEY = 'northstar_atlas_bookmarks_v1';
+
+function loadBookmarks(): BookmarkedCopilotItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useCopilotOrchestrator() {
+  const { config: companionConfig } = useMochiConfig();
+
   const [greeting] = useState<string>(() => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good Morning';
@@ -29,10 +56,16 @@ export function useCopilotOrchestrator() {
   const [inputPrompt, setInputPromptState] = useState<string>('');
   const [typedPlaceholder, setTypedPlaceholder] = useState<string>('');
   const [citationsEnabled, setCitationsEnabled] = useState<boolean>(true);
-  const [selectedModel, setSelectedModel] = useState<string>('Campus Mind Orchestrator');
+  const [selectedModel, setSelectedModel] = useState<string>('Atlas Mind Orchestrator');
+  const [writingStyle, setWritingStyle] = useState<string>('balanced');
+  const [attachedContext, setAttachedContext] = useState<{
+    label: string;
+    summary: string;
+  } | null>(null);
   const [activeNav, setActiveNav] = useState<string>('chat');
 
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
+  const [bookmarks, setBookmarks] = useState<BookmarkedCopilotItem[]>(() => loadBookmarks());
   const [questionHistory, setQuestionHistory] = useState<TrackedQuestionEntry[]>(() =>
     loadQuestionHistory(),
   );
@@ -48,11 +81,13 @@ export function useCopilotOrchestrator() {
   const moodTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const actionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypeActionRef = useRef<number>(0);
+  const recentActsRef = useRef<string[]>([]);
 
-  const triggerMochiAction = useCallback((action: MochiAction, resetAfterMs = 1750) => {
+  const triggerMochiAction = useCallback((action: MochiAction, resetAfterMs = 2600) => {
     if (actionTimeoutRef.current) clearTimeout(actionTimeoutRef.current);
     setMochiAction(action);
     if (action !== 'idle') {
+      recentActsRef.current = [...recentActsRef.current.slice(-4), action];
       setActionTrigger((c) => c + 1);
       actionTimeoutRef.current = setTimeout(() => {
         setMochiAction('idle');
@@ -60,13 +95,27 @@ export function useCopilotOrchestrator() {
     }
   }, []);
 
+  const triggerRandomActForContext = useCallback(
+    (seedText: string, resetAfterMs = 2800) => {
+      const pool = matchAtlasActsForPrompt(seedText);
+      const chosen = pickRandomAtlasAct(pool, recentActsRef.current);
+      triggerMochiAction(chosen.id, Math.max(resetAfterMs, chosen.dur * 1000));
+      return chosen;
+    },
+    [triggerMochiAction],
+  );
+
   const setInputPrompt = useCallback(
     (value: string) => {
       setInputPromptState(value);
       const now = Date.now();
-      if (value.trim().length > 2 && now - lastTypeActionRef.current > 850) {
+      if (value.trim().length > 2 && now - lastTypeActionRef.current > 1100) {
         lastTypeActionRef.current = now;
-        triggerMochiAction('typing_curious', 1350);
+        const codingPool = ATLAS_ANIMATIONS.filter(
+          (a) => a.cat === 'Thinking, Coding & Work',
+        );
+        const chosen = pickRandomAtlasAct(codingPool, recentActsRef.current);
+        triggerMochiAction(chosen.id, 1450);
       }
     },
     [triggerMochiAction],
@@ -82,11 +131,11 @@ export function useCopilotOrchestrator() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const tShell = setTimeout(() => setShowShell(true), 50);
-    const tOrb = setTimeout(() => setShowOrb(true), 200);
-    const tHeading = setTimeout(() => setShowHeading(true), 500);
-    const tBox = setTimeout(() => setShowInputBox(true), 900);
-    const tCards = setTimeout(() => setShowCards(true), 1300);
+    const tShell = setTimeout(() => setShowShell(true), 40);
+    const tOrb = setTimeout(() => setShowOrb(true), 120);
+    const tHeading = setTimeout(() => setShowHeading(true), 260);
+    const tBox = setTimeout(() => setShowInputBox(true), 420);
+    const tCards = setTimeout(() => setShowCards(true), 560);
 
     return () => {
       clearTimeout(tShell);
@@ -100,7 +149,7 @@ export function useCopilotOrchestrator() {
   // Typewriter effect
   useEffect(() => {
     if (messages.length > 0) return;
-    const fullText = 'Ask AI a question or query your campus schedule, attendance, and gigs...';
+    const fullText = 'Ask Atlas anything — schedule, 75% attendance, notes, coding, or bounties...';
     let index = 0;
     const startTimer = setTimeout(() => {
       const typeInterval = setInterval(() => {
@@ -109,9 +158,9 @@ export function useCopilotOrchestrator() {
         if (index >= fullText.length) {
           clearInterval(typeInterval);
         }
-      }, 35);
+      }, 28);
       return () => clearInterval(typeInterval);
-    }, 1100);
+    }, 520);
     return () => clearTimeout(startTimer);
   }, [messages.length]);
 
@@ -122,6 +171,7 @@ export function useCopilotOrchestrator() {
   useEffect(() => {
     return () => {
       if (moodTimeoutRef.current) clearTimeout(moodTimeoutRef.current);
+      if (actionTimeoutRef.current) clearTimeout(actionTimeoutRef.current);
     };
   }, []);
 
@@ -146,30 +196,75 @@ export function useCopilotOrchestrator() {
     }, 3200);
   }, []);
 
+  const toggleBookmark = useCallback(
+    (msg: CopilotMessage, pairedQuestion?: string) => {
+      setBookmarks((prev) => {
+        const exists = prev.some((b) => b.id === msg.id);
+        const next = exists
+          ? prev.filter((b) => b.id !== msg.id)
+          : [
+              {
+                id: msg.id,
+                question: pairedQuestion || 'Saved Atlas Insight',
+                answer: msg.content,
+                savedAt: new Date().toISOString(),
+                actedLabel: msg.actedAnimation
+                  ? `${msg.actedAnimation.icon} ${msg.actedAnimation.name}`
+                  : undefined,
+              },
+              ...prev,
+            ];
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const removeBookmark = useCallback((id: string) => {
+    setBookmarks((prev) => {
+      const next = prev.filter((b) => b.id !== id);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+      }
+      return next;
+    });
+  }, []);
+
   const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend || inputPrompt).trim();
     if (!query || isProcessing) return;
 
+    setActiveNav('chat');
+
     const userMsg: CopilotMessage = {
       id: `user-${Date.now()}`,
       role: 'user',
-      content: query,
+      content: attachedContext
+        ? `${query}\n\n[Attached: ${attachedContext.label}]`
+        : query,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputPromptState('');
     setIsProcessing(true);
+
     const activeProvider =
       typeof window !== 'undefined'
         ? localStorage.getItem('northstar_ai_provider') || 'huggingface'
         : 'huggingface';
     const nextHistory = recordAskedQuestion(query, activeProvider);
     setQuestionHistory(nextHistory);
-    triggerMochiAction('swim_pulse', 1650);
-    const waveHintTimer = setTimeout(() => {
-      triggerMochiAction('wave_tentacles', 1800);
-    }, 650);
+
+    // 1. Immediately play a random Thinking/Coding act while querying AI
+    const thinkingPool = ATLAS_ANIMATIONS.filter(
+      (a) => a.cat === 'Thinking, Coding & Work',
+    );
+    const thinkingAct = pickRandomAtlasAct(thinkingPool, recentActsRef.current);
+    triggerMochiAction(thinkingAct.id, 2600);
 
     const assistantMsgId = `assistant-${Date.now()}`;
     setExpandedThoughtId(assistantMsgId);
@@ -180,10 +275,10 @@ export function useCopilotOrchestrator() {
       content: '',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       agentSteps: [
-        { agentName: 'Triage Router', action: 'Parsing intent and campus scope...', status: 'running' },
-        { agentName: 'Campus Synthesizer', action: 'Streaming LLM completion...', status: 'pending' },
+        { agentName: 'Atlas Triage Router', action: 'Parsing intent and campus scope...', status: 'running' },
+        { agentName: 'Mind Synthesizer', action: 'Streaming completion...', status: 'pending' },
       ],
-      citations: citationsEnabled ? ['IIIT-NR Academic Registry'] : [],
+      citations: citationsEnabled ? ['Northstar Institutional Registry'] : [],
     };
 
     setMessages((prev) => [...prev, pendingMsg]);
@@ -192,56 +287,66 @@ export function useCopilotOrchestrator() {
       const result = await copilotService.queryOrchestrator(query, {
         citations: citationsEnabled,
         model: selectedModel,
+        writingStyle,
+        personality: companionConfig.atlasPersonality,
+        persona: companionConfig.persona,
+        attachedContext: attachedContext?.summary,
       });
+
+      const contentText = result.content || 'Response generated.';
+      const chosenAct = triggerRandomActForContext(`${query} ${contentText}`);
+      playAtlasSound('sparkle', companionConfig.atlasSoundEnabled);
 
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: result.content || 'Response generated.',
+                content: contentText,
                 agentSteps: result.agentSteps || [],
                 citations: result.citations || [],
                 suggestedFollowUps: result.suggestedFollowUps || [],
+                actedAnimation: {
+                  id: chosenAct.id,
+                  name: chosenAct.name,
+                  icon: chosenAct.icon,
+                },
               }
-            : m
-        )
+            : m,
+        ),
       );
-      const nextReplyMood = inferMochiMoodFromText(query, result.content);
+      const nextReplyMood = inferMochiMoodFromText(query, contentText);
       pulseSpeakingMood(nextReplyMood);
-      clearTimeout(waveHintTimer);
-      triggerMochiAction(
-        nextReplyMood === 'happy'
-          ? 'celebrate_twirl'
-          : nextReplyMood === 'alert' || nextReplyMood === 'confused'
-          ? 'startled_shake'
-          : 'excited_hop',
-        1850,
-      );
     } catch {
-      clearTimeout(waveHintTimer);
+      const fallbackAct = triggerRandomActForContext('sorry error warning', 2000);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: 'Failed to communicate with the AI engine. Please verify your connection or model settings.',
-                agentSteps: [{ agentName: 'Orchestrator', action: 'Engine communication error', status: 'completed' }],
+                content:
+                  'Failed to reach the AI engine. Check your network connection or switch provider in AI Engine Settings.',
+                agentSteps: [
+                  { agentName: 'Orchestrator', action: 'Engine communication error', status: 'completed' },
+                ],
+                actedAnimation: {
+                  id: fallbackAct.id,
+                  name: fallbackAct.name,
+                  icon: fallbackAct.icon,
+                },
               }
-            : m
-        )
+            : m,
+        ),
       );
       pulseSpeakingMood('alert');
-      triggerMochiAction('startled_shake', 1200);
     } finally {
-      clearTimeout(waveHintTimer);
       setIsProcessing(false);
     }
   };
 
   const exampleCards: ExampleStarter[] = [
     {
-      title: 'Calculate my 75% attendance buffer in CSE',
+      title: 'Calculate my 75% attendance buffer across CSE courses',
       icon: GraduationCap,
       category: 'Academics',
     },
@@ -256,9 +361,9 @@ export function useCopilotOrchestrator() {
       category: 'Marketplace',
     },
     {
-      title: 'Summarize announcements from the Batch of 2026',
+      title: 'Summarize recent official announcements and exam notices',
       icon: MessagesSquare,
-      category: 'Channels',
+      category: 'Notices',
     },
   ];
 
@@ -271,9 +376,16 @@ export function useCopilotOrchestrator() {
     setCitationsEnabled,
     selectedModel,
     setSelectedModel,
+    writingStyle,
+    setWritingStyle,
+    attachedContext,
+    setAttachedContext,
     activeNav,
     setActiveNav,
     messages,
+    bookmarks,
+    toggleBookmark,
+    removeBookmark,
     questionHistory,
     clearHistory: () => {
       clearQuestionHistory();

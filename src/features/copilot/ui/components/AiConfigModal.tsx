@@ -19,6 +19,11 @@ const MochiCanvas = dynamic(
   { ssr: false },
 );
 
+const AtlasCanvas = dynamic(
+  () => import('./AtlasCanvas').then((m) => m.AtlasCanvas),
+  { ssr: false },
+);
+
 interface AiConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -35,7 +40,8 @@ export function AiConfigModal({
   initialTab = 'engine',
 }: AiConfigModalProps) {
   const [activeTab, setActiveTab] = useState<'engine' | 'mochi'>(initialTab);
-  const { config: mochiConfig, updateConfig, applyPreset, resetConfig } = useMochiConfig();
+  const { config: mochiConfig, updateConfig, applyPreset, applyAtlasPreset, resetConfig } =
+    useMochiConfig();
   const [provider, setProvider] = useState<AiProvider>(() => {
     if (typeof window === 'undefined') return 'huggingface';
     const saved = localStorage.getItem('northstar_ai_provider');
@@ -86,8 +92,8 @@ export function AiConfigModal({
               {activeTab === 'mochi' ? <Sparkles className="w-5 h-5" /> : <Cpu className="w-5 h-5" />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">AI Engine & Mochi Studio</h2>
-              <p className="text-xs text-slate-500">Customize your AI model, API keys, fur colors, lighting & scenes</p>
+              <h2 className="text-base font-bold text-slate-900">AI Engine &amp; Atlas Studio</h2>
+              <p className="text-xs text-slate-500">Customize your AI model, API keys, Atlas 3D bot, colors &amp; acts</p>
             </div>
           </div>
           <button
@@ -120,25 +126,35 @@ export function AiConfigModal({
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Mochi 3D & Colors
+            Atlas &amp; Mochi 3D
           </button>
         </div>
 
         <div className="mt-4 flex-1 overflow-y-auto pr-1">
           {activeTab === 'mochi' ? (
             <div className="space-y-4">
-              <div className="relative h-48 w-full overflow-hidden rounded-3xl border border-slate-200 bg-linear-to-b from-purple-50 to-pink-50">
-                <MochiCanvas
-                  config={mochiConfig}
-                  mood="happy"
-                  className="h-full w-full"
-                  showHint
-                />
+              <div className="relative h-56 w-full overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/70 bg-linear-to-b from-purple-50 to-indigo-50 dark:from-slate-900 dark:to-slate-950">
+                {mochiConfig.persona !== 'mochi' ? (
+                  <AtlasCanvas
+                    config={mochiConfig}
+                    mood="happy"
+                    className="h-full w-full"
+                    showActPill
+                  />
+                ) : (
+                  <MochiCanvas
+                    config={mochiConfig}
+                    mood="happy"
+                    className="h-full w-full"
+                    showHint
+                  />
+                )}
               </div>
               <MochiCustomizationPanel
                 config={mochiConfig}
                 onUpdate={updateConfig}
                 onApplyPreset={applyPreset}
+                onApplyAtlasPreset={applyAtlasPreset}
                 onReset={resetConfig}
                 compact
               />

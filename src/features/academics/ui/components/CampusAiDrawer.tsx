@@ -465,31 +465,31 @@ ${noticesSummary}
         <button
           type="button"
           onClick={onToggle}
-          title="Open Campus AI Copilot"
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-40 bg-linear-to-l from-indigo-700 via-indigo-600 to-blue-600 text-white pl-4 pr-3 py-3.5 rounded-l-2xl shadow-xl shadow-indigo-500/25 border-l-2 border-y-2 border-indigo-400/50 hover:pl-5 transition-all flex items-center gap-2 group cursor-pointer animate-pulse hover:animate-none"
+          title="Open Atlas Academic AI Copilot"
+          className="fixed right-0 top-1/2 -translate-y-1/2 z-40 bg-linear-to-l from-indigo-700 via-purple-600 to-blue-600 text-white pl-4 pr-3 py-3.5 rounded-l-2xl shadow-xl shadow-indigo-500/25 border-l-2 border-y-2 border-purple-400/50 hover:pl-5 transition-all flex items-center gap-2 group cursor-pointer"
         >
           <Icons.Sparkles className="w-4 h-4 text-amber-300 group-hover:rotate-12 transition-transform" />
           <span className="text-xs font-bold tracking-wide [writing-mode:vertical-rl] rotate-180">
-            Campus AI
+            Atlas AI
           </span>
         </button>
       )}
 
       {/* 2. Slide-over AI Copilot Drawer */}
       <div
-        className={`fixed inset-y-0 right-0 w-full sm:w-110 bg-white shadow-2xl border-l border-slate-200 z-50 flex flex-col transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 right-0 w-full sm:w-110 bg-white dark:bg-[#0D1322] shadow-2xl border-l border-slate-200 dark:border-slate-800 z-50 flex flex-col transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         {/* Drawer Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-900 text-white relative">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-900 dark:bg-[#070B14] text-white relative">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-indigo-500 to-blue-400 flex items-center justify-center text-white shadow-xs">
+            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center text-white shadow-xs">
               <Icons.Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm tracking-tight">Campus AI</h3>
+                <h3 className="font-bold text-sm tracking-tight">Atlas AI</h3>
 
                 {/* Gemini Model Dropdown Selector */}
                 <div className="relative" ref={menuRef}>
@@ -610,35 +610,35 @@ ${noticesSummary}
         </div>
 
         {/* Page Context Bar & Active Key Source */}
-        <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px]">
+        <div className="px-3.5 py-2 bg-slate-50 dark:bg-[#0F1626] border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
           <button
             type="button"
             onClick={() => setReadPageContext(!readPageContext)}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
               readPageContext
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-slate-100 text-slate-400 border border-slate-200'
+                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700'
             }`}
           >
             <span>{readPageContext ? '👁️ Screen Reading: Active' : '👁️ Screen Reading: Off'}</span>
           </button>
-          <span className="text-[10px] font-semibold text-slate-500">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
             {customApiKey ? (
-              <span className="text-indigo-600 font-mono">🔑 Session Override ({customApiKey.slice(0, 6)}...)</span>
+              <span className="text-indigo-600 dark:text-indigo-400 font-mono">🔑 Session Override ({customApiKey.slice(0, 6)}...)</span>
             ) : (
-              <span className="text-emerald-600 font-medium">🛡️ Secure Server Engine (Render .env)</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">🛡️ Secure Server Engine</span>
             )}
           </span>
         </div>
 
         {/* Quick Suggestion Chips */}
-        <div className="p-2.5 bg-white border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+        <div className="p-2.5 bg-white dark:bg-[#0D1322] border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
           {['What class is next today?', 'Summarize notices on screen', 'List pending assignments', 'What is the current time'].map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => handleSendMessage(chip)}
-              className="text-[11px] bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 px-2.5 py-1 rounded-lg border border-slate-200 shrink-0 transition font-medium cursor-pointer"
+              className="text-[11px] bg-slate-50 dark:bg-slate-800/80 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 hover:text-indigo-700 dark:hover:text-indigo-200 text-slate-600 dark:text-slate-300 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0 transition font-medium cursor-pointer"
             >
               ✦ {chip}
             </button>
@@ -656,7 +656,7 @@ ${noticesSummary}
                 className={`max-w-[88%] rounded-2xl p-3.5 text-xs leading-relaxed ${
                   msg.sender === 'user'
                     ? 'bg-indigo-600 text-white rounded-br-xs whitespace-pre-wrap'
-                    : 'bg-slate-100 text-slate-800 rounded-bl-xs shadow-xs border border-slate-200/50'
+                    : 'bg-slate-100 dark:bg-[#161F33] text-slate-800 dark:text-slate-100 rounded-bl-xs shadow-xs border border-slate-200/50 dark:border-slate-800'
                 }`}
               >
                 {msg.sender === 'user' ? (
@@ -670,8 +670,8 @@ ${noticesSummary}
           ))}
 
           {isTyping && (
-            <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-slate-100 text-slate-500 text-xs w-40 animate-pulse">
-              <span>Reasoning ({activeModel.badge})...</span>
+            <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-slate-100 dark:bg-[#161F33] text-slate-500 dark:text-slate-300 text-xs w-44 animate-pulse">
+              <span>Atlas reasoning ({activeModel.badge})...</span>
             </div>
           )}
           <div ref={messagesEndRef} />
@@ -683,14 +683,14 @@ ${noticesSummary}
             e.preventDefault();
             handleSendMessage();
           }}
-          className="p-3.5 border-t border-slate-100 bg-white flex items-center gap-2"
+          className="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0D1322] flex items-center gap-2"
         >
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder={`Ask ${activeModel.name} about your schedule, assignments...`}
-            className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-hidden focus:border-indigo-500 focus:bg-white transition"
+            placeholder={`Ask Atlas (${activeModel.badge}) about classes, assignments...`}
+            className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl outline-hidden focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 transition"
           />
           <button
             type="submit"
@@ -705,9 +705,9 @@ ${noticesSummary}
       {/* 3. API Key & Real-Time Test Modal */}
       {isSettingsOpen && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base">Gemini API Key & Testing</h3>
+          <div className="bg-white dark:bg-[#0F1626] w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">Gemini API Key & Testing</h3>
               <button
                 type="button"
                 onClick={() => setIsSettingsOpen(false)}

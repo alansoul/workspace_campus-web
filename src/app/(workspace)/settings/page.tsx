@@ -32,6 +32,14 @@ const MochiCanvas = dynamic(
   { ssr: false },
 );
 
+const AtlasCanvas = dynamic(
+  () =>
+    import('@/features/copilot/ui/components/AtlasCanvas').then(
+      (m) => m.AtlasCanvas,
+    ),
+  { ssr: false },
+);
+
 export default function SettingsPage() {
   const { user, refreshSession, isLoading } = useAuthSession();
   const router = useRouter();
@@ -46,6 +54,7 @@ export default function SettingsPage() {
     config: mochiConfig,
     updateConfig: updateMochiConfig,
     applyPreset: applyMochiPreset,
+    applyAtlasPreset,
     resetConfig: resetMochiConfig,
   } = useMochiConfig();
 
@@ -172,8 +181,8 @@ export default function SettingsPage() {
                         onClick={() => updateThemeSettings({ accent: key })}
                         className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                           active
-                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-500/20 text-sky-900 dark:text-sky-100 ring-1 ring-sky-500'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-slate-300'
                         }`}
                       >
                         <span
@@ -253,15 +262,15 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Mochi AI Companion Customization Studio */}
+        {/* Atlas & Mochi AI Companion Customization Studio */}
         <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600" /> AI Mochi-Puff Companion & Appearance
+                <Sparkles className="w-4 h-4 text-purple-600" /> Atlas &amp; Mochi AI Companion Studio
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Customize coat colors, fur grooming, shaders, studio lighting, and prompt reactions synced to Copilot.
+                Customize Atlas 3D Realistic Bot or Mochi-Puff Fur, orbital rings, 56+ cosmic acts, lighting &amp; reactions.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -274,25 +283,34 @@ export default function SettingsPage() {
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {mochiConfig.enabled ? '3D Mochi Enabled' : 'Minimal Orb Mode'}
+                {mochiConfig.enabled ? '3D Companion ON' : 'Minimal Orb Mode'}
               </button>
               <Link
                 href="/copilot"
                 className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Open Copilot
+                Open Atlas Copilot
               </Link>
             </div>
           </div>
 
           {mochiConfig.enabled && (
-            <div className="relative h-72 w-full bg-transparent">
-              <MochiCanvas
-                config={mochiConfig}
-                mood="happy"
-                className="h-full w-full"
-                showHint
-              />
+            <div className="relative h-72 w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-700/70 bg-transparent">
+              {mochiConfig.persona !== 'mochi' ? (
+                <AtlasCanvas
+                  config={mochiConfig}
+                  mood="happy"
+                  className="h-full w-full"
+                  showActPill
+                />
+              ) : (
+                <MochiCanvas
+                  config={mochiConfig}
+                  mood="happy"
+                  className="h-full w-full"
+                  showHint
+                />
+              )}
             </div>
           )}
 
@@ -300,6 +318,7 @@ export default function SettingsPage() {
             config={mochiConfig}
             onUpdate={updateMochiConfig}
             onApplyPreset={applyMochiPreset}
+            onApplyAtlasPreset={applyAtlasPreset}
             onReset={resetMochiConfig}
           />
         </section>
@@ -354,7 +373,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={handleUnlink}
                 disabled={isUnlinking}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer transition"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-700 dark:text-red-300 text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer transition"
               >
                 <Unlink className="w-4 h-4" />
                 {isUnlinking ? 'Unlinking...' : 'Unlink University Email'}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { getDayName } from '../utils/academics-date.utils';
 import type {
@@ -34,11 +34,7 @@ const DESIGNATED_ADMIN_EMAILS = (
   .filter(Boolean);
 
 export function useAcademicsProfile() {
-  const auth = useAuthSession() as {
-    user?: { fullName?: string; email?: string; id?: string; role?: string; name?: string };
-    session?: { user?: { fullName?: string; email?: string; id?: string; role?: string; name?: string } };
-  };
-  const activeUser = auth?.user || auth?.session?.user;
+  const { user: activeUser, updateSessionProfile } = useAuthSession();
 
   const [selectedBranch, setSelectedBranch] = useState<BranchCode>('CSE');
   const [selectedSemester, setSelectedSemester] = useState<number>(1);
@@ -102,7 +98,7 @@ export function useAcademicsProfile() {
     return {};
   });
 
-  // Pure derived state avoids calling setState in an effect
+  // Hydrate student academic fields from PostgreSQL auth/me when present, then allow user edits
   const profile: StudentProfile = useMemo(() => {
     const resolvedName =
       profileCustomizations.name ||
@@ -116,6 +112,17 @@ export function useAcademicsProfile() {
       activeUser?.email ||
       INITIAL_STUDENT_PROFILE.email;
 
+    const resolvedBranchStr =
+      profileCustomizations.branch ||
+      (activeUser?.branch ? `B.Tech · ${activeUser.branch.replace('B.Tech · ', '')}` : `B.Tech · ${selectedBranch}`);
+
+    const resolvedSemester =
+      typeof profileCustomizations.semester === 'number'
+        ? profileCustomizations.semester
+        : typeof activeUser?.semester === 'number'
+          ? activeUser.semester
+          : selectedSemester;
+
     return {
       ...INITIAL_STUDENT_PROFILE,
       ...profileCustomizations,
@@ -127,31 +134,89 @@ export function useAcademicsProfile() {
         .slice(0, 2)
         .toUpperCase(),
       email: resolvedEmail,
-      collegeName: institutionName,
-      semester: selectedSemester,
-      branch: `B.Tech · ${selectedBranch}`,
+      personalEmail:
+        profileCustomizations.personalEmail || activeUser?.institutionalEmail || activeUser?.email,
+      collegeName: activeUser?.universityName || institutionName,
+      bio: profileCustomizations.bio ?? activeUser?.bio ?? INITIAL_STUDENT_PROFILE.bio,
+      phone: profileCustomizations.phone ?? activeUser?.phone ?? INITIAL_STUDENT_PROFILE.phone,
+      rollNumber:
+        profileCustomizations.rollNumber ?? activeUser?.rollNumber ?? INITIAL_STUDENT_PROFILE.rollNumber,
+      section: profileCustomizations.section ?? activeUser?.section ?? INITIAL_STUDENT_PROFILE.section,
+      cgpa:
+        profileCustomizations.cgpa ??
+        (typeof activeUser?.cgpa === 'number'
+          ? activeUser.cgpa.toFixed(2)
+          : INITIAL_STUDENT_PROFILE.cgpa),
+      batch:
+        profileCustomizations.batch ??
+        (activeUser?.batch ? String(activeUser.batch) : INITIAL_STUDENT_PROFILE.batch),
+      skills:
+        profileCustomizations.skills && profileCustomizations.skills.length > 0
+          ? profileCustomizations.skills
+          : activeUser?.skills && activeUser.skills.length > 0
+            ? activeUser.skills
+            : INITIAL_STUDENT_PROFILE.skills,
+      githubUrl:
+        profileCustomizations.githubUrl ?? activeUser?.githubUrl ?? INITIAL_STUDENT_PROFILE.githubUrl,
+      linkedinUrl:
+        profileCustomizations.linkedinUrl ??
+        activeUser?.linkedinUrl ??
+        INITIAL_STUDENT_PROFILE.linkedinUrl,
+      semester: resolvedSemester,
+      branch: resolvedBranchStr,
     };
   }, [profileCustomizations, activeUser, institutionName, selectedSemester, selectedBranch]);
 
-  const updateProfile = (updatedData: Partial<StudentProfile>) => {
-    setProfileCustomizations((prev) => {
-      const next = { ...prev, ...updatedData };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('user_profile_data', JSON.stringify(next));
-      }
-      return next;
-    });
+  const updateProfile = useCallback(
+    (updatedData: Partial<StudentProfile>) => {
+      setProfileCustomizations((prev) => {
+        const next = { ...prev, ...updatedData };
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('user_profile_data', JSON.stringify(next));
+        }
+        return next;
+      });
 
-    if (updatedData.branch) {
-      const cleanBranch = updatedData.branch.replace('B.Tech · ', '') as BranchCode;
-      if (['CSE', 'ECE', 'DSAI', 'MECH'].includes(cleanBranch)) {
-        setSelectedBranch(cleanBranch);
+      if (updatedData.branch) {
+        const cleanBranch = updatedData.branch.replace('B.Tech · ', '') as BranchCode;
+        if (['CSE', 'ECE', 'DSAI', 'MECH'].includes(cleanBranch)) {
+          setSelectedBranch(cleanBranch);
+        }
       }
-    }
-    if (updatedData.semester && typeof updatedData.semester === 'number') {
-      setSelectedSemester(updatedData.semester);
-    }
-  };
+      if (updatedData.semester && typeof updatedData.semester === 'number') {
+        setSelectedSemester(updatedData.semester);
+      }
+
+      // Persist academic info updates to PostgreSQL PATCH /auth/me (non-blocking)
+      if (activeUser?.id) {
+        const parsedCgpa =
+          updatedData.cgpa !== undefined ? Number(updatedData.cgpa) : undefined;
+        const cleanUrl = (v?: string) =>
+          v && /^https?:\/\//i.test(v.trim()) ? v.trim() : undefined;
+        const payload = {
+          ...(updatedData.name !== undefined && { fullName: updatedData.name }),
+          ...(updatedData.bio !== undefined && { bio: updatedData.bio }),
+          ...(updatedData.phone !== undefined && { phone: updatedData.phone }),
+          ...(updatedData.rollNumber !== undefined && { rollNumber: updatedData.rollNumber }),
+          ...(updatedData.section !== undefined && { section: updatedData.section }),
+          ...(updatedData.branch !== undefined && {
+            branch: updatedData.branch.replace('B.Tech · ', ''),
+          }),
+          ...(updatedData.semester !== undefined && { semester: Number(updatedData.semester) }),
+          ...(parsedCgpa !== undefined && Number.isFinite(parsedCgpa) && parsedCgpa >= 0 && parsedCgpa <= 10
+            ? { cgpa: parsedCgpa }
+            : {}),
+          ...(Array.isArray(updatedData.skills) && { skills: updatedData.skills }),
+          ...(cleanUrl(updatedData.githubUrl) ? { githubUrl: cleanUrl(updatedData.githubUrl) } : {}),
+          ...(cleanUrl(updatedData.linkedinUrl) ? { linkedinUrl: cleanUrl(updatedData.linkedinUrl) } : {}),
+        };
+        if (Object.keys(payload).length > 0) {
+          void updateSessionProfile(payload).catch(() => {});
+        }
+      }
+    },
+    [activeUser?.id, updateSessionProfile],
+  );
 
   const handleAvatarUpload = (file: File) => {
     const reader = new FileReader();

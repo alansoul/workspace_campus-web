@@ -12,6 +12,8 @@ export interface UserSession {
   id: string;
   email: string;
   name: string;
+  fullName?: string;
+  username?: string;
   role: UserRole;
   accountType: AccountType;
   avatarUrl?: string;
@@ -19,6 +21,32 @@ export interface UserSession {
   universityName?: string | null;
   universityDomain?: string | null;
   institutionalEmail?: string | null;
+  isEmailVerified?: boolean;
+  bio?: string | null;
+  phone?: string | null;
+  skills?: string[];
+  githubUrl?: string | null;
+  linkedinUrl?: string | null;
+  branch?: string | null;
+  semester?: number | null;
+  section?: string | null;
+  rollNumber?: string | null;
+  cgpa?: number | null;
+  batch?: string | number | null;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  bio?: string | null;
+  phone?: string | null;
+  skills?: string[];
+  githubUrl?: string | null;
+  linkedinUrl?: string | null;
+  branch?: string | null;
+  semester?: number | null;
+  section?: string | null;
+  rollNumber?: string | null;
+  cgpa?: number | null;
 }
 
 export interface DomainResolution {

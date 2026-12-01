@@ -78,39 +78,39 @@ export function AcademicsOverviewView({
   return (
     <div className="space-y-6">
       {/* 4 Bento KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <button
           type="button"
           onClick={() => onNavigate('timetable')}
-          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] p-4 sm:p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Classes today</p>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Classes today</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
               <CalendarClock className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+          <p className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {classesTodayCount}
           </p>
-          <p className="mt-1.5 truncate text-xs font-semibold text-indigo-600">{nextClassText}</p>
+          <p className="mt-1.5 truncate text-xs font-semibold text-indigo-600 dark:text-indigo-400">{nextClassText}</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('assignments')}
-          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md"
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] p-4 sm:p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-sky-300 dark:hover:border-sky-500/50 hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Due this week</p>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Due this week</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300">
               <ClipboardList className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">{dueCount}</p>
+          <p className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">{dueCount}</p>
           <p
             className={`mt-1.5 text-xs font-semibold ${
-              overdueCount > 0 ? 'text-rose-600' : 'text-slate-500'
+              overdueCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
             }`}
           >
             {overdueCount > 0 ? `${overdueCount} overdue` : 'On track'}
@@ -120,36 +120,36 @@ export function AcademicsOverviewView({
         <button
           type="button"
           onClick={() => onNavigate('exams')}
-          className="group cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
+          className="group cursor-pointer rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] p-4 sm:p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-violet-300 dark:hover:border-violet-500/50 hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Next exam</p>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Next exam</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-300">
               <GraduationCap className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 truncate text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <p className="mt-2 truncate text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {nextExamTime}
           </p>
-          <p className="mt-1.5 truncate text-xs font-medium text-slate-500">{nextExamSubject}</p>
+          <p className="mt-1.5 truncate text-xs font-medium text-slate-500 dark:text-slate-400">{nextExamSubject}</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('attendance')}
-          className={`group cursor-pointer rounded-3xl border p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md ${
+          className={`group cursor-pointer rounded-3xl border p-4 sm:p-5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md ${
             isAttendanceWarning
-              ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400'
-              : 'border-slate-200/80 bg-white hover:border-emerald-300'
+              ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/20 hover:border-amber-400'
+              : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] hover:border-emerald-300 dark:hover:border-emerald-500/50'
           }`}
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Avg attendance</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Avg attendance</p>
             <div
               className={`flex h-8 w-8 items-center justify-center rounded-xl ${
                 isAttendanceWarning
-                  ? 'bg-amber-100 text-amber-700'
-                  : 'bg-emerald-50 text-emerald-600'
+                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                  : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
               }`}
             >
               {isAttendanceWarning ? (
@@ -160,13 +160,13 @@ export function AcademicsOverviewView({
             </div>
           </div>
           <p
-            className={`mt-2 text-3xl font-extrabold tracking-tight ${
-              isAttendanceWarning ? 'text-amber-700' : 'text-slate-900'
+            className={`mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight ${
+              isAttendanceWarning ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'
             }`}
           >
             {avgAttendance}%
           </p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className={`h-full rounded-full ${
                 isAttendanceWarning ? 'bg-amber-500' : 'bg-emerald-500'
@@ -176,7 +176,7 @@ export function AcademicsOverviewView({
           </div>
           <p
             className={`mt-1.5 text-[11px] font-semibold ${
-              isAttendanceWarning ? 'text-amber-700' : 'text-emerald-600'
+              isAttendanceWarning ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'
             }`}
           >
             {isAttendanceWarning ? 'Below 75% goal' : '75% safe threshold'}
@@ -186,12 +186,13 @@ export function AcademicsOverviewView({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Today's Schedule Card */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-4">
+        <div className="lg:col-span-2 bg-white dark:bg-[#0F1626] rounded-3xl p-5 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-900 text-lg">Today&apos;s schedule</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-white text-lg">Today&apos;s schedule</h3>
             <button
+              type="button"
               onClick={() => onNavigate('timetable')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg cursor-pointer"
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:text-indigo-700 bg-indigo-50 dark:bg-indigo-500/15 px-3 py-1.5 rounded-lg cursor-pointer"
             >
               Week view
             </button>
@@ -199,24 +200,24 @@ export function AcademicsOverviewView({
 
           <div className="space-y-3">
             {todaySchedule.length === 0 ? (
-              <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl">
-                <p className="text-sm font-semibold text-slate-700">No classes scheduled for today</p>
+              <div className="p-8 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl">
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">No classes scheduled for today</p>
                 <p className="text-xs text-slate-400 mt-0.5">Enjoy your break or check upcoming coursework!</p>
               </div>
             ) : (
               todaySchedule.map((slot) => (
                 <div
                   key={slot.id}
-                  className="flex items-center justify-between p-4 rounded-2xl bg-slate-50/70 border border-slate-100 hover:bg-white hover:border-slate-200 transition-all"
+                  className="flex items-center justify-between p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-200 transition-all"
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-slate-900 text-sm">{slot.subjectName}</p>
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm">{slot.subjectName}</p>
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                         {slot.type}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {slot.startTime} – {slot.endTime} · {slot.room} · {slot.faculty}
                     </p>
                   </div>
@@ -224,56 +225,87 @@ export function AcademicsOverviewView({
               ))
             )}
           </div>
+
+          {/* Academic Hub Quick Launch Bento Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {[
+              { id: 'profile' as const, emoji: '🪪', title: 'Info & Profile', sub: 'Credentials & DB' },
+              { id: 'subjects' as const, emoji: '📚', title: 'Subjects', sub: 'Syllabus & Credits' },
+              { id: 'drive' as const, emoji: '🗂️', title: 'Lecture Drive', sub: 'Notes & PYQs' },
+              { id: 'resources' as const, emoji: '🏫', title: 'Campus Desk', sub: 'Faculty & Lost' },
+            ].map((tile) => (
+              <button
+                key={tile.id}
+                type="button"
+                onClick={() => onNavigate(tile.id)}
+                className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 p-3 text-left hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:bg-indigo-50/40 dark:hover:bg-indigo-500/10 transition cursor-pointer"
+              >
+                <span className="text-base">{tile.emoji}</span>
+                <p className="mt-1 text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{tile.title}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{tile.sub}</p>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Deadlines & Notices Column */}
         <div className="space-y-6">
           {/* Upcoming Deadlines */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-[#0F1626] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900 text-base">Upcoming deadlines</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-white text-base">Upcoming deadlines</h3>
               <button
+                type="button"
                 onClick={() => onNavigate('assignments')}
-                className="text-xs text-indigo-600 hover:underline cursor-pointer"
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
                 View all
               </button>
             </div>
             <div className="space-y-3">
-              {assignments.slice(0, 4).map((asg) => (
-                <div key={asg.id} className="flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full bg-indigo-50 text-indigo-700 font-semibold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
-                    {asg.subject ? asg.subject[0] : 'A'}
+              {assignments.length === 0 ? (
+                <p className="text-xs text-slate-400">All caught up! No pending assignments.</p>
+              ) : (
+                assignments.slice(0, 4).map((asg) => (
+                  <div key={asg.id} className="flex items-start gap-3">
+                    <div className="w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                      {asg.subject ? asg.subject[0] : 'A'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{asg.title}</p>
+                      <p className="text-[11px] text-rose-500 dark:text-rose-400 font-medium">{asg.relativeDue || asg.dueDate}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-slate-800 truncate">{asg.title}</p>
-                    <p className="text-[11px] text-rose-500 font-medium">{asg.relativeDue || asg.dueDate}</p>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
           {/* Latest Notices */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs space-y-3">
+          <div className="bg-white dark:bg-[#0F1626] rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900 text-base">Latest notices</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-white text-base">Latest notices</h3>
               <button
+                type="button"
                 onClick={() => onNavigate('notices')}
-                className="text-xs text-indigo-600 hover:underline cursor-pointer"
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
                 All notices
               </button>
             </div>
-            {notices.slice(0, 2).map((notice) => (
-              <div key={notice.id} className="p-3 bg-slate-50/70 rounded-xl space-y-1">
-                <span className="text-[10px] font-semibold text-indigo-600 uppercase bg-indigo-50 px-2 py-0.5 rounded">
-                  {notice.category}
-                </span>
-                <p className="text-xs font-semibold text-slate-900">{notice.title}</p>
-                <p className="text-[11px] text-slate-400">{notice.dateStr}</p>
-              </div>
-            ))}
+            {notices.length === 0 ? (
+              <p className="text-xs text-slate-400">No circulars posted yet.</p>
+            ) : (
+              notices.slice(0, 2).map((notice) => (
+                <div key={notice.id} className="p-3 bg-slate-50/70 dark:bg-slate-800/50 rounded-xl space-y-1">
+                  <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 uppercase bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded">
+                    {notice.category}
+                  </span>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{notice.title}</p>
+                  <p className="text-[11px] text-slate-400">{notice.dateStr}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

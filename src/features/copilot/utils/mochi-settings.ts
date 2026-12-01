@@ -1,4 +1,11 @@
 import {
+  AtlasAccessory,
+  AtlasBgTheme,
+  AtlasColorPreset,
+  AtlasEarStyle,
+  AtlasParticleStyle,
+  AtlasPersonality,
+  CompanionPersona,
   MochiCustomizationConfig,
   MochiEnvironmentId,
   MochiFurPreset,
@@ -7,6 +14,60 @@ import {
 
 export const MOCHI_SETTINGS_STORAGE_KEY = 'northstar_mochi_settings_v3';
 export const MOCHI_SETTINGS_EVENT = 'northstar-mochi-settings-changed';
+
+export const ATLAS_COLOR_PRESETS: AtlasColorPreset[] = [
+  { id: 'classic', name: 'Classic Lavender', body: '#f3e8ff', glow: '#a855f7', ring: '#e9d5ff', star: '#ffffff' },
+  { id: 'sakura', name: 'Sakura Blush', body: '#ffe4ef', glow: '#f472b6', ring: '#fbcfe8', star: '#fff1f2' },
+  { id: 'cyber', name: 'Cyber Cyan', body: '#e0faff', glow: '#06b6d4', ring: '#67e8f9', star: '#a5f3fc' },
+  { id: 'obsidian', name: 'Midnight Obsidian', body: '#272438', glow: '#8b5cf6', ring: '#c084fc', star: '#f5d0fe' },
+  { id: 'golden', name: 'Golden Starlight', body: '#fef9c3', glow: '#f59e0b', ring: '#fde047', star: '#ffffff' },
+  { id: 'matcha', name: 'Matcha Mint', body: '#dcfce7', glow: '#10b981', ring: '#6ee7b7', star: '#ecfdf5' },
+  { id: 'sunset', name: 'Sunset Peach', body: '#ffedd5', glow: '#fb7185', ring: '#fdba74', star: '#fef3c7' },
+  { id: 'holo', name: 'Holographic Pearl', body: '#f8fafc', glow: '#818cf8', ring: '#f0abfc', star: '#e0f2fe' },
+];
+
+export const ATLAS_EAR_STYLES: Array<{ id: AtlasEarStyle; label: string; icon: string }> = [
+  { id: 'cat', label: 'Cat', icon: '🐱' },
+  { id: 'bunny', label: 'Bunny', icon: '🐰' },
+  { id: 'bear', label: 'Bear', icon: '🐻' },
+  { id: 'halo', label: 'Halo', icon: '😇' },
+  { id: 'horns', label: 'Horns', icon: '😈' },
+  { id: 'antenna', label: 'Sci-Fi', icon: '📡' },
+];
+
+export const ATLAS_ACCESSORIES: Array<{ id: AtlasAccessory; label: string; icon: string }> = [
+  { id: 'none', label: 'None', icon: '✨' },
+  { id: 'crown', label: 'Crown', icon: '👑' },
+  { id: 'shades', label: 'Shades', icon: '🕶️' },
+  { id: 'wizard', label: 'Wizard', icon: '🧙' },
+  { id: 'headphones', label: 'Audio', icon: '🎧' },
+  { id: 'bowtie', label: 'Bowtie', icon: '🎀' },
+  { id: 'hairpin', label: 'Star Pin', icon: '⭐' },
+];
+
+export const ATLAS_PARTICLE_STYLES: Array<{ id: AtlasParticleStyle; label: string }> = [
+  { id: 'stardust', label: 'Stardust' },
+  { id: 'hearts', label: 'Hearts' },
+  { id: 'cyber', label: 'Cyber Bits' },
+  { id: 'fireflies', label: 'Fireflies' },
+  { id: 'snow', label: 'Snow / Petals' },
+];
+
+export const ATLAS_BG_THEMES: Array<{ id: AtlasBgTheme; label: string }> = [
+  { id: 'workspace', label: 'Workspace Adaptive' },
+  { id: 'cosmic', label: 'Deep Cosmic' },
+  { id: 'nebula', label: 'Nebula Violet' },
+  { id: 'aurora', label: 'Aurora Cyan' },
+  { id: 'midnight', label: 'Midnight Minimal' },
+  { id: 'frosted', label: 'Light Frosted' },
+];
+
+export const ATLAS_PERSONALITIES: Array<{ id: AtlasPersonality; label: string }> = [
+  { id: 'playful', label: 'Playful Atlas (Warm & Expressive)' },
+  { id: 'coding', label: 'Coding Copilot (Sharp & Helpful)' },
+  { id: 'zen', label: 'Zen Mentor (Calm & Wise)' },
+  { id: 'chaotic', label: 'Chaotic Spark (Hyper & Funny)' },
+];
 
 export const MOCHI_PRESETS: MochiFurPreset[] = [
   {
@@ -109,6 +170,7 @@ export const MOCHI_ENVIRONMENTS: Array<{
 
 export const DEFAULT_MOCHI_CONFIG: MochiCustomizationConfig = {
   enabled: true,
+  persona: 'atlas',
   presetName: MOCHI_PRESETS[0].name,
   baseColor: MOCHI_PRESETS[0].baseColor,
   tipColor: MOCHI_PRESETS[0].tipColor,
@@ -127,6 +189,28 @@ export const DEFAULT_MOCHI_CONFIG: MochiCustomizationConfig = {
   gpuFurEnabled: false,
   reactionSensitivity: 1.0,
   voiceReactivity: true,
+  atlasPresetName: ATLAS_COLOR_PRESETS[0].name,
+  atlasBodyColor: ATLAS_COLOR_PRESETS[0].body,
+  atlasGlowColor: ATLAS_COLOR_PRESETS[0].glow,
+  atlasGloss: 1.0,
+  atlasSquish: 1.0,
+  atlasScale: 1.0,
+  atlasEarStyle: 'cat',
+  atlasAccessory: 'none',
+  atlasRingEnabled: true,
+  atlasRingDouble: false,
+  atlasRingColor: ATLAS_COLOR_PRESETS[0].ring,
+  atlasRingTilt: 22,
+  atlasRingSpeed: 1.0,
+  atlasRingThick: 1.0,
+  atlasStarColor: ATLAS_COLOR_PRESETS[0].star,
+  atlasParticleStyle: 'stardust',
+  atlasParticleDensity: 60,
+  atlasBgTheme: 'workspace',
+  atlasPersonality: 'playful',
+  atlasAnimSpeed: 1.0,
+  atlasAutoAct: true,
+  atlasSoundEnabled: true,
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -157,8 +241,44 @@ export function loadMochiConfig(): MochiCustomizationConfig {
       'highrise',
       'ar',
     ]);
+    const validPersonas = new Set<CompanionPersona>(['atlas', 'mochi']);
+    const validEars = new Set<AtlasEarStyle>(['cat', 'bunny', 'bear', 'halo', 'horns', 'antenna']);
+    const validAccessories = new Set<AtlasAccessory>([
+      'none',
+      'crown',
+      'shades',
+      'wizard',
+      'headphones',
+      'bowtie',
+      'hairpin',
+    ]);
+    const validParticles = new Set<AtlasParticleStyle>([
+      'stardust',
+      'hearts',
+      'cyber',
+      'fireflies',
+      'snow',
+    ]);
+    const validBgThemes = new Set<AtlasBgTheme>([
+      'workspace',
+      'cosmic',
+      'nebula',
+      'aurora',
+      'midnight',
+      'frosted',
+    ]);
+    const validPersonalities = new Set<AtlasPersonality>([
+      'playful',
+      'coding',
+      'zen',
+      'chaotic',
+    ]);
     return {
       enabled: parsed.enabled ?? DEFAULT_MOCHI_CONFIG.enabled,
+      persona:
+        parsed.persona && validPersonas.has(parsed.persona)
+          ? parsed.persona
+          : DEFAULT_MOCHI_CONFIG.persona,
       presetName:
         typeof parsed.presetName === 'string' && parsed.presetName.trim()
           ? parsed.presetName
@@ -194,6 +314,63 @@ export function loadMochiConfig(): MochiCustomizationConfig {
         typeof parsed.voiceReactivity === 'boolean'
           ? parsed.voiceReactivity
           : DEFAULT_MOCHI_CONFIG.voiceReactivity,
+      atlasPresetName:
+        typeof parsed.atlasPresetName === 'string' && parsed.atlasPresetName.trim()
+          ? parsed.atlasPresetName
+          : DEFAULT_MOCHI_CONFIG.atlasPresetName,
+      atlasBodyColor: sanitizeHex(parsed.atlasBodyColor, DEFAULT_MOCHI_CONFIG.atlasBodyColor),
+      atlasGlowColor: sanitizeHex(parsed.atlasGlowColor, DEFAULT_MOCHI_CONFIG.atlasGlowColor),
+      atlasGloss: clampNum(parsed.atlasGloss, 0.0, 1.0, DEFAULT_MOCHI_CONFIG.atlasGloss),
+      atlasSquish: clampNum(parsed.atlasSquish, 0.4, 1.8, DEFAULT_MOCHI_CONFIG.atlasSquish),
+      atlasScale: clampNum(parsed.atlasScale, 0.7, 1.35, DEFAULT_MOCHI_CONFIG.atlasScale),
+      atlasEarStyle:
+        parsed.atlasEarStyle && validEars.has(parsed.atlasEarStyle)
+          ? parsed.atlasEarStyle
+          : DEFAULT_MOCHI_CONFIG.atlasEarStyle,
+      atlasAccessory:
+        parsed.atlasAccessory && validAccessories.has(parsed.atlasAccessory)
+          ? parsed.atlasAccessory
+          : DEFAULT_MOCHI_CONFIG.atlasAccessory,
+      atlasRingEnabled:
+        typeof parsed.atlasRingEnabled === 'boolean'
+          ? parsed.atlasRingEnabled
+          : DEFAULT_MOCHI_CONFIG.atlasRingEnabled,
+      atlasRingDouble:
+        typeof parsed.atlasRingDouble === 'boolean'
+          ? parsed.atlasRingDouble
+          : DEFAULT_MOCHI_CONFIG.atlasRingDouble,
+      atlasRingColor: sanitizeHex(parsed.atlasRingColor, DEFAULT_MOCHI_CONFIG.atlasRingColor),
+      atlasRingTilt: clampNum(parsed.atlasRingTilt, -60, 60, DEFAULT_MOCHI_CONFIG.atlasRingTilt),
+      atlasRingSpeed: clampNum(parsed.atlasRingSpeed, 0.0, 3.0, DEFAULT_MOCHI_CONFIG.atlasRingSpeed),
+      atlasRingThick: clampNum(parsed.atlasRingThick, 0.4, 2.2, DEFAULT_MOCHI_CONFIG.atlasRingThick),
+      atlasStarColor: sanitizeHex(parsed.atlasStarColor, DEFAULT_MOCHI_CONFIG.atlasStarColor),
+      atlasParticleStyle:
+        parsed.atlasParticleStyle && validParticles.has(parsed.atlasParticleStyle)
+          ? parsed.atlasParticleStyle
+          : DEFAULT_MOCHI_CONFIG.atlasParticleStyle,
+      atlasParticleDensity: clampNum(
+        parsed.atlasParticleDensity,
+        10,
+        120,
+        DEFAULT_MOCHI_CONFIG.atlasParticleDensity,
+      ),
+      atlasBgTheme:
+        parsed.atlasBgTheme && validBgThemes.has(parsed.atlasBgTheme)
+          ? parsed.atlasBgTheme
+          : DEFAULT_MOCHI_CONFIG.atlasBgTheme,
+      atlasPersonality:
+        parsed.atlasPersonality && validPersonalities.has(parsed.atlasPersonality)
+          ? parsed.atlasPersonality
+          : DEFAULT_MOCHI_CONFIG.atlasPersonality,
+      atlasAnimSpeed: clampNum(parsed.atlasAnimSpeed, 0.5, 2.0, DEFAULT_MOCHI_CONFIG.atlasAnimSpeed),
+      atlasAutoAct:
+        typeof parsed.atlasAutoAct === 'boolean'
+          ? parsed.atlasAutoAct
+          : DEFAULT_MOCHI_CONFIG.atlasAutoAct,
+      atlasSoundEnabled:
+        typeof parsed.atlasSoundEnabled === 'boolean'
+          ? parsed.atlasSoundEnabled
+          : DEFAULT_MOCHI_CONFIG.atlasSoundEnabled,
     };
   } catch {
     return DEFAULT_MOCHI_CONFIG;
