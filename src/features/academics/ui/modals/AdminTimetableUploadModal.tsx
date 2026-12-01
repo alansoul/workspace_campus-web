@@ -250,22 +250,22 @@ export function AdminTimetableUploadModal({
       : CAMPUS_TIMETABLES_REGISTRY[selectedPreset === 'ECE_1' ? 'ECE_1' : 'CSE_1'];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white w-full max-w-2xl rounded-3xl p-6 shadow-2xl border border-slate-100 space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-[#0F1626] w-full max-w-2xl rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-bold uppercase bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded">
                 Gemini AI Vision OCR
               </span>
-              <h3 className="font-bold text-slate-900 text-lg">
-                Import & Sync College Timetable
+              <h3 className="font-bold text-slate-900 dark:text-white text-lg">
+                Import &amp; Sync College Timetable
               </h3>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Active Scope:{' '}
-              <span className="font-semibold text-slate-700">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {currentBranch} · Semester {currentSemester}
               </span>
             </p>
@@ -273,7 +273,7 @@ export function AdminTimetableUploadModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-full text-slate-400 hover:text-slate-600 cursor-pointer"
+            className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             ✕
           </button>
@@ -282,10 +282,10 @@ export function AdminTimetableUploadModal({
         <div className="space-y-4 pt-2">
           {/* Presets */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Verified Institution Presets:
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -296,8 +296,8 @@ export function AdminTimetableUploadModal({
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                   selectedPreset === 'CSE_1'
-                    ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 ring-2 ring-indigo-200'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-100 ring-2 ring-indigo-200 dark:ring-indigo-500/30'
+                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -306,10 +306,10 @@ export function AdminTimetableUploadModal({
                     Room 138
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
                   Dr. SPM IIIT Naya Raipur · Autumn 2026-27
                 </p>
-                <p className="text-[10px] text-indigo-700 font-medium mt-1">
+                <p className="text-[10px] text-indigo-700 dark:text-indigo-300 font-medium mt-1">
                   10 Subjects (Dr. Mithilesh, Dr. Ruhul, Dr. Manoj)
                 </p>
               </button>
@@ -324,8 +324,8 @@ export function AdminTimetableUploadModal({
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                   selectedPreset === 'ECE_1'
-                    ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 ring-2 ring-indigo-200'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-100 ring-2 ring-indigo-200 dark:ring-indigo-500/30'
+                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -334,10 +334,10 @@ export function AdminTimetableUploadModal({
                     Room 122
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
                   Dr. SPM IIIT Naya Raipur · Autumn 2026-27
                 </p>
-                <p className="text-[10px] text-indigo-700 font-medium mt-1">
+                <p className="text-[10px] text-indigo-700 dark:text-indigo-300 font-medium mt-1">
                   10 Subjects (Dr. Ramakrishna, Dr. Maifuz, Dr. M K Rao)
                 </p>
               </button>
@@ -346,10 +346,10 @@ export function AdminTimetableUploadModal({
 
           {/* Dynamic AI File Upload */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Upload Official PDF / Timetable Image (Dynamic AI Sync):
             </label>
-            <div className="border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/50">
+            <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/50 dark:bg-[#131C31]">
               <input
                 type="file"
                 accept=".pdf,image/png,image/jpeg"
@@ -360,11 +360,11 @@ export function AdminTimetableUploadModal({
               <label htmlFor="timetable-ai-upload" className="cursor-pointer block space-y-1">
                 <span className="text-2xl block">📄</span>
                 {selectedFileName ? (
-                  <span className="text-xs font-semibold text-slate-800 block">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
                     {selectedFileName}
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-600 block">
+                  <span className="text-xs text-slate-600 dark:text-slate-300 block">
                     Click to select your timetable PDF from device
                   </span>
                 )}
@@ -375,42 +375,42 @@ export function AdminTimetableUploadModal({
             </div>
 
             {isParsing && (
-              <div className="flex items-center gap-2 text-xs text-indigo-600 animate-pulse font-medium mt-2">
+              <div className="flex items-center gap-2 text-xs text-indigo-600 dark:text-indigo-400 animate-pulse font-medium mt-2">
                 <span className="animate-spin inline-block">🔄</span>
                 <span>{statusMessage}</span>
               </div>
             )}
 
             {statusMessage && !isParsing && !errorMessage && (
-              <p className="text-[11px] text-emerald-600 font-medium mt-2">
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-2">
                 {statusMessage}
               </p>
             )}
 
             {errorMessage && (
-              <p className="text-[11px] text-rose-600 font-medium mt-2">
+              <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-2">
                 ⚠️ {errorMessage}
               </p>
             )}
           </div>
 
           {/* Live Preview */}
-          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+          <div className="bg-slate-50 dark:bg-[#131C31] p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-800">
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
                 Preview: {activePresetData.roomNo} (w.e.f. {activePresetData.effectiveDate})
               </span>
-              <span className="text-[11px] text-indigo-600 font-semibold">
+              <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
                 {activePresetData.timetable.length} Active Days · {activePresetData.subjects.length} Courses
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 max-h-28 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto pr-1">
               {activePresetData.subjects.slice(0, 10).map((sub) => (
                 <div
                   key={sub.id}
-                  className="bg-white p-1.5 rounded-lg border border-slate-100 truncate shadow-2xs"
+                  className="bg-white dark:bg-[#0F1626] p-1.5 rounded-lg border border-slate-100 dark:border-slate-800 truncate shadow-2xs"
                 >
-                  <span className="font-bold text-slate-900">{sub.name}</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{sub.name}</span>
                   <span className="block text-slate-400 text-[10px]">
                     {sub.faculty} ({sub.classesPerWeek} classes/wk)
                   </span>
@@ -420,12 +420,12 @@ export function AdminTimetableUploadModal({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
               disabled={isParsing}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
             >
               Cancel
             </button>

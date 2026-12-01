@@ -128,10 +128,10 @@ startxref
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer shrink-0 ${
                 selectedCategory === cat
                   ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  : 'bg-white dark:bg-[#0F1626] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {cat}
@@ -145,16 +145,16 @@ startxref
             placeholder="Search material..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500 w-44 sm:w-56"
+            className="px-3 py-2 text-xs bg-white dark:bg-[#0F1626] border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500 w-44 sm:w-56"
           />
 
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500 cursor-pointer text-slate-700 font-medium"
+            className="px-3 py-2 text-xs bg-white dark:bg-[#0F1626] border border-slate-200/80 dark:border-slate-800 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500 cursor-pointer text-slate-700 dark:text-slate-200 font-medium"
           >
             {availableSubjects.map((sub) => (
-              <option key={sub} value={sub}>
+              <option key={sub} value={sub} className="dark:bg-slate-900">
                 {sub === 'All' ? 'All Subjects' : sub}
               </option>
             ))}
@@ -164,9 +164,9 @@ startxref
 
       {/* Grid of Files */}
       {filteredFiles.length === 0 ? (
-        <div className="p-12 text-center border-2 border-dashed border-slate-200 rounded-3xl bg-white">
+        <div className="p-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-white dark:bg-[#0F1626]">
           <span className="text-3xl">📂</span>
-          <p className="text-slate-700 font-semibold text-sm mt-2">No documents found</p>
+          <p className="text-slate-700 dark:text-slate-200 font-semibold text-sm mt-2">No documents found</p>
           <p className="text-slate-400 text-xs mt-0.5">
             Try clearing filters or click &apos;↑ Upload Material&apos; above.
           </p>
@@ -176,16 +176,16 @@ startxref
           {filteredFiles.map((file) => (
             <div
               key={file.id}
-              className="bg-white rounded-3xl p-5 border border-slate-100 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-white/95 dark:bg-[#0F1626]/95 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800/90 shadow-xs hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
                     {file.subject}
                   </span>
 
                   <div className="flex items-center gap-1.5 relative">
-                    <span className="text-[11px] font-medium text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#131C31] px-2 py-0.5 rounded-md border border-slate-100 dark:border-slate-800">
                       {file.category}
                     </span>
 
@@ -193,7 +193,7 @@ startxref
                       type="button"
                       onClick={() => onToggleStar(file.id)}
                       className={`text-sm cursor-pointer transition-transform active:scale-125 ${
-                        file.isStarred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'
+                        file.isStarred ? 'text-amber-400' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
                       }`}
                       title="Star Document"
                     >
@@ -208,7 +208,7 @@ startxref
                           e.stopPropagation();
                           setOpenMenuId(openMenuId === file.id ? null : file.id);
                         }}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         title="More options"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -219,7 +219,7 @@ startxref
                       {openMenuId === file.id && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 w-36 bg-white rounded-xl shadow-lg border border-slate-100 py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
+                          className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-[#131C31] rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
                         >
                           <button
                             type="button"
@@ -229,7 +229,7 @@ startxref
                                 onDeleteFile?.(file.id);
                               }
                             }}
-                            className="w-full text-left px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 font-medium flex items-center gap-2 cursor-pointer transition-colors"
+                            className="w-full text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 font-medium flex items-center gap-2 cursor-pointer transition-colors"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -243,11 +243,11 @@ startxref
                 </div>
 
                 <div className="flex items-start gap-3 mb-2">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
                     PDF
                   </div>
                   <div>
-                    <h4 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2">
                       {file.name}
                     </h4>
                     <p className="text-[11px] text-slate-400 mt-0.5">By {file.author}</p>
@@ -255,7 +255,7 @@ startxref
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 mt-3 flex items-center justify-between text-xs">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-medium">
                   {file.size} · {file.uploadDate}
                 </span>
@@ -263,7 +263,7 @@ startxref
                 <button
                   type="button"
                   onClick={() => handleDownload(file)}
-                  className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors cursor-pointer"
                 >
                   <span>Download / View</span>
                   <span>↓</span>

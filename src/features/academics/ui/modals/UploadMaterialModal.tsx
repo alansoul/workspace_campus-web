@@ -68,19 +68,19 @@ export function UploadMaterialModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-150">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+      <div className="bg-white dark:bg-[#0F1626] rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in duration-150">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-lg">Upload Lecture Material</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="font-bold text-slate-900 dark:text-white text-lg">Upload Lecture Material</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Share lecture slides, handwritten notes, or past question papers.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl font-bold cursor-pointer"
           >
             ✕
           </button>
@@ -88,8 +88,8 @@ export function UploadMaterialModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Select File</label>
-            <div className="border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-xl p-4 text-center cursor-pointer transition-colors relative bg-slate-50/50">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Select File</label>
+            <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition-colors relative bg-slate-50/50 dark:bg-[#131C31]">
               <input
                 type="file"
                 accept=".pdf,.ppt,.pptx,.doc,.docx"
@@ -98,7 +98,7 @@ export function UploadMaterialModal({
               />
               <div className="space-y-1">
                 <span className="text-2xl">📄</span>
-                <p className="text-xs font-semibold text-slate-700">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {fileName ? fileName : 'Click to browse or drop file here'}
                 </p>
                 <p className="text-[11px] text-slate-400">PDF, PPTX, or DOC up to 50MB</p>
@@ -107,7 +107,7 @@ export function UploadMaterialModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Document / Slide Title
             </label>
             <input
@@ -116,17 +116,17 @@ export function UploadMaterialModal({
               placeholder="e.g. Unit 3 — Binary Trees and Heap Structures"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Course / Subject</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Course / Subject</label>
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
               >
                 {subjects.length > 0 ? (
                   subjects.map((s) => (
@@ -147,11 +147,11 @@ export function UploadMaterialModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as DriveFile['category'])}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="Lectures">Lectures</option>
                 <option value="Notes">Notes</option>
@@ -163,7 +163,7 @@ export function UploadMaterialModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               External Document Link (Optional)
             </label>
             <input
@@ -171,7 +171,7 @@ export function UploadMaterialModal({
               placeholder="e.g. Google Drive link or leave blank"
               value={fileUrl}
               onChange={(e) => setFileUrl(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
@@ -179,13 +179,13 @@ export function UploadMaterialModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
             >
               Upload to Drive
             </button>

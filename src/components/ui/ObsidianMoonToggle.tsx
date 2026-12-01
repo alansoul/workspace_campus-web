@@ -116,7 +116,10 @@ export function ObsidianMoonToggle({
     el.classList.add(isChecked ? `${uid}ignite` : `${uid}release`);
   }, [isChecked, uid]);
 
-  const frameWidth = Math.round(size * (560 / 256));
+  const isStudio = resolvedBackdrop === 'studio';
+  const frameWidth = isStudio
+    ? Math.round(size * (390 / 256))
+    : Math.round(size * (316 / 270));
   const sparkDur = (0.48 / resolvedSpeed).toFixed(2);
   const traceDur = (0.62 / resolvedSpeed).toFixed(2);
   const flashDur = (0.24 / resolvedSpeed).toFixed(2);
@@ -163,13 +166,13 @@ export function ObsidianMoonToggle({
       title={isChecked ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       onClick={handlePress}
       className={`inline-flex items-center justify-center rounded-full border-0 bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${className}`}
-      style={{ width: frameWidth }}
+      style={{ width: frameWidth, minHeight: 36 }}
     >
       <svg
         ref={svgRef}
         className={isChecked ? `${uid}on` : undefined}
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 560 360"
+        viewBox={isStudio ? '0 0 560 360' : '122 92 316 176'}
         style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
         aria-hidden="true"
       >

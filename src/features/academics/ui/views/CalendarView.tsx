@@ -187,38 +187,43 @@ export function CalendarView({
   return (
     <div className="space-y-6">
       {/* Top Header & Month Navigator */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0F1626]/95 p-5 sm:p-6 shadow-xs flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">Schedule & Calendar</span>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            Schedule &amp; Calendar
+          </span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5">
             {monthNames[month]} {year}
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Master academic timeline, exams, lecture timetable, and campus fests.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => {
               setCurrentDate(new Date(2026, 9, 18));
               setSelectedDate(18);
             }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#131C31] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             Today
           </button>
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#131C31] p-1 shadow-2xs">
             <button
+              type="button"
               onClick={handlePrevMonth}
-              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+              className="rounded-lg px-2 py-1 text-slate-500 dark:text-slate-400 transition hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               aria-label="Previous month"
             >
               ←
             </button>
             <button
+              type="button"
               onClick={handleNextMonth}
-              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+              className="rounded-lg px-2 py-1 text-slate-500 dark:text-slate-400 transition hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               aria-label="Next month"
             >
               →
@@ -232,11 +237,12 @@ export function CalendarView({
         {(['All', 'Classes', 'Exams', 'Deadlines', 'Events', 'Holidays'] as CalendarFilter[]).map((filter) => (
           <button
             key={filter}
+            type="button"
             onClick={() => setActiveFilter(filter)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
               activeFilter === filter
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             {filter}
@@ -246,8 +252,8 @@ export function CalendarView({
 
       {/* Main Grid & Selected Day Schedule */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm lg:col-span-8">
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-slate-400">
+        <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0F1626]/95 p-5 sm:p-6 shadow-xs lg:col-span-8">
+          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
             {daysOfWeek.map((day) => (
               <div key={day} className="py-2">
                 {day}
@@ -257,7 +263,7 @@ export function CalendarView({
 
           <div className="mt-2 grid grid-cols-7 gap-2">
             {Array.from({ length: firstDayIndex }).map((_, i) => (
-              <div key={`empty-${i}`} className="h-16 rounded-xl bg-slate-50/50" />
+              <div key={`empty-${i}`} className="h-14 sm:h-16 rounded-xl bg-slate-50/70 dark:bg-[#131C31]/40" />
             ))}
 
             {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -268,13 +274,14 @@ export function CalendarView({
               return (
                 <button
                   key={dayNum}
+                  type="button"
                   onClick={() => setSelectedDate(dayNum)}
-                  className={`group relative flex h-16 flex-col justify-between rounded-xl p-2 text-left transition ${
+                  className={`group relative flex h-14 sm:h-16 flex-col justify-between rounded-2xl p-2 text-left transition cursor-pointer ${
                     isSelected
-                      ? 'border-2 border-indigo-600 bg-indigo-50/40 shadow-sm'
+                      ? 'border-2 border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-500/15 shadow-sm'
                       : isToday
-                      ? 'border border-indigo-200 bg-indigo-50/20 hover:bg-slate-50'
-                      : 'border border-slate-100 hover:border-slate-300 hover:bg-slate-50'
+                      ? 'border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/25 dark:bg-indigo-500/10 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      : 'border border-slate-100 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
                   <span
@@ -282,8 +289,8 @@ export function CalendarView({
                       isToday
                         ? 'bg-indigo-600 text-white'
                         : isSelected
-                        ? 'bg-indigo-100 text-indigo-700'
-                        : 'text-slate-700'
+                        ? 'bg-indigo-100 dark:bg-indigo-500/30 text-indigo-700 dark:text-indigo-200'
+                        : 'text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {dayNum}
@@ -300,15 +307,15 @@ export function CalendarView({
           </div>
         </div>
 
-        <div className="flex flex-col rounded-2xl border border-slate-100 bg-white p-6 shadow-sm lg:col-span-4">
-          <div className="border-b border-slate-100 pb-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex flex-col rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0F1626]/95 p-5 sm:p-6 shadow-xs lg:col-span-4">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
               {selectedDayOfWeekName}
             </span>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {monthNames[month]} {selectedDate}, {year}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {selectedDayItems.length} {selectedDayItems.length === 1 ? 'item' : 'items'} scheduled
             </p>
           </div>
@@ -316,37 +323,37 @@ export function CalendarView({
           <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">
             {selectedDayItems.length === 0 ? (
               <div className="flex h-48 flex-col items-center justify-center text-center">
-                <span className="text-2xl text-slate-300">📅</span>
-                <p className="mt-2 text-xs font-medium text-slate-500">No scheduled classes or events</p>
-                <p className="text-[11px] text-slate-400">Enjoy your free time or work on projects!</p>
+                <span className="text-2xl opacity-60">📅</span>
+                <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-300">No scheduled classes or events</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">Enjoy your free time or work on projects!</p>
               </div>
             ) : (
               selectedDayItems.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5 transition hover:bg-slate-50"
+                  className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/75 dark:bg-[#131C31]/85 p-3.5 transition hover:border-indigo-200 dark:hover:border-indigo-500/40"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
                         item.type === 'class'
-                          ? 'bg-blue-100 text-blue-700'
+                          ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
                           : item.type === 'exam'
-                          ? 'bg-rose-100 text-rose-700'
+                          ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
                           : item.type === 'deadline'
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-purple-100 text-purple-700'
+                          ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
                       }`}
                     >
                       {item.badge}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-500">{item.time}</span>
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{item.time}</span>
                   </div>
 
-                  <h3 className="mt-2 text-xs font-bold text-slate-800">{item.title}</h3>
-                  {item.subtitle && <p className="mt-0.5 text-[11px] text-slate-500">{item.subtitle}</p>}
+                  <h3 className="mt-2 text-xs font-bold text-slate-800 dark:text-slate-100">{item.title}</h3>
+                  {item.subtitle && <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{item.subtitle}</p>}
                   {item.location && (
-                    <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                    <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
                       <span>📍</span>
                       <span>{item.location}</span>
                     </div>

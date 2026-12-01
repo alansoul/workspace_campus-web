@@ -60,7 +60,7 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   // 3. Resolve Current App Name for Top Breadcrumb
   const currentApp =
-    pathname.startsWith('/copilot') ? 'Mochi AI Copilot' :
+    pathname.startsWith('/copilot') ? 'Atlas AI Copilot' :
     pathname.startsWith('/academics') ? 'Academics & Drive' :
     pathname.startsWith('/freelance') ? 'Freelance Hub' :
     pathname.startsWith('/chat') ? 'Campus Chat' :
@@ -72,29 +72,29 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   return (
     <CallProvider>
-      <div className="min-h-screen bg-[#F8FAFD] text-slate-900 flex flex-col font-sans antialiased overflow-x-clip">
+      <div className="min-h-screen bg-[#F8FAFD] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased overflow-x-clip">
         {/* Universal Workspace Header Bar — Responsive & Collision-Free */}
-        <header className="h-14 border-b border-slate-200 bg-white/95 backdrop-blur-md text-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
+        <header className="h-14 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B101E]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
               <span className="shrink-0">
                 <NorthstarLogo size={34} mode="signature" interactive3d />
               </span>
-              <span className="font-semibold text-xs sm:text-sm tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors truncate">
+              <span className="font-semibold text-xs sm:text-sm tracking-tight text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
                 {universityTitle}
               </span>
             </Link>
-            <span className="hidden sm:inline text-slate-300 shrink-0">/</span>
-            <span className="hidden sm:inline text-xs text-slate-500 font-medium truncate">{currentApp}</span>
+            <span className="hidden sm:inline text-slate-300 dark:text-slate-700 shrink-0">/</span>
+            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 font-medium truncate">{currentApp}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* 3D Obsidian Chrome Dark/Light Theme Switch (Responsive sizing prevents mobile title overlap) */}
-            <span className="inline-flex sm:hidden overflow-hidden rounded-full">
-              <ObsidianMoonToggle size={36} />
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* 3D Obsidian Chrome Dark/Light Theme Switch (Tight pill crop avoids shrinking & title overlap) */}
+            <span className="inline-flex sm:hidden items-center">
+              <ObsidianMoonToggle size={54} />
             </span>
-            <span className="hidden sm:inline-flex">
-              <ObsidianMoonToggle size={48} />
+            <span className="hidden sm:inline-flex items-center">
+              <ObsidianMoonToggle size={62} />
             </span>
 
             {/* 9-Dot App Launcher */}

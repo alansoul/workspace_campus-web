@@ -46,10 +46,10 @@ export function EventsView({
             key={cat}
             type="button"
             onClick={() => onSelectCategory(cat)}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer shrink-0 ${
               selectedCategory === cat
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-white dark:bg-[#0F1626] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             {cat}
@@ -59,8 +59,8 @@ export function EventsView({
 
       {/* Events Grid */}
       {events.length === 0 ? (
-        <div className="p-12 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-white">
-          <p className="text-slate-500 text-sm">No events found in this category.</p>
+        <div className="p-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-white dark:bg-[#0F1626]">
+          <p className="text-slate-500 dark:text-slate-400 text-sm">No events found in this category.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -71,11 +71,11 @@ export function EventsView({
             return (
               <div
                 key={evt.id}
-                className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                className="bg-white/95 dark:bg-[#0F1626]/95 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800/90 shadow-xs hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
                       {evt.category}
                     </span>
                     <span className="text-[11px] font-medium text-slate-400">
@@ -85,16 +85,16 @@ export function EventsView({
 
                   {evt.organizer && (
                     <p className="text-[11px] font-medium text-slate-400 mb-1">
-                      Organized by <span className="text-slate-700 font-semibold">{evt.organizer}</span>
+                      Organized by <span className="text-slate-700 dark:text-slate-200 font-semibold">{evt.organizer}</span>
                     </p>
                   )}
 
-                  <h3 className="font-bold text-slate-900 text-lg mb-1">{evt.title}</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4">
+                  <h3 className="font-bold text-slate-900 dark:text-white text-lg mb-1">{evt.title}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-4">
                     {evt.description}
                   </p>
 
-                  <div className="space-y-1.5 text-xs text-slate-500 mb-4">
+                  <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 mb-4">
                     <div className="flex items-center gap-1.5">
                       <span>🕒</span>
                       <span>{evt.dateTimeStr}</span>
@@ -106,12 +106,12 @@ export function EventsView({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
                   <div className="flex items-center justify-between text-xs">
                     <button
                       type="button"
                       onClick={() => setSelectedRosterEvent(evt)}
-                      className="text-indigo-600 hover:text-indigo-800 font-medium hover:underline cursor-pointer"
+                      className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold hover:underline cursor-pointer"
                     >
                       👥 {attendeeCount} {attendeeCount === 1 ? 'student' : 'students'} registered
                     </button>
@@ -122,7 +122,7 @@ export function EventsView({
                     onClick={() => onToggleInterest(evt.id)}
                     className={`w-full py-2 px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                       evt.isInterested
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
                         : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
                     }`}
                   >
@@ -137,17 +137,17 @@ export function EventsView({
 
       {/* Attendee Roster Modal */}
       {selectedRosterEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#0F1626] rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Registered Attendees</h3>
-                <p className="text-xs text-slate-500">{selectedRosterEvent.title}</p>
+                <h3 className="font-bold text-slate-900 dark:text-white text-base">Registered Attendees</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{selectedRosterEvent.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedRosterEvent(null)}
-                className="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -163,10 +163,10 @@ export function EventsView({
                   {selectedRosterEvent.attendees.map((attendee: EventAttendee, i: number) => (
                     <div
                       key={attendee.id || i}
-                      className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl text-xs"
+                      className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[#131C31] rounded-xl text-xs"
                     >
                       <div>
-                        <p className="font-semibold text-slate-800">{attendee.fullName || 'Student'}</p>
+                        <p className="font-semibold text-slate-800 dark:text-slate-100">{attendee.fullName || 'Student'}</p>
                         <p className="text-[11px] text-slate-400">{attendee.email}</p>
                       </div>
                       <span className="text-[10px] text-slate-400">
@@ -181,14 +181,14 @@ export function EventsView({
               )}
 
               {selectedRosterEvent.attendees && selectedRosterEvent.attendees.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs text-slate-500">
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     Total: {selectedRosterEvent.attendees.length}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopyEmails(selectedRosterEvent.attendees || [])}
-                    className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 rounded-lg transition-colors cursor-pointer"
                   >
                     {copyFeedback ? '✓ Copied!' : 'Copy All Emails'}
                   </button>
