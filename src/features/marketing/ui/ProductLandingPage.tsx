@@ -132,7 +132,10 @@ export function ProductLandingPage({
           </div>
 
           <div className="lg:col-span-7 relative flex justify-center">
-            <div className="absolute -inset-4 bg-linear-to-tr from-[#E8F0FE]/70 via-[#F3E8FD]/50 to-[#FFE4EC]/40 blur-3xl -z-10 rounded-3xl" />
+            <div
+              className="absolute -inset-6 -z-10 rounded-3xl"
+              style={{ background: 'radial-gradient(closest-side, rgba(232,240,254,0.65), rgba(243,232,253,0.4) 55%, transparent 100%)' }}
+            />
 
             <div className="w-full max-w-xl space-y-3">
               <div className="flex items-center justify-between px-2">

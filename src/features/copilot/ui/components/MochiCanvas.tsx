@@ -314,9 +314,15 @@ export function MochiCanvas({
     let isPointerOverCreature = false;
     const pointerDown = { x: 0, y: 0 };
 
+    let cachedRect: DOMRect | null = null;
+    const refreshRect = () => {
+      cachedRect = renderer.domElement.getBoundingClientRect();
+    };
+
     const updatePointer = (clientX: number, clientY: number) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      if (!cachedRect) refreshRect();
+      const rect = cachedRect;
+      if (!rect || !rect.width || !rect.height) return;
       pointerNDC.x = ((clientX - rect.left) / rect.width) * 2.0 - 1.0;
       pointerNDC.y = -((clientY - rect.top) / rect.height) * 2.0 + 1.0;
 
@@ -344,6 +350,7 @@ export function MochiCanvas({
     const onPointerDown = (e: PointerEvent) => {
       pointerDown.x = e.clientX;
       pointerDown.y = e.clientY;
+      refreshRect();
       updatePointer(e.clientX, e.clientY);
       if (isPointerOverCreature) controls.enabled = false;
     };
@@ -368,6 +375,7 @@ export function MochiCanvas({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      cachedRect = null;
       frameCameraForEnv(configRef.current.environment);
     });
     resizeObserver.observe(container);

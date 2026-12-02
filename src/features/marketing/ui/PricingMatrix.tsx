@@ -392,11 +392,20 @@ export function PricingMatrix() {
 
       >
 
-        <div className="absolute -top-32 left-[10%] h-105 w-150 rounded-full bg-[#E8F0FE]/65 blur-[100px]" />
+        <div
+          className="absolute -top-32 left-[10%] h-105 w-150 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(232,240,254,0.7), transparent 100%)' }}
+        />
 
-        <div className="absolute top-[15%] right-[-10%] h-110 w-145 rounded-full bg-[#F3E8FD]/60 blur-[110px]" />
+        <div
+          className="absolute top-[15%] right-[-10%] h-110 w-145 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(243,232,253,0.65), transparent 100%)' }}
+        />
 
-        <div className="absolute -bottom-25 left-[35%] h-75 w-120 rounded-full bg-[#E8F0FE]/40 blur-[100px]" />
+        <div
+          className="absolute -bottom-25 left-[35%] h-75 w-120 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(232,240,254,0.48), transparent 100%)' }}
+        />
 
       </div>
 

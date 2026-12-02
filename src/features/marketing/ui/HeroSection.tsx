@@ -79,9 +79,15 @@ export function HeroSection() {
 
   return (
     <section className="relative isolate pt-8 lg:pt-12 pb-20 sm:pb-24 overflow-visible select-none bg-transparent">
-      {/* Soft ambient glows stay inside this section's stacking context. */}
-      <div className="absolute top-10 right-1/4 z-0 h-120 w-160 rounded-full bg-[#E8F0FE]/45 blur-3xl pointer-events-none" />
-      <div className="absolute top-1/3 right-10 z-0 h-96 w-96 rounded-full bg-[#F3E8FD]/40 blur-3xl pointer-events-none" />
+      {/* Soft ambient glows stay inside this section's stacking context (zero-blur radial fade). */}
+      <div
+        className="absolute top-10 right-1/4 z-0 h-120 w-160 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(closest-side, rgba(232,240,254,0.65), transparent 100%)' }}
+      />
+      <div
+        className="absolute top-1/3 right-10 z-0 h-96 w-96 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(closest-side, rgba(243,232,253,0.6), transparent 100%)' }}
+      />
 
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-center">

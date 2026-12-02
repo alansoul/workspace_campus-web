@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, Dispatch, SetStateAction } from 'react';
+import { useState, useRef, useEffect, Dispatch, SetStateAction } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Search, ArrowRight } from 'lucide-react';
@@ -16,17 +16,52 @@ export function AppShowcaseDock({
 }: AppShowcaseDockProps = {}) {
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredApp, setHoveredApp] = useState<string | null>(null);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLElement>(null);
+  const leftOrbRef = useRef<HTMLDivElement>(null);
+  const rightOrbRef = useRef<HTMLDivElement>(null);
+  const cachedRectRef = useRef<DOMRect | null>(null);
+  const targetOffsetRef = useRef({ x: 0, y: 0 });
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const updateRect = () => {
+      if (containerRef.current) {
+        cachedRectRef.current = containerRef.current.getBoundingClientRect();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateRect) : null;
+    if (ro && containerRef.current) ro.observe(containerRef.current);
+    return () => {
+      ro?.disconnect();
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   function handleMouseMove(e: React.MouseEvent<HTMLElement>) {
     if (!containerRef.current) return;
+    if (!cachedRectRef.current) {
+      cachedRectRef.current = containerRef.current.getBoundingClientRect();
+    }
+    const rect = cachedRectRef.current;
+    if (!rect.width || !rect.height) return;
 
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    targetOffsetRef.current = {
+      x: (e.clientX - rect.left) / rect.width - 0.5,
+      y: (e.clientY - rect.top) / rect.height - 0.5,
+    };
 
-    setMousePos({ x, y });
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const { x, y } = targetOffsetRef.current;
+        if (leftOrbRef.current) {
+          leftOrbRef.current.style.transform = `translate3d(${(x * 35).toFixed(1)}px, ${(y * 35).toFixed(1)}px, 0)`;
+        }
+        if (rightOrbRef.current) {
+          rightOrbRef.current.style.transform = `translate3d(${(x * -35).toFixed(1)}px, ${(y * -35).toFixed(1)}px, 0)`;
+        }
+      });
+    }
   }
 
   const apps = [
@@ -67,34 +102,30 @@ export function AppShowcaseDock({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       >
-        {/* Left decorative sphere - positioned within bounds so blur is never clipped */}
+        {/* Left decorative sphere - zero-blur radial gradient + compositor-only transform */}
         <div
+          ref={leftOrbRef}
           className="absolute top-12 -left-36 h-120 w-120 rounded-full transition-transform duration-500 ease-out will-change-transform sm:h-155 sm:w-155 lg:h-185 lg:w-185"
-          style={{
-            transform: `translate3d(${mousePos.x * 35}px, ${mousePos.y * 35}px, 0)`,
-          }}
         >
           <div
-            className="absolute inset-0 rounded-full opacity-60 blur-3xl"
+            className="absolute inset-0 rounded-full opacity-75"
             style={{
               background:
-                'radial-gradient(circle at 65% 35%, rgba(255,195,222,0.5) 0%, rgba(222,195,255,0.4) 40%, rgba(162,198,255,0.45) 75%, transparent 100%)',
+                'radial-gradient(closest-side at 55% 45%, rgba(255,195,222,0.52) 0%, rgba(222,195,255,0.4) 45%, rgba(162,198,255,0.4) 75%, transparent 100%)',
             }}
           />
         </div>
 
         {/* Right decorative sphere */}
         <div
+          ref={rightOrbRef}
           className="absolute top-16 -right-36 h-120 w-120 rounded-full transition-transform duration-500 ease-out will-change-transform sm:h-155 sm:w-155 lg:h-185 lg:w-185"
-          style={{
-            transform: `translate3d(${mousePos.x * -35}px, ${mousePos.y * -35}px, 0)`,
-          }}
         >
           <div
-            className="absolute inset-0 rounded-full opacity-60 blur-3xl"
+            className="absolute inset-0 rounded-full opacity-75"
             style={{
               background:
-                'radial-gradient(circle at 35% 35%, rgba(255,185,215,0.45) 0%, rgba(220,195,255,0.4) 40%, rgba(160,215,255,0.5) 75%, transparent 100%)',
+                'radial-gradient(closest-side at 45% 45%, rgba(255,185,215,0.48) 0%, rgba(220,195,255,0.4) 45%, rgba(160,215,255,0.46) 75%, transparent 100%)',
             }}
           />
         </div>
@@ -114,7 +145,7 @@ export function AppShowcaseDock({
 
           <div className="flex justify-center px-1 pb-6 pt-3">
             <div className="relative w-full max-w-2xl">
-              <div className="flex items-center gap-3.5 rounded-full border border-white/80 bg-white/75 px-6 py-4 shadow-[0_2px_16px_rgba(75,85,140,0.07)] backdrop-blur-xl transition-all duration-200 hover:border-[#1A73E8]/50 hover:shadow-[0_6px_26px_rgba(26,115,232,0.12)]">
+              <div className="flex items-center gap-3.5 rounded-full border border-white/80 bg-white/85 px-6 py-4 shadow-[0_2px_16px_rgba(75,85,140,0.07)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 hover:border-[#1A73E8]/50 hover:shadow-[0_6px_26px_rgba(26,115,232,0.12)]">
                 <Search className="h-5 w-5 shrink-0 text-[#747775]" />
                 <input
                   type="text"
@@ -153,7 +184,7 @@ export function AppShowcaseDock({
         {/* Feature cards */}
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 pb-16 pt-4 md:grid-cols-3 lg:gap-8">
           {/* Personalised AI */}
-          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/65 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
+          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/75 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-md ns-card-interactive hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
             <div className="relative z-10 space-y-4">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#FEEFC3] bg-[#FFF6EE]/90 p-3 shadow-xs">
@@ -204,7 +235,7 @@ export function AppShowcaseDock({
           </div>
 
           {/* Cloud collaboration */}
-          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/65 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
+          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/75 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-md ns-card-interactive hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
             <div className="relative z-10 space-y-4">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#E8EAED] bg-[#F6F4FE]/90 p-3 shadow-xs">
@@ -260,7 +291,7 @@ export function AppShowcaseDock({
           </div>
 
           {/* Enterprise security */}
-          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/65 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
+          <div className="group relative flex min-h-72.5 flex-col justify-between overflow-hidden rounded-4xl border border-white/80 bg-white/75 p-8 shadow-[0_4px_24px_rgba(65,75,130,0.04)] backdrop-blur-md ns-card-interactive hover:shadow-[0_14px_40px_rgba(0,0,0,0.07)] sm:p-9">
             <div className="relative z-10 space-y-4">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#D2E3FC] bg-[#EEF5FE]/90 p-3 shadow-xs">

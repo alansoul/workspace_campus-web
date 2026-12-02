@@ -153,20 +153,20 @@ export function CopilotOrb({
           SIZE_CLASSES[size] || SIZE_CLASSES.md
         }`}
       >
-        {/* Multi-layered AI Aura radiating cleanly from behind the 3D sphere */}
+        {/* Multi-layered AI Aura radiating cleanly without heavy CSS filter blurs */}
         {!compact && (
           <div className="pointer-events-none absolute -inset-12 sm:-inset-16">
             <div
-              className="absolute inset-0 rounded-full blur-3xl opacity-35 dark:opacity-30 transition-all duration-700"
+              className="absolute inset-0 rounded-full opacity-45 dark:opacity-35 transition-opacity duration-500"
               style={{
-                background: `radial-gradient(circle at 42% 38%, ${config.atlasGlowColor || '#a855f7'}99, #818cf855 45%, transparent 72%)`,
+                background: `radial-gradient(closest-side at 42% 38%, ${config.atlasGlowColor || '#a855f7'}66, #818cf833 48%, transparent 100%)`,
               }}
             />
             <div
-              className="absolute -inset-6 rounded-full blur-3xl opacity-25 dark:opacity-20"
+              className="absolute -inset-6 rounded-full opacity-35 dark:opacity-25"
               style={{
                 background:
-                  'radial-gradient(ellipse at 65% 58%, rgba(56, 189, 248, 0.55), rgba(244, 114, 182, 0.32) 48%, transparent 74%)',
+                  'radial-gradient(closest-side at 65% 58%, rgba(56, 189, 248, 0.35), rgba(244, 114, 182, 0.22) 52%, transparent 100%)',
               }}
             />
           </div>

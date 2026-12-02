@@ -81,7 +81,7 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
               <span className="shrink-0">
-                <NorthstarLogo size={34} mode="signature" interactive3d />
+                <NorthstarLogo size={34} mode="idle" interactive3d />
               </span>
               <span className="font-semibold text-xs sm:text-sm tracking-tight text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
                 {universityTitle}

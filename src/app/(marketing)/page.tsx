@@ -138,19 +138,40 @@ export default function MarketingPage() {
     <div className="marketing-page relative min-h-screen bg-[#f8f6ff] text-[#1F1F1F] selection:bg-[#E8F0FE] selection:text-[#0B57D0]">
       <MarketingNavbar onScrollTo={scrollToSection} />
 
-      {/* Global Ambient Glow */}
+      {/* Global Ambient Glow (Zero-blur radial gradients for 60fps compositing) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden -z-10"
         style={{ height: '3600px' }}
       >
-        <div className="absolute top-10 left-[-12%] w-[58vw] max-w-212.5 h-162.5 rounded-full bg-[#d8eaff]/75 blur-[130px]" />
-        <div className="absolute top-20 right-[-12%] w-[54vw] max-w-200 h-175 rounded-full bg-[#f5ddff]/70 blur-[135px]" />
-        <div className="absolute top-175 left-[15%] w-[70vw] max-w-237.5 h-187.5 rounded-full bg-[#e6ddff]/55 blur-[140px]" />
-        <div className="absolute top-337.5 left-[-10%] w-[50vw] max-w-187.5 h-175 rounded-full bg-[#d8eaff]/65 blur-[130px]" />
-        <div className="absolute top-362.5 right-[-10%] w-[50vw] max-w-187.5 h-175 rounded-full bg-[#fff0f7]/75 blur-[135px]" />
-        <div className="absolute top-[2100px] left-[15%] w-[70vw] max-w-237.5 h-187.5 rounded-full bg-[#f0e9ff]/60 blur-[140px]" />
-        <div className="absolute top-[2250px] right-[-5%] w-[45vw] max-w-175 h-162.5 rounded-full bg-[#d8eaff]/50 blur-[130px]" />
+        <div
+          className="absolute top-10 left-[-12%] w-[58vw] max-w-212.5 h-162.5 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(216,234,255,0.72), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-20 right-[-12%] w-[54vw] max-w-200 h-175 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(245,221,255,0.68), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-175 left-[15%] w-[70vw] max-w-237.5 h-187.5 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(230,221,255,0.52), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-337.5 left-[-10%] w-[50vw] max-w-187.5 h-175 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(216,234,255,0.62), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-362.5 right-[-10%] w-[50vw] max-w-187.5 h-175 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(255,240,247,0.72), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-[2100px] left-[15%] w-[70vw] max-w-237.5 h-187.5 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(240,233,255,0.58), transparent 100%)' }}
+        />
+        <div
+          className="absolute top-[2250px] right-[-5%] w-[45vw] max-w-175 h-162.5 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(216,234,255,0.48), transparent 100%)' }}
+        />
         <div className="absolute top-[2900px] inset-x-0 h-150 bg-linear-to-b from-transparent to-[#ffffff]" />
       </div>
 

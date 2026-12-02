@@ -275,7 +275,7 @@ function DashboardContent() {
     <div className="min-h-[calc(100vh-56px)] bg-[#F5F7FB] dark:bg-[#0B0F1A] flex flex-col lg:flex-row text-slate-900 dark:text-slate-100 font-sans antialiased">
       {/* Collapsible Left SaaS Sidebar Rail */}
       <aside
-        className={`w-full bg-white dark:bg-[#0F1626] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80 flex lg:flex-col justify-between gap-4 shrink-0 transition-all duration-300 ${
+        className={`w-full bg-white dark:bg-[#0F1626] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80 flex lg:flex-col justify-between gap-4 shrink-0 transition-[width] duration-200 ease-out ${
           isSidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-64 p-4'
         }`}
       >
@@ -668,7 +668,7 @@ function DashboardContent() {
                         }`}
                       >
                         <div
-                          className="w-full rounded-xl bg-linear-to-t from-blue-600 via-indigo-500 to-sky-400 transition-all duration-500"
+                          className="w-full rounded-xl bg-linear-to-t from-blue-600 via-indigo-500 to-sky-400 transition-[height] duration-300 ease-out"
                           style={{ height: `${bar.pct}%` }}
                         />
                       </div>
@@ -691,7 +691,7 @@ function DashboardContent() {
                     key={app.id}
                     href={app.href}
                     onClick={() => recordWorkspaceActivity(app.category)}
-                    className="group rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] p-5 shadow-2xs hover:shadow-md hover:border-blue-300 dark:hover:border-indigo-500/60 transition flex flex-col justify-between space-y-4"
+                    className="group ns-card-interactive rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F1626] p-5 shadow-2xs hover:shadow-md hover:border-blue-300 dark:hover:border-indigo-500/60 flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
