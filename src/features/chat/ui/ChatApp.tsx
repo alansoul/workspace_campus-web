@@ -1,11 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { getSocket } from '@/lib/socket';
 import { useChat } from '../hooks/useChat';
 import { ChatSidebar } from './ChatSidebar';
 import { ChatFeed } from './ChatFeed';
 import { ChatRoster } from './ChatRoster';
+import { CircleAppShell } from './CircleAppShell';
+import { CirclePanels } from './CirclePanels';
+import {
+  circleApi,
+  getOrCreateWebDeviceKey,
+  getWebDeviceLabel,
+} from '../services/circle.api';
+import type {
+  BlockedUserRecord,
+  Channel,
+  CircleDevice,
+  CircleMeResponse,
+  CircleNavSection,
+  CirclePreferences,
+  CirclePresenceStatus,
+} from '../types/chat.types';
 import { useCall } from '../context/CallContext';
 import { Mail, AlertCircle, Loader2, Hash } from 'lucide-react';
 
@@ -41,6 +59,50 @@ export function ChatApp() {
 
   // Consume the global workspace call system
   const { activeLiveKitRoom, startCall, endCall } = useCall();
+
+  const [activeSection, setActiveSection] = useState<CircleNavSection>('messages');
+  const [circleMe, setCircleMe] = useState<CircleMeResponse | null>(null);
+  const [circleLoading, setCircleLoading] = useState(false);
+  const [devices, setDevices] = useState<CircleDevice[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUserRecord[]>([]);
+  const currentDeviceKey = getOrCreateWebDeviceKey();
+
+  const refreshCircleState = useCallback(async () => {
+    if (!activeUser?.id) return;
+    setCircleLoading(true);
+    try {
+      const [meData, deviceList, blockList] = await Promise.all([
+        circleApi.getMe().catch(() => null),
+        circleApi.listDevices().catch(() => []),
+        circleApi.listBlockedUsers().catch(() => []),
+      ]);
+      if (meData) setCircleMe(meData);
+      setDevices(deviceList);
+      setBlockedUsers(blockList);
+    } finally {
+      setCircleLoading(false);
+    }
+  }, [activeUser?.id]);
+
+  useEffect(() => {
+    if (!activeUser?.id) return;
+    let active = true;
+    circleApi
+      .registerDevice({
+        deviceKey: currentDeviceKey,
+        platform: 'WEB',
+        deviceName: getWebDeviceLabel(),
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (active) {
+          void refreshCircleState();
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeUser?.id, currentDeviceKey, refreshCircleState]);
 
   const [theme, setTheme] = useState<ChatTheme>('light');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -141,6 +203,93 @@ export function ChatApp() {
     }
   };
 
+  const handleOpenChannel = (channel: Channel) => {
+    selectChannel(channel);
+    setActiveSection('messages');
+    setMobileSidebarOpen(false);
+  };
+
+  const handleOpenChannelId = (channelId: string) => {
+    const matched = [...channels, ...directChats].find((c) => c.id === channelId);
+    if (matched) {
+      handleOpenChannel(matched);
+    }
+  };
+
+  const handleStartDirectByEmail = async (email: string) => {
+    const res = await addFriendByEmail(email);
+    if (res.success) {
+      setActiveSection('messages');
+    } else if (res.error) {
+      toast.error(res.error);
+    }
+  };
+
+  const handleUpdateProfile = async (payload: {
+    fullName?: string;
+    bio?: string;
+    status?: CirclePresenceStatus;
+    customText?: string | null;
+    customEmoji?: string | null;
+  }) => {
+    try {
+      const updated = await circleApi.updateProfile(payload);
+      setCircleMe(updated);
+      if (payload.status !== undefined || payload.customText !== undefined) {
+        getSocket().emit('circle:presence:update', {
+          status: payload.status,
+          customText: payload.customText,
+          customEmoji: payload.customEmoji,
+        });
+      }
+      toast.success('Circle profile & presence updated.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to update profile.');
+    }
+  };
+
+  const handleUpdatePreferences = async (
+    payload: Partial<Omit<CirclePreferences, 'userId'>>,
+  ) => {
+    try {
+      const prefs = await circleApi.updatePreferences(payload);
+      setCircleMe((prev) => (prev ? { ...prev, preferences: prefs } : prev));
+      toast.success('Privacy settings saved.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to save privacy settings.');
+    }
+  };
+
+  const handleRevokeDevice = async (deviceId: string) => {
+    try {
+      await circleApi.revokeDevice(deviceId);
+      setDevices((prev) => prev.filter((d) => d.id !== deviceId));
+      toast.success('Device session revoked.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to revoke device.');
+    }
+  };
+
+  const handleBlockUser = async (userId: string) => {
+    try {
+      await circleApi.blockUser(userId);
+      await refreshCircleState();
+      toast.success('User blocked.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to block user.');
+    }
+  };
+
+  const handleUnblockUser = async (userId: string) => {
+    try {
+      await circleApi.unblockUser(userId);
+      setBlockedUsers((prev) => prev.filter((b) => b.blockedId !== userId));
+      toast.success('User unblocked.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to unblock user.');
+    }
+  };
+
   return (
     <div
       data-chat-theme={theme}
@@ -148,59 +297,102 @@ export function ChatApp() {
         theme === 'dark' ? 'dark' : ''
       }`}
     >
-      {mobileSidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+      <CircleAppShell
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        presenceStatus={circleMe?.presence?.status ?? 'ONLINE'}
+        userInitials={getInitials(circleMe?.user?.fullName || userName)}
+      >
+        {activeSection === 'messages' ? (
+          <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {mobileSidebarOpen && (
+              <div
+                className="fixed inset-0 z-30 bg-slate-950/50 md:hidden"
+                onClick={() => setMobileSidebarOpen(false)}
+                aria-hidden="true"
+              />
+            )}
 
-      <ChatSidebar
-        channels={channels}
-        directChats={directChats}
-        currentChannel={currentChannel}
-        onlineMembers={onlineMembers}
-        onSelectChannel={selectChannel}
-        onOpenAddFriend={openAddFriend}
-        onOpenCreateChannel={openCreateChannel}
-        isLoadingChannels={isLoadingChannels}
-        isConnected={isConnected}
-        userName={userName}
-        userInitials={getInitials(userName)}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-      />
+            <ChatSidebar
+              channels={channels}
+              directChats={directChats}
+              currentChannel={currentChannel}
+              onlineMembers={onlineMembers}
+              onSelectChannel={selectChannel}
+              onOpenAddFriend={openAddFriend}
+              onOpenCreateChannel={openCreateChannel}
+              isLoadingChannels={isLoadingChannels}
+              isConnected={isConnected}
+              userName={userName}
+              userInitials={getInitials(userName)}
+              mobileOpen={mobileSidebarOpen}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
+            />
 
-      <ChatFeed
-        currentChannel={currentChannel}
-        messages={messages}
-        isLoadingMessages={isLoadingMessages}
-        currentUserId={activeUser?.id}
-        currentUserName={userName}
-        currentUserEmail={activeUser?.email}
-        currentUserRole={(activeUser as { role?: string })?.role}
-        onSendMessage={sendMessage}
-        onDeleteMessage={deleteMessage}
-        onEditMessage={editMessage}
-        onUploadFile={uploadFile}
-        onStartCall={(isVideo) => {
-          if (!currentChannel) return;
-          const targetUserId = currentChannel.isDirect ? currentChannel.friend?.id : undefined;
-          startCall(currentChannel.id, isVideo, targetUserId);
-        }}
-        getInitials={getInitials}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-      />
+            <ChatFeed
+              currentChannel={currentChannel}
+              messages={messages}
+              isLoadingMessages={isLoadingMessages}
+              currentUserId={activeUser?.id}
+              currentUserName={userName}
+              currentUserEmail={activeUser?.email}
+              currentUserRole={(activeUser as { role?: string })?.role}
+              onSendMessage={sendMessage}
+              onDeleteMessage={deleteMessage}
+              onEditMessage={editMessage}
+              onUploadFile={uploadFile}
+              onStartCall={(isVideo) => {
+                if (!currentChannel) return;
+                const targetUserId = currentChannel.isDirect
+                  ? currentChannel.friend?.id
+                  : undefined;
+                startCall(currentChannel.id, isVideo, targetUserId);
+              }}
+              getInitials={getInitials}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            />
 
-      <ChatRoster
-        onlineMembers={onlineMembers}
-        isCalling={Boolean(activeLiveKitRoom)}
-        onEndCall={endCall}
-        getInitials={getInitials}
-      />
+            <ChatRoster
+              onlineMembers={onlineMembers}
+              isCalling={Boolean(activeLiveKitRoom)}
+              onEndCall={endCall}
+              getInitials={getInitials}
+            />
+          </div>
+        ) : (
+          <CirclePanels
+            section={activeSection}
+            userName={userName}
+            circleMe={circleMe}
+            circleLoading={circleLoading}
+            channels={channels}
+            directChats={directChats}
+            onlineMembers={onlineMembers}
+            activeMessages={messages}
+            activeChannel={currentChannel}
+            isConnected={isConnected}
+            activeLiveKitRoom={activeLiveKitRoom}
+            devices={devices}
+            blockedUsers={blockedUsers}
+            currentDeviceKey={currentDeviceKey}
+            onNavigate={setActiveSection}
+            onOpenChannel={handleOpenChannel}
+            onOpenChannelId={handleOpenChannelId}
+            onStartDirectByEmail={handleStartDirectByEmail}
+            onOpenAddFriend={openAddFriend}
+            onOpenCreateChannel={openCreateChannel}
+            onStartCall={startCall}
+            onEndCall={endCall}
+            onUpdateProfile={handleUpdateProfile}
+            onUpdatePreferences={handleUpdatePreferences}
+            onRevokeDevice={handleRevokeDevice}
+            onBlockUser={handleBlockUser}
+            onUnblockUser={handleUnblockUser}
+          />
+        )}
+      </CircleAppShell>
 
 
       {/* Add Friend Dialog */}

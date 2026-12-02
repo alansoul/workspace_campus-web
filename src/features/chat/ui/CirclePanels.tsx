@@ -1,0 +1,1190 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Calendar,
+  FileText,
+  FolderOpen,
+  Hash,
+  Laptop,
+  Loader2,
+  Mail,
+  MessageSquare,
+  Phone,
+  Plus,
+  Search,
+  Shield,
+  ShieldBan,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Video,
+} from 'lucide-react';
+import type {
+  BlockedUserRecord,
+  CampusEventItem,
+  Channel,
+  ChatMessage,
+  CircleDevice,
+  CircleMeResponse,
+  CircleNavSection,
+  CirclePreferences,
+  CirclePresenceStatus,
+  CircleSearchMessageHit,
+  CircleSearchUser,
+  CircleVisibility,
+} from '../types/chat.types';
+import { circleApi } from '../services/circle.api';
+
+interface OnlineMember {
+  userId: string;
+  name: string;
+  email: string;
+  status?: string;
+  customText?: string | null;
+}
+
+export const PRESENCE_META: Record<
+  CirclePresenceStatus,
+  { label: string; dotClass: string; badgeClass: string }
+> = {
+  ONLINE: {
+    label: 'Online',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  IDLE: {
+    label: 'Idle',
+    dotClass: 'bg-amber-400',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  DND: {
+    label: 'Do Not Disturb',
+    dotClass: 'bg-rose-500',
+    badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  },
+  INVISIBLE: {
+    label: 'Invisible',
+    dotClass: 'bg-slate-400',
+    badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  },
+  OFFLINE: {
+    label: 'Offline',
+    dotClass: 'bg-slate-300 dark:bg-slate-600',
+    badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400',
+  },
+  IN_CALL: {
+    label: 'In a Call',
+    dotClass: 'bg-indigo-500',
+    badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  },
+  IN_MEETING: {
+    label: 'In a Meeting',
+    dotClass: 'bg-sky-500',
+    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  },
+  FOCUS: {
+    label: 'Focus Mode',
+    dotClass: 'bg-violet-500',
+    badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  },
+};
+
+interface CirclePanelsProps {
+  section: Exclude<CircleNavSection, 'messages'>;
+  userName: string;
+  circleMe: CircleMeResponse | null;
+  circleLoading: boolean;
+  channels: Channel[];
+  directChats: Channel[];
+  onlineMembers: OnlineMember[];
+  activeMessages: ChatMessage[];
+  activeChannel: Channel | null;
+  isConnected: boolean;
+  activeLiveKitRoom: string | null;
+  devices: CircleDevice[];
+  blockedUsers: BlockedUserRecord[];
+  currentDeviceKey: string;
+  onNavigate: (next: CircleNavSection) => void;
+  onOpenChannel: (channel: Channel) => void;
+  onOpenChannelId: (channelId: string) => void;
+  onStartDirectByEmail: (email: string) => Promise<void>;
+  onOpenAddFriend: () => void;
+  onOpenCreateChannel: () => void;
+  onStartCall: (channelId: string, isVideo: boolean, targetUserId?: string) => void;
+  onEndCall: () => void;
+  onUpdateProfile: (payload: {
+    fullName?: string;
+    bio?: string;
+    status?: CirclePresenceStatus;
+    customText?: string | null;
+    customEmoji?: string | null;
+  }) => Promise<void>;
+  onUpdatePreferences: (
+    payload: Partial<Omit<CirclePreferences, 'userId'>>,
+  ) => Promise<void>;
+  onRevokeDevice: (deviceId: string) => Promise<void>;
+  onBlockUser: (userId: string) => Promise<void>;
+  onUnblockUser: (userId: string) => Promise<void>;
+}
+
+export function CirclePanels({
+  section,
+  userName,
+  circleMe,
+  circleLoading,
+  channels,
+  directChats,
+  onlineMembers,
+  activeMessages,
+  activeChannel,
+  isConnected,
+  activeLiveKitRoom,
+  devices,
+  blockedUsers,
+  currentDeviceKey,
+  onNavigate,
+  onOpenChannel,
+  onOpenChannelId,
+  onStartDirectByEmail,
+  onOpenAddFriend,
+  onOpenCreateChannel,
+  onStartCall,
+  onEndCall,
+  onUpdateProfile,
+  onUpdatePreferences,
+  onRevokeDevice,
+  onBlockUser,
+  onUnblockUser,
+}: CirclePanelsProps) {
+  const [discoverQuery, setDiscoverQuery] = useState('');
+  const [discoverUsers, setDiscoverUsers] = useState<CircleSearchUser[]>([]);
+  const [loadedDiscoverQuery, setLoadedDiscoverQuery] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchHits, setSearchHits] = useState<CircleSearchMessageHit[]>([]);
+  const [searchUsersHits, setSearchUsersHits] = useState<CircleSearchUser[]>([]);
+  const [loadedSearchQuery, setLoadedSearchQuery] = useState<string | null>(null);
+
+  const [events, setEvents] = useState<CampusEventItem[]>([]);
+  const [eventsLoaded, setEventsLoaded] = useState(false);
+
+  const [fullNameEdit, setFullNameEdit] = useState<string | null>(null);
+  const [bioEdit, setBioEdit] = useState<string | null>(null);
+  const [customStatusEdit, setCustomStatusEdit] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  const fullNameDraft = fullNameEdit ?? circleMe?.user?.fullName ?? '';
+  const bioDraft = bioEdit ?? circleMe?.user?.bio ?? '';
+  const customStatusDraft = customStatusEdit ?? circleMe?.presence?.customText ?? '';
+
+  const discoverLoading = section === 'discover' && loadedDiscoverQuery !== discoverQuery;
+  const eventsLoading = section === 'events' && !eventsLoaded;
+  const trimmedSearch = searchQuery.trim();
+  const searching =
+    section === 'search' && Boolean(trimmedSearch) && loadedSearchQuery !== trimmedSearch;
+  const visibleSearchHits = trimmedSearch ? searchHits : [];
+  const visibleSearchUsers = trimmedSearch ? searchUsersHits : [];
+
+  useEffect(() => {
+    if (section !== 'discover') return;
+    let active = true;
+    const targetQuery = discoverQuery;
+    circleApi
+      .searchUsers(targetQuery, 24)
+      .then((list) => {
+        if (!active) return;
+        setDiscoverUsers(list);
+        setLoadedDiscoverQuery(targetQuery);
+      })
+      .catch(() => {
+        if (!active) return;
+        setDiscoverUsers([]);
+        setLoadedDiscoverQuery(targetQuery);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section, discoverQuery]);
+
+  useEffect(() => {
+    if (section !== 'events') return;
+    let active = true;
+    circleApi
+      .listCampusEvents()
+      .then((list) => {
+        if (!active) return;
+        setEvents(list);
+        setEventsLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setEvents([]);
+        setEventsLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section]);
+
+  useEffect(() => {
+    if (section !== 'search' || !trimmedSearch) return;
+    let active = true;
+    const q = trimmedSearch;
+    const handle = window.setTimeout(() => {
+      Promise.all([
+        circleApi.searchMessages(q, undefined, 20).catch(() => ({ results: [], total: 0 })),
+        circleApi.searchUsers(q, 12).catch(() => []),
+      ]).then(([msgRes, usrRes]) => {
+        if (!active) return;
+        setSearchHits(msgRes.results);
+        setSearchUsersHits(usrRes);
+        setLoadedSearchQuery(q);
+      });
+    }, 220);
+
+    return () => {
+      active = false;
+      window.clearTimeout(handle);
+    };
+  }, [section, trimmedSearch]);
+
+  const currentStatus: CirclePresenceStatus = circleMe?.presence?.status ?? 'ONLINE';
+  const statusMeta = PRESENCE_META[currentStatus] ?? PRESENCE_META.ONLINE;
+  const preferences = circleMe?.preferences;
+
+  const mediaMessages = activeMessages.filter((m) => Boolean(m.fileUrl) && !m.isDeleted);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await onUpdateProfile({
+        fullName: fullNameDraft.trim() || undefined,
+        bio: bioDraft.trim(),
+        customText: customStatusDraft.trim() || null,
+      });
+      setFullNameEdit(null);
+      setBioEdit(null);
+      setCustomStatusEdit(null);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleTogglePref = async (
+    key: keyof Omit<CirclePreferences, 'userId'>,
+    value: boolean | CircleVisibility | string | null,
+  ) => {
+    setSavingPrefs(true);
+    try {
+      await onUpdatePreferences({ [key]: value });
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* HOME */}
+        {section === 'home' && (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                  <span className={`h-2.5 w-2.5 rounded-full ${statusMeta.dotClass}`} />
+                  <span>Northstar Circle · {isConnected ? 'Connected' : 'Connecting…'}</span>
+                </div>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight">
+                  Welcome back, {circleMe?.user?.fullName || userName}
+                </h1>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  {circleMe?.presence?.customText
+                    ? `Status: ${circleMe.presence.customText}`
+                    : `${channels.length} channels · ${directChats.length} direct chats · ${onlineMembers.length} peers online`}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('messages')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  <span>Open Messages</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAddFriend}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Mail className="h-4 w-4" />
+                  <span>New DM</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    Channels ({channels.length})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={onOpenCreateChannel}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>New</span>
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {channels.slice(0, 6).map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => onOpenChannel(ch)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-900"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Hash className="h-4 w-4 shrink-0 text-slate-400" />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{ch.name}</div>
+                          {ch.description && (
+                            <div className="truncate text-xs text-slate-500">{ch.description}</div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs text-slate-400">Open</span>
+                    </button>
+                  ))}
+                  {channels.length === 0 && (
+                    <p className="py-4 text-center text-sm text-slate-500">No channels loaded yet.</p>
+                  )}
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    Direct Conversations ({directChats.length})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('discover')}
+                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Browse People
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {directChats.slice(0, 6).map((dm) => (
+                    <button
+                      key={dm.id}
+                      type="button"
+                      onClick={() => onOpenChannel(dm)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-900"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                          {(dm.friend?.name || 'P')[0]?.toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">
+                            {dm.friend?.name || 'Direct Chat'}
+                          </div>
+                          {dm.friend?.email && (
+                            <div className="truncate text-xs text-slate-500">{dm.friend.email}</div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs text-slate-400">Message</span>
+                    </button>
+                  ))}
+                  {directChats.length === 0 && (
+                    <p className="py-4 text-center text-sm text-slate-500">
+                      No direct conversations yet. Start a DM from Discover or New DM.
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* COMMUNITIES */}
+        {section === 'communities' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold">Campus Communities &amp; Channels</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  All public campus rooms, club hubs, and course channels you belong to.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenCreateChannel}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create Channel</span>
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {channels.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold">
+                        <Hash className="h-4 w-4 text-indigo-500" />
+                        <span>{ch.name}</span>
+                      </div>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {ch.type || 'TEXT'}
+                      </span>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                      {ch.topic || ch.description || 'Active campus communication channel'}
+                    </p>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                    <span className="text-xs text-slate-500">
+                      {ch.memberCount !== undefined ? `${ch.memberCount} members` : 'Open room'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenChannel(ch)}
+                      className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      Join conversation →
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* CALLS */}
+        {section === 'calls' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold">Voice &amp; Video Rooms</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Start an encrypted LiveKit audio huddle or video room in any channel or DM.
+                </p>
+              </div>
+              {activeLiveKitRoom && (
+                <button
+                  type="button"
+                  onClick={onEndCall}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700"
+                >
+                  Leave Active Room ({activeLiveKitRoom})
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[...directChats, ...channels].map((room) => (
+                <div
+                  key={room.id}
+                  className="flex items-center justify-between rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                >
+                  <div className="min-w-0 pr-3">
+                    <div className="truncate font-semibold">
+                      {room.isDirect ? room.friend?.name || 'Direct Peer' : `#${room.name}`}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {room.isDirect ? '1-to-1 Call Room' : 'Channel Voice & Video'}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(room.id, false, room.friend?.id)}
+                      aria-label={`Start audio call in ${room.name}`}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      <span>Audio</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(room.id, true, room.friend?.id)}
+                      aria-label={`Start video call in ${room.name}`}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      <span>Video</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* EVENTS */}
+        {section === 'events' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-xl font-bold">Campus Events</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Upcoming campus meetups, club sessions, and community schedules.
+              </p>
+            </div>
+            {eventsLoading ? (
+              <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading campus events…</span>
+              </div>
+            ) : events.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+                <Calendar className="mx-auto h-8 w-8 text-slate-400" />
+                <h2 className="mt-3 text-sm font-semibold">No upcoming campus events right now</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  University-linked events and scheduled Circle community sessions appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {events.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                  >
+                    <div className="font-semibold">{ev.title}</div>
+                    {ev.description && (
+                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                        {ev.description}
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
+                      {ev.location && <span>Location: {ev.location}</span>}
+                      {ev.eventDate && (
+                        <span>Date: {new Date(ev.eventDate).toLocaleDateString()}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* DISCOVER */}
+        {section === 'discover' && (
+          <div className="space-y-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="text-xl font-bold">Discover Peers</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Find verified campus peers and start direct conversations.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={discoverQuery}
+                  onChange={(e) => setDiscoverQuery(e.target.value)}
+                  placeholder="Search name, @username, email…"
+                  aria-label="Search campus peers"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            {discoverLoading ? (
+              <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Searching directory…</span>
+              </div>
+            ) : discoverUsers.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
+                No matching active users found.
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {discoverUsers.map((peer) => {
+                  const peerStatus = (peer.presenceStatus as CirclePresenceStatus) || 'OFFLINE';
+                  const dot = PRESENCE_META[peerStatus]?.dotClass ?? 'bg-slate-400';
+                  return (
+                    <div
+                      key={peer.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+                            <span className="truncate font-semibold">{peer.fullName}</span>
+                          </div>
+                          <div className="truncate text-xs text-slate-500">
+                            @{peer.username} · {peer.email}
+                          </div>
+                          {peer.bio && (
+                            <p className="mt-1.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
+                              {peer.bio}
+                            </p>
+                          )}
+                        </div>
+                        {peer.university?.shortCode && (
+                          <span className="shrink-0 rounded-md bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                            {peer.university.shortCode}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onBlockUser(peer.id)}
+                          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                        >
+                          Block
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onStartDirectByEmail(peer.email)}
+                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                        >
+                          Message
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FILES */}
+        {section === 'files' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-xl font-bold">Shared Files &amp; Media</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Attachments shared inside{' '}
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {activeChannel
+                    ? activeChannel.isDirect
+                      ? activeChannel.friend?.name || 'Direct Chat'
+                      : `#${activeChannel.name}`
+                    : 'your current conversation'}
+                </span>
+                .
+              </p>
+            </div>
+            {mediaMessages.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+                <FolderOpen className="mx-auto h-8 w-8 text-slate-400" />
+                <p className="mt-2 text-sm text-slate-500">
+                  No files have been shared in the active conversation yet.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                {mediaMessages.map((fileMsg) => (
+                  <div key={fileMsg.id} className="flex items-center justify-between gap-3 p-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileText className="h-5 w-5 shrink-0 text-indigo-500" />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">
+                          {fileMsg.fileName || 'Shared Attachment'}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {fileMsg.fileType || 'FILE'} · Shared by {fileMsg.senderName}
+                        </div>
+                      </div>
+                    </div>
+                    {fileMsg.fileUrl && (
+                      <a
+                        href={fileMsg.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      >
+                        Open
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* NOTIFICATIONS */}
+        {section === 'notifications' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-xl font-bold">Notifications &amp; Quiet Hours</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Control notification lock-screen privacy previews and focus schedules.
+              </p>
+            </div>
+            <div className="space-y-4 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-semibold">Hide message preview in notifications</div>
+                  <div className="text-xs text-slate-500">
+                    When enabled, push/toast banners omit message body content.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(preferences?.privateNotificationPreview)}
+                  disabled={savingPrefs}
+                  onClick={() =>
+                    handleTogglePref(
+                      'privateNotificationPreview',
+                      !preferences?.privateNotificationPreview,
+                    )
+                  }
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    preferences?.privateNotificationPreview
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {preferences?.privateNotificationPreview ? 'Protected On' : 'Standard Preview'}
+                </button>
+              </div>
+              <div className="border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800">
+                Realtime Socket Status: {isConnected ? 'Connected & Receiving' : 'Reconnecting'}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SEARCH */}
+        {section === 'search' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-xl font-bold">Global Circle Search</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Search accessible messages and active campus members.
+              </p>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search messages or people…"
+                aria-label="Global Circle search"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+
+            {searching && (
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Searching…</span>
+              </div>
+            )}
+
+            {!searching && trimmedSearch && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <section className="space-y-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Messages ({visibleSearchHits.length})
+                  </h2>
+                  {visibleSearchHits.map((hit) => (
+                    <button
+                      key={hit.id}
+                      type="button"
+                      onClick={() => onOpenChannelId(hit.channelId)}
+                      className="block w-full rounded-xl border border-slate-200 p-3 text-left transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+                    >
+                      <div className="flex items-center justify-between text-xs text-slate-500">
+                        <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                          {hit.channel?.isDirect ? 'Direct Message' : `#${hit.channel?.name || 'channel'}`}
+                        </span>
+                        <span>{hit.senderName}</span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-sm">{hit.content}</p>
+                    </button>
+                  ))}
+                  {visibleSearchHits.length === 0 && (
+                    <p className="text-sm text-slate-500">No matching messages in your channels.</p>
+                  )}
+                </section>
+
+                <section className="space-y-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    People ({visibleSearchUsers.length})
+                  </h2>
+                  {visibleSearchUsers.map((usr) => (
+                    <div
+                      key={usr.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="truncate text-sm font-medium">{usr.fullName}</div>
+                        <div className="truncate text-xs text-slate-500">{usr.email}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onStartDirectByEmail(usr.email)}
+                        className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                      >
+                        Message
+                      </button>
+                    </div>
+                  ))}
+                  {visibleSearchUsers.length === 0 && (
+                    <p className="text-sm text-slate-500">No matching active peers.</p>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* PROFILE OR SETTINGS */}
+        {(section === 'profile' || section === 'settings') && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold">
+                  {section === 'profile'
+                    ? 'Circle Profile & Presence'
+                    : 'Privacy, Devices & Consent'}
+                </h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Manage how peers see your availability, active devices, and optional AI tools.
+                </p>
+              </div>
+              {circleLoading && <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />}
+            </div>
+
+            {/* Presence & Profile Form */}
+            <form
+              onSubmit={handleSaveProfile}
+              className="space-y-4 rounded-2xl border border-slate-200 p-5 dark:border-slate-800"
+            >
+              <div>
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Availability Status
+                </span>
+                <div
+                  role="group"
+                  aria-label="Availability Status"
+                  className="mt-2 flex flex-wrap gap-2"
+                >
+                  {(['ONLINE', 'IDLE', 'DND', 'INVISIBLE', 'FOCUS'] as CirclePresenceStatus[]).map(
+                    (st) => {
+                      const meta = PRESENCE_META[st];
+                      const active = currentStatus === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => onUpdateProfile({ status: st })}
+                          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                            active
+                              ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                              : 'border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                          <span>{meta.label}</span>
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="circle-display-name"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Display Name
+                  </label>
+                  <input
+                    id="circle-display-name"
+                    type="text"
+                    value={fullNameDraft}
+                    onChange={(e) => setFullNameEdit(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="circle-custom-status"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Custom Status Note
+                  </label>
+                  <input
+                    id="circle-custom-status"
+                    type="text"
+                    placeholder="e.g. Studying in library"
+                    value={customStatusDraft}
+                    onChange={(e) => setCustomStatusEdit(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="circle-bio"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Bio
+                </label>
+                <textarea
+                  id="circle-bio"
+                  rows={2}
+                  value={bioDraft}
+                  onChange={(e) => setBioEdit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>Save Profile</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Privacy & AI Consent */}
+            <div className="space-y-4 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Shield className="h-4 w-4 text-indigo-500" />
+                <span>Privacy &amp; Explicit AI Consent</span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="privacy-online"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  >
+                    Who can see my online status
+                  </label>
+                  <select
+                    id="privacy-online"
+                    value={preferences?.onlineStatusVisibility || 'EVERYONE'}
+                    disabled={savingPrefs}
+                    onChange={(e) =>
+                      handleTogglePref(
+                        'onlineStatusVisibility',
+                        e.target.value as CircleVisibility,
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value="EVERYONE">Everyone</option>
+                    <option value="CONTACTS">Contacts &amp; Channel Members</option>
+                    <option value="NOBODY">Nobody</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="privacy-lastseen"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  >
+                    Who can see my last seen
+                  </label>
+                  <select
+                    id="privacy-lastseen"
+                    value={preferences?.lastSeenVisibility || 'EVERYONE'}
+                    disabled={savingPrefs}
+                    onChange={(e) =>
+                      handleTogglePref(
+                        'lastSeenVisibility',
+                        e.target.value as CircleVisibility,
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value="EVERYONE">Everyone</option>
+                    <option value="CONTACTS">Contacts &amp; Channel Members</option>
+                    <option value="NOBODY">Nobody</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleTogglePref('readReceiptsEnabled', !preferences?.readReceiptsEnabled)
+                  }
+                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
+                >
+                  <span>Send Read Receipts</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {preferences?.readReceiptsEnabled !== false ? 'On' : 'Off'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleTogglePref(
+                      'typingIndicatorsEnabled',
+                      !preferences?.typingIndicatorsEnabled,
+                    )
+                  }
+                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
+                >
+                  <span>Share Typing Indicators</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {preferences?.typingIndicatorsEnabled !== false ? 'On' : 'Off'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleTogglePref('aiAssistEnabled', !preferences?.aiAssistEnabled)
+                  }
+                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-violet-500" />
+                    <span>Opt-in AI Assist</span>
+                  </span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {preferences?.aiAssistEnabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleTogglePref(
+                      'voiceTranscriptionEnabled',
+                      !preferences?.voiceTranscriptionEnabled,
+                    )
+                  }
+                  className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
+                >
+                  <span>Voice Note Transcription (Opt-in)</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {preferences?.voiceTranscriptionEnabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Devices & Blocked Users */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section className="space-y-3 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Laptop className="h-4 w-4 text-indigo-500" />
+                  <span>Connected Devices ({devices.length})</span>
+                </div>
+                <div className="space-y-2">
+                  {devices.map((dev) => {
+                    const isCurrent = dev.deviceKey === currentDeviceKey;
+                    return (
+                      <div
+                        key={dev.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 p-3 dark:border-slate-800"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {dev.platform === 'ANDROID' || dev.platform === 'IOS' ? (
+                            <Smartphone className="h-4 w-4 shrink-0 text-slate-400" />
+                          ) : (
+                            <Laptop className="h-4 w-4 shrink-0 text-slate-400" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold">
+                              {dev.deviceName}{' '}
+                              {isCurrent && (
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  (This device)
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {dev.platform} · Active{' '}
+                              {new Date(dev.lastActiveAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onRevokeDevice(dev.id)}
+                          aria-label={`Revoke device ${dev.deviceName}`}
+                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {devices.length === 0 && (
+                    <p className="text-xs text-slate-500">No active devices registered.</p>
+                  )}
+                </div>
+              </section>
+
+              <section className="space-y-3 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <ShieldBan className="h-4 w-4 text-rose-500" />
+                  <span>Blocked Users ({blockedUsers.length})</span>
+                </div>
+                <div className="space-y-2">
+                  {blockedUsers.map((blk) => (
+                    <div
+                      key={blk.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 p-3 dark:border-slate-800"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold">
+                          {blk.blockedUser?.fullName || blk.blockedId}
+                        </div>
+                        {blk.blockedUser?.email && (
+                          <div className="truncate text-[11px] text-slate-500">
+                            {blk.blockedUser.email}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onUnblockUser(blk.blockedId)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                        <span>Unblock</span>
+                      </button>
+                    </div>
+                  ))}
+                  {blockedUsers.length === 0 && (
+                    <p className="text-xs text-slate-500">You have not blocked any users.</p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
