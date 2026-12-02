@@ -19,7 +19,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
@@ -103,10 +107,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     setMyJobs(loadedJobs);
     setContracts(ctrs);
     setFinance(fin);
-    if (loadedJobs.length > 0 && !selectedJobId) {
-      setSelectedJobId(loadedJobs[0].id);
+    if (loadedJobs.length > 0) {
+      setSelectedJobId((prev) => prev || loadedJobs[0].id);
     }
-  }, [selectedJobId]);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -184,10 +188,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       await loadClientData();
       router.push('/client/jobs');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Could not publish project.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Could not publish project.'));
     } finally {
       setIsPublishing(false);
     }
@@ -210,8 +211,16 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-3 space-y-2">
           <p className="text-xs font-medium text-slate-500 px-2">Active mode</p>
           <WorkspaceModeSwitcher
-            activeMode="CLIENT"
-            isAdminCapable={Boolean(user?.capabilities?.isAdminCapable || user?.role === 'ADMIN')}
+            activeMode={
+              (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
+              'CLIENT'
+            }
+            isAdminCapable={Boolean(
+              user?.capabilities?.isAdminCapable ||
+                ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
+                  user?.role || '',
+                ),
+            )}
             isAgencyCapable
             onSwitch={handleModeSwitch}
           />
@@ -589,9 +598,14 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                         <button
                           type="button"
                           onClick={async () => {
-                            await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
-                            const list = await northstarService.listJobProposals(selectedJobId);
-                            setJobProposals(list);
+                            try {
+                              await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
+                              const list = await northstarService.listJobProposals(selectedJobId);
+                              setJobProposals(list);
+                              toast.success('Applicant shortlisted.');
+                            } catch (err: unknown) {
+                              toast.error(getApiErrorMessage(err, 'Could not shortlist proposal.'));
+                            }
                           }}
                           className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
                         >
@@ -639,6 +653,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   key={ctr.id}
                   contract={ctr}
                   viewerRole="CLIENT"
+                  payments={finance?.payments}
                   onRefresh={loadClientData}
                 />
               ))

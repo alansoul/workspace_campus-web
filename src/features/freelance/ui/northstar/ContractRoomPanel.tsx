@@ -14,8 +14,13 @@ import {
   Star,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 import type {
+  FinancialOverviewResponse,
   MarketplaceContract,
   PaymentProviderType,
 } from '../../types/northstar.types';
@@ -23,12 +28,14 @@ import type {
 interface ContractRoomPanelProps {
   contract: MarketplaceContract;
   viewerRole: 'CLIENT' | 'FREELANCER';
+  payments?: FinancialOverviewResponse['payments'];
   onRefresh: () => void | Promise<void>;
 }
 
 export function ContractRoomPanel({
   contract,
   viewerRole,
+  payments = [],
   onRefresh,
 }: ContractRoomPanelProps) {
   const [deliverableNotes, setDeliverableNotes] = useState<Record<string, string>>({});
@@ -46,6 +53,22 @@ export function ContractRoomPanel({
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const resolvePendingOrder = (milestoneId: string) => {
+    const localPending = pendingPaymentByMilestone[milestoneId];
+    if (localPending) return localPending;
+    const hydrated = payments.find(
+      (p) =>
+        (p.status === 'PENDING' || p.status === 'CREATED') &&
+        (p.milestoneId === milestoneId || p.milestone?.id === milestoneId),
+    );
+    if (!hydrated) return undefined;
+    return {
+      id: hydrated.id,
+      provider: hydrated.provider,
+      providerOrderId: hydrated.providerOrderId,
+    };
+  };
+
   const handleFundMilestone = async (milestoneId: string, provider: PaymentProviderType) => {
     setBusyId(milestoneId);
     try {
@@ -62,15 +85,15 @@ export function ContractRoomPanel({
         `Created ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox confirmation to lock escrow.`,
       );
       await onRefresh();
-    } catch {
-      toast.error('Could not initialize payment order.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Could not initialize payment order.'));
     } finally {
       setBusyId(null);
     }
   };
 
   const handleVerifySandboxPayment = async (milestoneId: string) => {
-    const pending = pendingPaymentByMilestone[milestoneId];
+    const pending = resolvePendingOrder(milestoneId);
     if (!pending) return;
     setBusyId(milestoneId);
     try {
@@ -82,8 +105,8 @@ export function ContractRoomPanel({
         return next;
       });
       await onRefresh();
-    } catch {
-      toast.error('Sandbox capture verification failed.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Sandbox capture verification failed.'));
     } finally {
       setBusyId(null);
     }
@@ -189,10 +212,12 @@ export function ContractRoomPanel({
       await onRefresh();
       toast.success('Verified review published.');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Reviews require at least one approved or settled milestone.';
-      toast.error(msg);
+      toast.error(
+        getApiErrorMessage(
+          err,
+          'Reviews require at least one approved or settled milestone.',
+        ),
+      );
     }
   };
 
@@ -304,7 +329,7 @@ export function ContractRoomPanel({
         </h4>
         <div className="space-y-3">
           {contract.milestones.map((ms) => {
-            const pendingOrder = pendingPaymentByMilestone[ms.id];
+            const pendingOrder = resolvePendingOrder(ms.id);
             const latestDeliverable = ms.deliverables?.[0];
             return (
               <div
@@ -377,8 +402,16 @@ export function ContractRoomPanel({
                             type="button"
                             disabled={busyId === ms.id}
                             onClick={async () => {
-                              await northstarService.startMilestone(ms.id);
-                              await onRefresh();
+                              setBusyId(ms.id);
+                              try {
+                                await northstarService.startMilestone(ms.id);
+                                toast.success('Milestone marked IN_PROGRESS.');
+                                await onRefresh();
+                              } catch (err: unknown) {
+                                toast.error(getApiErrorMessage(err, 'Could not start milestone work.'));
+                              } finally {
+                                setBusyId(null);
+                              }
                             }}
                             className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
                           >
@@ -509,8 +542,12 @@ export function ContractRoomPanel({
                 <select
                   value={task.status}
                   onChange={async (e) => {
-                    await northstarService.updateTaskStatus(contract.id, task.id, e.target.value);
-                    await onRefresh();
+                    try {
+                      await northstarService.updateTaskStatus(contract.id, task.id, e.target.value);
+                      await onRefresh();
+                    } catch (err: unknown) {
+                      toast.error(getApiErrorMessage(err, 'Could not update task status.'));
+                    }
                   }}
                   aria-label={`Task status for ${task.title}`}
                   className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
@@ -588,6 +625,37 @@ export function ContractRoomPanel({
               </button>
             </div>
           </form>
+
+          {(contract.timeEntries?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
+              {contract.timeEntries?.slice(0, 3).map((entry) => (
+                <div key={entry.id} className="flex justify-between gap-2">
+                  <span className="truncate">{entry.note || 'Tracked session'}</span>
+                  <span className="shrink-0 font-medium">{entry.durationMinutes}m</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(contract.reviews?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+              {contract.reviews?.map((rev) => (
+                <div key={rev.id} className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 px-2.5 py-1.5">
+                  <span className="font-semibold">{rev.rating}★</span> by {rev.author?.fullName}: {rev.comment}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(contract.disputes?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+              {contract.disputes?.map((d) => (
+                <div key={d.id} className="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 px-2.5 py-1.5 text-rose-700 dark:text-rose-300">
+                  <span className="font-semibold">{d.status}:</span> {d.reason}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

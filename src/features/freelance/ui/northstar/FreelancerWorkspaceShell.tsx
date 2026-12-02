@@ -23,12 +23,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
   MarketplaceJob,
   MarketplaceProposal,
+  PaymentProviderType,
 } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
@@ -93,6 +98,8 @@ export function FreelancerWorkspaceShell({
   const [bio, setBio] = useState('');
   const [hourlyRateRupees, setHourlyRateRupees] = useState('1200');
   const [skillsText, setSkillsText] = useState('TypeScript, Next.js, NestJS');
+  const [payoutProvider, setPayoutProvider] = useState<PaymentProviderType>('RAZORPAY_ROUTE');
+  const [selectedAccountId, setSelectedAccountId] = useState('');
   const [bankExternalId, setBankExternalId] = useState('acc_sandbox_bank_01');
   const [bankLast4, setBankLast4] = useState('4242');
   const [withdrawRupees, setWithdrawRupees] = useState('500');
@@ -111,6 +118,9 @@ export function FreelancerWorkspaceShell({
       setProposals(props);
       setSavedJobs(saved);
       setFinance(fin);
+      if (fin?.providerAccounts?.length) {
+        setSelectedAccountId((prev) => prev || fin.providerAccounts[0].id);
+      }
       const fp = prof?.freelancerProfile as Record<string, unknown> | null | undefined;
       if (fp) {
         setHeadline(String(fp.headline || ''));
@@ -178,23 +188,20 @@ export function FreelancerWorkspaceShell({
     e.preventDefault();
     try {
       await northstarService.registerProviderAccount({
-        provider: 'RAZORPAY_ROUTE',
+        provider: payoutProvider,
         externalAccountId: bankExternalId.trim(),
         maskedBankLast4: bankLast4.trim(),
       });
       toast.success('Payout account linked cleanly.');
       await loadWorkspace();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Could not link payout account.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Could not link payout account.'));
     }
   };
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
-    const accountId = finance?.providerAccounts[0]?.id;
+    const accountId = selectedAccountId || finance?.providerAccounts[0]?.id;
     if (!accountId) {
       toast.error('Link a beneficiary payout account first.');
       return;
@@ -207,15 +214,16 @@ export function FreelancerWorkspaceShell({
       toast.success('Withdrawal submitted and ledger debited.');
       await loadWorkspace();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Withdrawal rejected.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Withdrawal rejected.'));
     }
   };
 
   const availableMinor = finance?.balances?.availableBalanceMinor ?? 0;
   const withdrawnMinor = finance?.balances?.withdrawnTotalMinor ?? 0;
+  const isAdminCapable = Boolean(
+    user?.capabilities?.isAdminCapable ||
+      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(user?.role || ''),
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
@@ -226,8 +234,11 @@ export function FreelancerWorkspaceShell({
             Active mode
           </p>
           <WorkspaceModeSwitcher
-            activeMode="FREELANCER"
-            isAdminCapable={Boolean(user?.capabilities?.isAdminCapable || user?.role === 'ADMIN')}
+            activeMode={
+              (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
+              'FREELANCER'
+            }
+            isAdminCapable={isAdminCapable}
             isAgencyCapable
             onSwitch={handleModeSwitch}
           />
@@ -315,8 +326,13 @@ export function FreelancerWorkspaceShell({
                     <button
                       type="button"
                       onClick={async () => {
-                        await northstarService.unsaveJob(item.job.id);
-                        await loadWorkspace();
+                        try {
+                          await northstarService.unsaveJob(item.job.id);
+                          await loadWorkspace();
+                          toast.success('Removed from saved jobs.');
+                        } catch (err: unknown) {
+                          toast.error(getApiErrorMessage(err, 'Could not remove saved job.'));
+                        }
                       }}
                       className="text-xs text-rose-600 hover:underline cursor-pointer"
                     >
@@ -348,7 +364,12 @@ export function FreelancerWorkspaceShell({
                         {p.job?.title || 'Project proposal'}
                       </p>
                       <p className="text-xs text-slate-500">
-                        Bid: {formatMinorCurrency(p.bidAmountMinor ?? p.bidAmount * 100)} · {p.deliveryDays} days
+                        Bid:{' '}
+                        {formatMinorCurrency(
+                          p.bidAmountMinor ?? p.bidAmount * 100,
+                          p.job?.currency || 'INR',
+                        )}{' '}
+                        · {p.deliveryDays} days
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -359,8 +380,15 @@ export function FreelancerWorkspaceShell({
                         <button
                           type="button"
                           onClick={async () => {
-                            await northstarService.updateProposalStatus(p.id, 'WITHDRAWN');
-                            await loadWorkspace();
+                            try {
+                              await northstarService.updateProposalStatus(p.id, 'WITHDRAWN');
+                              toast.success('Proposal withdrawn.');
+                              await loadWorkspace();
+                            } catch (err: unknown) {
+                              toast.error(
+                                getApiErrorMessage(err, 'Could not withdraw proposal.'),
+                              );
+                            }
                           }}
                           className="text-xs text-rose-600 hover:underline cursor-pointer"
                         >
@@ -405,6 +433,7 @@ export function FreelancerWorkspaceShell({
                   key={ctr.id}
                   contract={ctr}
                   viewerRole="FREELANCER"
+                  payments={finance?.payments}
                   onRefresh={loadWorkspace}
                 />
               ))
@@ -425,6 +454,15 @@ export function FreelancerWorkspaceShell({
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Beneficiary payout account ({finance?.providerAccounts.length ?? 0} linked)
                 </h3>
+                <select
+                  value={payoutProvider}
+                  onChange={(e) => setPayoutProvider(e.target.value as PaymentProviderType)}
+                  aria-label="Payout provider"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                >
+                  <option value="RAZORPAY_ROUTE">Razorpay Route</option>
+                  <option value="CASHFREE_EASY_SPLIT">Cashfree Easy Split</option>
+                </select>
                 <input
                   type="text"
                   value={bankExternalId}
@@ -458,6 +496,20 @@ export function FreelancerWorkspaceShell({
                 <p className="text-xs text-slate-500">
                   Available in ledger: {formatMinorCurrency(availableMinor)}
                 </p>
+                {(finance?.providerAccounts.length ?? 0) > 0 && (
+                  <select
+                    value={selectedAccountId}
+                    onChange={(e) => setSelectedAccountId(e.target.value)}
+                    aria-label="Beneficiary payout account"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                  >
+                    {finance?.providerAccounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.provider} (*{acc.maskedBankLast4 || '0000'}) · {acc.kycStatus}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="number"
                   min={1}

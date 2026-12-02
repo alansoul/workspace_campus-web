@@ -36,8 +36,12 @@ export default function RoleOnboardingPage() {
           <button
             type="button"
             onClick={async () => {
-              await switchWorkspaceMode('FREELANCER');
-              router.push('/onboarding/freelancer');
+              try {
+                await switchWorkspaceMode('FREELANCER');
+                router.push('/onboarding/freelancer');
+              } catch {
+                toast.error('Could not activate Freelancer workspace mode.');
+              }
             }}
             className="text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2 hover:border-blue-600 cursor-pointer"
           >
@@ -49,8 +53,12 @@ export default function RoleOnboardingPage() {
           <button
             type="button"
             onClick={async () => {
-              await switchWorkspaceMode('CLIENT');
-              router.push('/onboarding/client');
+              try {
+                await switchWorkspaceMode('CLIENT');
+                router.push('/onboarding/client');
+              } catch {
+                toast.error('Could not activate Client workspace mode.');
+              }
             }}
             className="text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2 hover:border-blue-600 cursor-pointer"
           >

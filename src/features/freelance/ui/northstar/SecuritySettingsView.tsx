@@ -63,7 +63,7 @@ export function SecuritySettingsView() {
         </p>
         <p>
           <strong>Two-factor readiness:</strong>{' '}
-          {user?.isTwoFactorEnabled ? 'Enabled' : 'Protected via signed OTP + Argond2id session rotation'}
+          {user?.isTwoFactorEnabled ? 'Enabled' : 'Protected via signed OTP + Argon2id session rotation'}
         </p>
       </div>
 

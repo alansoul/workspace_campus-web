@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, FileText, Gavel, ShieldCheck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 
 export function AdminMarketplaceConsole() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
@@ -51,10 +55,7 @@ export function AdminMarketplaceConsole() {
       toast.success(`Dispute resolved (${decision}).`);
       await loadGovernance();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Could not resolve dispute.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Could not resolve dispute.'));
     }
   };
 
@@ -119,13 +120,17 @@ export function AdminMarketplaceConsole() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await northstarService.reviewAdminKyc({
-                          targetType: 'FREELANCER',
-                          targetId: id,
-                          status: 'VERIFIED',
-                        });
-                        toast.success('KYC verified.');
-                        await loadGovernance();
+                        try {
+                          await northstarService.reviewAdminKyc({
+                            targetType: 'FREELANCER',
+                            targetId: id,
+                            status: 'VERIFIED',
+                          });
+                          toast.success('KYC verified.');
+                          await loadGovernance();
+                        } catch (err: unknown) {
+                          toast.error(getApiErrorMessage(err, 'Could not verify KYC record.'));
+                        }
                       }}
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-white cursor-pointer"
                     >
@@ -134,13 +139,17 @@ export function AdminMarketplaceConsole() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await northstarService.reviewAdminKyc({
-                          targetType: 'FREELANCER',
-                          targetId: id,
-                          status: 'REJECTED',
-                        });
-                        toast.success('KYC rejected.');
-                        await loadGovernance();
+                        try {
+                          await northstarService.reviewAdminKyc({
+                            targetType: 'FREELANCER',
+                            targetId: id,
+                            status: 'REJECTED',
+                          });
+                          toast.success('KYC rejected.');
+                          await loadGovernance();
+                        } catch (err: unknown) {
+                          toast.error(getApiErrorMessage(err, 'Could not reject KYC record.'));
+                        }
                       }}
                       className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-white cursor-pointer"
                     >

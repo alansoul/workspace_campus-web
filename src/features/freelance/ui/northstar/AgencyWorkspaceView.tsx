@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Building2, Plus, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 import type { AgencyOrganization } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 
@@ -79,10 +83,7 @@ export function AgencyWorkspaceView() {
       setInviteEmail('');
       await loadOrganizations();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Could not invite member.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Could not invite member.'));
     }
   };
 
@@ -98,14 +99,26 @@ export function AgencyWorkspaceView() {
           </p>
         </div>
         <WorkspaceModeSwitcher
-          activeMode="AGENCY"
-          isAdminCapable={Boolean(user?.capabilities?.isAdminCapable || user?.role === 'ADMIN')}
+          activeMode={
+            (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
+            'AGENCY'
+          }
+          isAdminCapable={Boolean(
+            user?.capabilities?.isAdminCapable ||
+              ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
+                user?.role || '',
+              ),
+          )}
           isAgencyCapable
           onSwitch={async (mode) => {
-            await switchWorkspaceMode(mode);
-            if (mode === 'CLIENT') router.push('/client/dashboard');
-            else if (mode === 'FREELANCER') router.push('/workspace');
-            else if (mode === 'ADMIN') router.push('/admin');
+            try {
+              await switchWorkspaceMode(mode);
+              if (mode === 'CLIENT') router.push('/client/dashboard');
+              else if (mode === 'FREELANCER') router.push('/workspace');
+              else if (mode === 'ADMIN') router.push('/admin');
+            } catch (err: unknown) {
+              toast.error(getApiErrorMessage(err, 'Could not switch workspace mode.'));
+            }
           }}
         />
       </div>
@@ -148,13 +161,19 @@ export function AgencyWorkspaceView() {
                   key={org.id}
                   type="button"
                   onClick={async () => {
-                    await switchWorkspaceMode('AGENCY', org.id);
-                    const [detail, metrics] = await Promise.all([
-                      northstarService.getOrganizationDetail(org.id),
-                      northstarService.getOrganizationOverview(org.id),
-                    ]);
-                    setSelectedOrg(detail);
-                    setOverview(metrics);
+                    try {
+                      await switchWorkspaceMode('AGENCY', org.id);
+                      const [detail, metrics] = await Promise.all([
+                        northstarService.getOrganizationDetail(org.id),
+                        northstarService.getOrganizationOverview(org.id),
+                      ]);
+                      setSelectedOrg(detail);
+                      setOverview(metrics);
+                    } catch (err: unknown) {
+                      toast.error(
+                        getApiErrorMessage(err, 'Could not switch active agency organization.'),
+                      );
+                    }
                   }}
                   className={`w-full text-left rounded-xl border p-3 text-xs cursor-pointer ${
                     selectedOrg?.id === org.id

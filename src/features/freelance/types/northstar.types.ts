@@ -240,6 +240,7 @@ export interface FinancialOverviewResponse {
   };
   payments: Array<{
     id: string;
+    milestoneId?: string;
     provider: PaymentProviderType;
     providerOrderId: string;
     amountMinor: number;

@@ -56,6 +56,45 @@ const processQueue = (error: unknown = null) => {
   failedQueue = [];
 };
 
+const AUTH_ROUTE_PREFIXES = [
+  '/login',
+  '/register',
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/verify-email',
+];
+
+const PUBLIC_EXACT_ROUTES = new Set([
+  '/',
+  '/academics',
+  '/chat',
+  '/freelance',
+  '/find-work',
+  '/hire-talent',
+  '/categories',
+  '/how-it-works',
+  '/pricing',
+  '/trust-and-safety',
+  '/about',
+  '/help',
+  '/contact',
+  '/terms',
+  '/privacy',
+]);
+
+export function isAuthAppRoute(pathname: string): boolean {
+  return AUTH_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+export function isPublicAppRoute(pathname: string): boolean {
+  return (
+    PUBLIC_EXACT_ROUTES.has(pathname) ||
+    isAuthAppRoute(pathname) ||
+    pathname.startsWith('/setup')
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Response Interceptor: 502 Cold Boot Retries & 401 Protected Route Redirects
 // ---------------------------------------------------------------------------
@@ -84,27 +123,18 @@ axiosInstance.interceptors.response.use(
     if (error.response?.status === 401 && config && typeof window !== 'undefined') {
       const requestUrl = config.url || '';
       const currentPath = window.location.pathname;
-      const isAuthRoute =
-        currentPath.startsWith('/login') ||
-        currentPath.startsWith('/register');
+      const isAuthRoute = isAuthAppRoute(currentPath);
+      const isPublic = isPublicAppRoute(currentPath);
       const isAuthEndpoint =
         requestUrl.includes('/auth/login') ||
         requestUrl.includes('/auth/refresh') ||
         requestUrl.includes('/auth/otp') ||
-        (requestUrl.includes('/auth/me') && isAuthRoute);
+        (requestUrl.includes('/auth/me') && (isAuthRoute || isPublic));
 
-      // If the 401 is already a retry or occurred during an auth endpoint, redirect to login
+      // If the 401 is already a retry or occurred during an auth endpoint / public hydration, avoid redirect loops
       if (isAuthEndpoint || config._isRetry) {
-        const isPublic =
-          currentPath === '/' ||
-          currentPath === '/academics' ||
-          currentPath === '/chat' ||
-          currentPath === '/freelance' ||
-          isAuthRoute ||
-          currentPath.startsWith('/setup');
-
         if (!isPublic) {
-          const loginUrl = new URL('/login', window.location.origin);
+          const loginUrl = new URL('/sign-in', window.location.origin);
           loginUrl.searchParams.set(
             'redirect',
             currentPath + window.location.search,
@@ -139,22 +169,13 @@ axiosInstance.interceptors.response.use(
         const refreshStatus = refreshAxiosErr?.response?.status;
         const isExplicitAuthInvalid = refreshStatus === 401 || refreshStatus === 403;
 
-        const currentPath = window.location.pathname;
-        const isPublic =
-          currentPath === '/' ||
-          currentPath === '/academics' ||
-          currentPath === '/chat' ||
-          currentPath === '/freelance' ||
-          currentPath.startsWith('/login') ||
-          currentPath.startsWith('/register') ||
-          currentPath.startsWith('/setup');
-
-        // Only kick user to /login if server explicitly rejected session (not transient Wi-Fi loss)
-        if (isExplicitAuthInvalid && !isPublic) {
-          const loginUrl = new URL('/login', window.location.origin);
+        const latestPath = window.location.pathname;
+        // Only kick user to sign-in if server explicitly rejected session on a protected route
+        if (isExplicitAuthInvalid && !isPublicAppRoute(latestPath)) {
+          const loginUrl = new URL('/sign-in', window.location.origin);
           loginUrl.searchParams.set(
             'redirect',
-            currentPath + window.location.search,
+            latestPath + window.location.search,
           );
           window.location.replace(loginUrl.toString());
         }

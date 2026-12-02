@@ -26,10 +26,20 @@ const APPS: LauncherApp[] = [
   { name: 'Admin', subtitle: 'Governance & Disputes', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
 ];
 
+const ADMIN_OPERATOR_ROLES = new Set([
+  'ADMIN',
+  'CAMPUS_ADMIN',
+  'SUPER_ADMIN',
+  'FINANCE_OPERATOR',
+  'SUPPORT_OPERATOR',
+]);
+
 export function AppLauncher({ userRole }: { userRole?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-  const visibleApps = APPS.filter((app) => !app.adminOnly || userRole === 'ADMIN');
+  const visibleApps = APPS.filter(
+    (app) => !app.adminOnly || (userRole ? ADMIN_OPERATOR_ROLES.has(userRole) : false),
+  );
 
   return (
     <div className="relative">

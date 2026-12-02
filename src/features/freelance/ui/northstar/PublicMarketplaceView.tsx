@@ -16,7 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import {
+  formatMinorCurrency,
+  getApiErrorMessage,
+  northstarService,
+} from '../../services/northstar.service';
 import type { MarketplaceJob, PublicTalentItem } from '../../types/northstar.types';
 
 interface PublicMarketplaceViewProps {
@@ -34,6 +38,11 @@ export function PublicMarketplaceView({
 }: PublicMarketplaceViewProps) {
   const [activeTab, setActiveTab] = useState<'jobs' | 'talent'>(initialTab);
   const [search, setSearch] = useState('');
+  const [skillFilter, setSkillFilter] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('skill') || ''
+      : '',
+  );
   const [categoryFilter, setCategoryFilter] = useState('');
   const [experienceFilter, setExperienceFilter] = useState('');
   const [scopeFilter, setScopeFilter] = useState<'ALL' | 'GLOBAL' | 'CAMPUS'>(defaultScope);
@@ -55,6 +64,7 @@ export function PublicMarketplaceView({
           search: search.trim() || undefined,
           category: categoryFilter || undefined,
           experienceLevel: experienceFilter || undefined,
+          skill: skillFilter.trim() || undefined,
           scope: scopeFilter,
           limit: 24,
         });
@@ -63,6 +73,7 @@ export function PublicMarketplaceView({
         const res = await northstarService.listPublicTalent({
           search: search.trim() || undefined,
           experienceLevel: experienceFilter || undefined,
+          skill: skillFilter.trim() || undefined,
           scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
         });
         setTalent(res.items ?? []);
@@ -72,7 +83,7 @@ export function PublicMarketplaceView({
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, search, categoryFilter, experienceFilter, scopeFilter]);
+  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter]);
 
   useEffect(() => {
     let mounted = true;
@@ -83,6 +94,7 @@ export function PublicMarketplaceView({
             search: search.trim() || undefined,
             category: categoryFilter || undefined,
             experienceLevel: experienceFilter || undefined,
+            skill: skillFilter.trim() || undefined,
             scope: scopeFilter,
             limit: 24,
           });
@@ -94,6 +106,7 @@ export function PublicMarketplaceView({
           const res = await northstarService.listPublicTalent({
             search: search.trim() || undefined,
             experienceLevel: experienceFilter || undefined,
+            skill: skillFilter.trim() || undefined,
             scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
           });
           if (mounted) {
@@ -110,7 +123,7 @@ export function PublicMarketplaceView({
     return () => {
       mounted = false;
     };
-  }, [activeTab, search, categoryFilter, experienceFilter, scopeFilter]);
+  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter]);
 
   const handleSaveJob = async (jobId: string) => {
     if (!isAuthenticated) {
@@ -146,10 +159,7 @@ export function PublicMarketplaceView({
       await loadData();
       onApplied?.();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Could not submit proposal.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Could not submit proposal.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -250,6 +260,22 @@ export function PublicMarketplaceView({
           {isAuthenticated && <option value="CAMPUS">Campus verified only</option>}
         </select>
       </div>
+
+      {skillFilter && (
+        <div className="flex items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-3 py-1 font-medium text-blue-700 dark:text-blue-300">
+            Skill: {skillFilter}
+            <button
+              type="button"
+              aria-label="Clear skill filter"
+              onClick={() => setSkillFilter('')}
+              className="hover:text-blue-900 dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-4 text-sm text-rose-700 dark:text-rose-300">

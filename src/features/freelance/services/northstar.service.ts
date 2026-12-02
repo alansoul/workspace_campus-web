@@ -29,6 +29,24 @@ export function formatMinorCurrency(
   }
 }
 
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const responseMsg = (
+      err as { response?: { data?: { message?: string | string[] } } }
+    )?.response?.data?.message;
+    if (Array.isArray(responseMsg) && responseMsg.length > 0) {
+      return responseMsg.join(', ');
+    }
+    if (typeof responseMsg === 'string' && responseMsg.trim().length > 0) {
+      return responseMsg;
+    }
+  }
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message;
+  }
+  return fallback;
+}
+
 export const northstarService = {
   async listCategories(): Promise<MarketplaceCategory[]> {
     const { data } = await axiosInstance.get<MarketplaceCategory[]>('/freelance/categories');

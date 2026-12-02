@@ -5,6 +5,11 @@ import '@testing-library/jest-dom/vitest';
 import { WorkspaceModeSwitcher } from '../../src/features/freelance/ui/northstar/WorkspaceModeSwitcher';
 import { formatMinorCurrency } from '../../src/features/freelance/services/northstar.service';
 import { PublicMarketplaceView } from '../../src/features/freelance/ui/northstar/PublicMarketplaceView';
+import { AppLauncher } from '../../src/components/layout/AppLauncher';
+import { ContractRoomPanel } from '../../src/features/freelance/ui/northstar/ContractRoomPanel';
+import { NextRequest } from 'next/server';
+import { proxy } from '../../src/proxy';
+import * as apiModule from '../../src/lib/api';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -81,5 +86,85 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       await screen.findByText('NestJS + PostgreSQL Microservices API'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Solana Smart Contract Security Review')).not.toBeInTheDocument();
+  });
+
+  it('keeps public Northstar marketing and /sign-* routes accessible without forcing /login redirect', () => {
+    const checker = (apiModule as { isPublicAppRoute?: (p: string) => boolean }).isPublicAppRoute;
+    expect(typeof checker).toBe('function');
+    expect(checker?.('/find-work')).toBe(true);
+    expect(checker?.('/hire-talent')).toBe(true);
+    expect(checker?.('/trust-and-safety')).toBe(true);
+    expect(checker?.('/sign-in')).toBe(true);
+    expect(checker?.('/verify-email')).toBe(true);
+    expect(checker?.('/workspace')).toBe(false);
+    expect(checker?.('/admin')).toBe(false);
+  });
+
+  it('allows FINANCE_OPERATOR and SUPPORT_OPERATOR into /admin in proxy and AppLauncher', () => {
+    render(<AppLauncher userRole="FINANCE_OPERATOR" />);
+    fireEvent.click(screen.getByRole('button', { name: /Workspace App Switcher/i }));
+    expect(screen.getByText('Governance & Disputes')).toBeInTheDocument();
+
+    const makeReq = (role: string) => {
+      const payload = Buffer.from(JSON.stringify({ role, sub: 'u-op' })).toString('base64url');
+      const jwt = `hdr.${payload}.sig`;
+      return new NextRequest('http://localhost:3000/admin', {
+        headers: { cookie: `token=${jwt}; user_role=${role}` },
+      });
+    };
+
+    const resFinance = proxy(makeReq('FINANCE_OPERATOR'));
+    const resSupport = proxy(makeReq('SUPPORT_OPERATOR'));
+    expect(resFinance.headers.get('location')).toBeNull();
+    expect(resSupport.headers.get('location')).toBeNull();
+  });
+
+  it('hydrates pending sandbox payment orders across reloads in ContractRoomPanel', () => {
+    render(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        onRefresh={vi.fn()}
+        payments={[
+          {
+            id: 'pay-pending-1',
+            milestoneId: 'ms-1',
+            provider: 'CASHFREE_EASY_SPLIT',
+            providerOrderId: 'order_cf_persisted',
+            amountMinor: 500000,
+            currency: 'INR',
+            status: 'PENDING',
+            isSandbox: true,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ]}
+        contract={{
+          id: 'ctr-1',
+          title: 'Milestone Contract',
+          contractType: 'MILESTONE',
+          agreedPriceMinor: 500000,
+          commissionBps: 1000,
+          currency: 'INR',
+          status: 'ACTIVE',
+          createdAt: '2026-12-01T10:00:00.000Z',
+          client: { id: 'c1', fullName: 'Client A', username: 'clienta' },
+          freelancer: { id: 'f1', fullName: 'Free A', username: 'freea' },
+          milestones: [
+            {
+              id: 'ms-1',
+              title: 'Phase 1',
+              amountMinor: 500000,
+              currency: 'INR',
+              sequenceOrder: 1,
+              revisionCount: 0,
+              status: 'FUNDING_PENDING',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Confirm Sandbox Capture \(order_cf_persisted\)/i }),
+    ).toBeInTheDocument();
   });
 });
