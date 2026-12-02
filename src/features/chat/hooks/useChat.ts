@@ -3,20 +3,38 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getSocket } from '@/lib/socket';
 import { axiosInstance } from '@/lib/api';
-import { Channel, ChatMessage } from '../types/chat.types';
+import { circleApi, generateClientMessageId } from '../services/circle.api';
+import type {
+  Channel,
+  ChatMessage,
+  ReactionSummary,
+  TypingUser,
+} from '../types/chat.types';
 
 export interface OnlineMember {
   userId: string;
   name: string;
   email: string;
+  status?: string;
+  customText?: string | null;
 }
 
-export function useChat(activeUser?: { id?: string; fullName?: string; email?: string }) {
+export function useChat(activeUser?: {
+  id?: string;
+  fullName?: string;
+  email?: string;
+  role?: string;
+}) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [directChats, setDirectChats] = useState<Channel[]>([]);
   const [currentChannel, setCurrentChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isLoadingOlder, setIsLoadingOlder] = useState<boolean>(false);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [typingByChannel, setTypingByChannel] = useState<Record<string, TypingUser[]>>({});
+  const [draftsByChannel, setDraftsByChannel] = useState<Record<string, string>>({});
   const [isLoadingChannels, setIsLoadingChannels] = useState<boolean>(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState<boolean>(false);
 
@@ -32,6 +50,9 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const socketRef = useRef<ReturnType<typeof getSocket> | null>(null);
   const currentChannelRef = useRef<Channel | null>(null);
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const markedReadIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     currentChannelRef.current = currentChannel;
@@ -117,23 +138,38 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
     };
   }, [activeUser?.id]);
 
-  
+  // 2. Active Channel History, Draft & Real-Time Listeners
   useEffect(() => {
     if (!currentChannel) return;
 
     const socket = socketRef.current || getSocket();
     const channelId = currentChannel.id;
     let isMounted = true;
+    const typingTimers = typingTimersRef.current;
 
-    axiosInstance
-      .get<ChatMessage[]>(`/chat/channels/${channelId}/messages`, {
-        params: { limit: 50 },
-      })
-      .then(({ data }) => {
-        if (isMounted) {
-          setMessages(data || []);
-          setIsLoadingMessages(false);
+    Promise.all([
+      circleApi.getConversationMessages(channelId, undefined, 40).catch(async () => {
+        const { data } = await axiosInstance.get<ChatMessage[]>(
+          `/chat/channels/${channelId}/messages`,
+          { params: { limit: 50 } },
+        );
+        return {
+          messages: data || [],
+          hasMore: false,
+          nextCursor: null,
+        };
+      }),
+      circleApi.getDraft(channelId).catch(() => null),
+    ])
+      .then(([page, draft]) => {
+        if (!isMounted) return;
+        setMessages(page.messages || []);
+        setHasMoreMessages(Boolean(page.hasMore));
+        setNextCursor(page.nextCursor || null);
+        if (draft?.content) {
+          setDraftsByChannel((prev) => ({ ...prev, [channelId]: draft.content }));
         }
+        setIsLoadingMessages(false);
       })
       .catch(() => {
         if (isMounted) setIsLoadingMessages(false);
@@ -142,43 +178,191 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
     socket.emit('joinChannel', channelId);
 
     const onNewMessage = (msg: ChatMessage) => {
-      if (msg.channelId === channelId) {
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-      }
+      if (msg.channelId !== channelId) return;
+      setMessages((prev) => {
+        if (
+          prev.some(
+            (m) =>
+              m.id === msg.id ||
+              (msg.clientMessageId && m.clientMessageId === msg.clientMessageId),
+          )
+        ) {
+          return prev.map((m) =>
+            m.id === msg.id ||
+            (msg.clientMessageId && m.clientMessageId === msg.clientMessageId)
+              ? msg
+              : m,
+          );
+        }
+        return [...prev, msg];
+      });
+      setTypingByChannel((prev) => ({
+        ...prev,
+        [channelId]: (prev[channelId] || []).filter((t) => t.userId !== msg.senderId),
+      }));
     };
 
-    const onMessageDeleted = (data: { messageId: string; isSoftDeleted?: boolean; newContent?: string }) => {
+    const onMessageDeleted = (data: {
+      messageId: string;
+      channelId?: string;
+      isSoftDeleted?: boolean;
+      newContent?: string;
+    }) => {
       setMessages((prev) =>
         data.isSoftDeleted
           ? prev.map((m) =>
               m.id === data.messageId
-                ? { ...m, content: data.newContent || '🚫 This message was deleted', isDeleted: true, fileUrl: undefined }
-                : m
+                ? {
+                    ...m,
+                    content: data.newContent || 'This message was deleted',
+                    isDeleted: true,
+                    fileUrl: undefined,
+                  }
+                : m,
             )
-          : prev.filter((m) => m.id !== data.messageId)
+          : prev.filter((m) => m.id !== data.messageId),
       );
     };
 
     const onMessageEdited = (data: { messageId: string; content: string }) => {
       setMessages((prev) =>
-        prev.map((m) => (m.id === data.messageId ? { ...m, content: data.content, isEdited: true } : m))
+        prev.map((m) =>
+          m.id === data.messageId ? { ...m, content: data.content, isEdited: true } : m,
+        ),
+      );
+    };
+
+    const onReactionUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      reactionsSummary: ReactionSummary[];
+    }) => {
+      if (data.channelId !== channelId) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== data.messageId) return m;
+          const prevMine = new Set(
+            (m.reactionsSummary || []).filter((r) => r.reactedByMe).map((r) => r.emoji),
+          );
+          return {
+            ...m,
+            reactionsSummary: (data.reactionsSummary || []).map((r) => ({
+              ...r,
+              reactedByMe: prevMine.has(r.emoji),
+            })),
+          };
+        }),
+      );
+    };
+
+    const onPinUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      isPinned: boolean;
+      pinnedById: string | null;
+    }) => {
+      if (data.channelId !== channelId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === data.messageId
+            ? { ...m, isPinned: data.isPinned, pinnedById: data.pinnedById }
+            : m,
+        ),
+      );
+    };
+
+    const onTypingUpdate = (data: {
+      channelId: string;
+      userId: string;
+      name: string;
+      isTyping: boolean;
+    }) => {
+      if (data.channelId !== channelId || data.userId === activeUser?.id) return;
+      const timerKey = `${channelId}:${data.userId}`;
+      if (typingTimers[timerKey]) {
+        clearTimeout(typingTimers[timerKey]);
+        delete typingTimers[timerKey];
+      }
+
+      if (data.isTyping) {
+        setTypingByChannel((prev) => {
+          const list = prev[channelId] || [];
+          if (list.some((t) => t.userId === data.userId)) return prev;
+          return {
+            ...prev,
+            [channelId]: [...list, { userId: data.userId, name: data.name }],
+          };
+        });
+        typingTimers[timerKey] = setTimeout(() => {
+          setTypingByChannel((prev) => ({
+            ...prev,
+            [channelId]: (prev[channelId] || []).filter((t) => t.userId !== data.userId),
+          }));
+        }, 5000);
+      } else {
+        setTypingByChannel((prev) => ({
+          ...prev,
+          [channelId]: (prev[channelId] || []).filter((t) => t.userId !== data.userId),
+        }));
+      }
+    };
+
+    const onReadUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      userId: string;
+    }) => {
+      if (data.channelId !== channelId || data.userId === activeUser?.id) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === data.messageId
+            ? { ...m, readByCount: Math.max(1, (m.readByCount || 0) + 1) }
+            : m,
+        ),
       );
     };
 
     socket.on('newMessage', onNewMessage);
     socket.on('message_deleted', onMessageDeleted);
     socket.on('message_edited', onMessageEdited);
+    socket.on('circle:reaction:updated', onReactionUpdated);
+    socket.on('circle:pin:updated', onPinUpdated);
+    socket.on('circle:typing:update', onTypingUpdate);
+    socket.on('circle:read:updated', onReadUpdated);
 
     return () => {
       isMounted = false;
+      Object.values(typingTimers).forEach((t) => clearTimeout(t));
       socket.emit('leaveChannel', channelId);
       socket.off('newMessage', onNewMessage);
       socket.off('message_deleted', onMessageDeleted);
       socket.off('message_edited', onMessageEdited);
+      socket.off('circle:reaction:updated', onReactionUpdated);
+      socket.off('circle:pin:updated', onPinUpdated);
+      socket.off('circle:typing:update', onTypingUpdate);
+      socket.off('circle:read:updated', onReadUpdated);
     };
-  }, [currentChannel]);
+  }, [currentChannel, activeUser?.id]);
 
-  // 3. Upload File to Backend
+  // Cursor Pagination: Load older messages
+  const loadOlderMessages = useCallback(async () => {
+    if (!currentChannel || !hasMoreMessages || !nextCursor || isLoadingOlder) return;
+    setIsLoadingOlder(true);
+    try {
+      const page = await circleApi.getConversationMessages(currentChannel.id, nextCursor, 40);
+      setMessages((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        const prepended = (page.messages || []).filter((m) => !seen.has(m.id));
+        return [...prepended, ...prev];
+      });
+      setHasMoreMessages(Boolean(page.hasMore));
+      setNextCursor(page.nextCursor || null);
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }, [currentChannel, hasMoreMessages, nextCursor, isLoadingOlder]);
+
+  // Upload File to Backend
   const uploadFile = async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -195,9 +379,9 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
     return data;
   };
 
-  // 4. Send Message (Text + Attachments)
+  // Send Message with idempotent clientMessageId & replyToId + REST fallback
   const sendMessage = useCallback(
-    (
+    async (
       content: string,
       attachment?: {
         fileUrl?: string;
@@ -205,18 +389,50 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
         fileName?: string;
         fileSize?: number;
       },
+      replyToId?: string,
     ) => {
       if (!currentChannel || (!content.trim() && !attachment?.fileUrl)) return;
-      const socket = socketRef.current || getSocket();
-      socket.emit('sendMessage', {
-        channelId: currentChannel.id,
-        content: content.trim(),
-        senderId: activeUser?.id,
-        senderName: activeUser?.fullName || activeUser?.email?.split('@')[0],
-        ...attachment,
+      const clientMessageId = generateClientMessageId();
+      const channelId = currentChannel.id;
+
+      // Clear draft state immediately
+      setDraftsByChannel((prev) => {
+        const next = { ...prev };
+        delete next[channelId];
+        return next;
       });
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      void circleApi.upsertDraft(channelId, '').catch(() => null);
+
+      const socket = socketRef.current || getSocket();
+      socket.emit('circle:typing:stop', { channelId });
+
+      if (socket.connected) {
+        socket.emit('circle:message:send', {
+          channelId,
+          content: content.trim(),
+          clientMessageId,
+          ...(replyToId ? { replyToId } : {}),
+          ...attachment,
+        });
+      } else {
+        try {
+          const created = await circleApi.sendMessage(channelId, {
+            content: content.trim(),
+            clientMessageId,
+            ...(replyToId ? { replyToId } : {}),
+            ...attachment,
+          });
+          setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+        } catch (err) {
+          console.error('Failed to send message via REST fallback:', err);
+        }
+      }
     },
-    [currentChannel, activeUser],
+    [currentChannel],
   );
 
   const deleteMessage = useCallback(
@@ -224,14 +440,13 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
       if (!currentChannel) return;
       const socket = socketRef.current || getSocket();
 
-      // 1. Optimistic UI Update: update UI immediately so it vanishes right away
       setMessages((prev) =>
         mode === 'SOFT'
           ? prev.map((m) =>
               m.id === messageId
                 ? {
                     ...m,
-                    content: '🚫 This message was deleted by Admin',
+                    content: 'This message was deleted',
                     isDeleted: true,
                     fileUrl: undefined,
                   }
@@ -240,7 +455,6 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
           : prev.filter((m) => m.id !== messageId),
       );
 
-      // 2. Send deletion request with explicit user identity
       socket.emit(
         'delete_message',
         {
@@ -249,7 +463,7 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
           mode,
           userId: activeUser?.id,
           userEmail: activeUser?.email,
-          userRole: (activeUser as { role?: string })?.role,
+          userRole: activeUser?.role,
         },
         (response?: { error?: string }) => {
           if (response?.error) {
@@ -266,9 +480,10 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
       if (!currentChannel || !content.trim()) return;
       const socket = socketRef.current || getSocket();
 
-      // Optimistic UI update
       setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, content: content.trim(), isEdited: true } : m)),
+        prev.map((m) =>
+          m.id === messageId ? { ...m, content: content.trim(), isEdited: true } : m,
+        ),
       );
 
       socket.emit('edit_message', {
@@ -278,7 +493,131 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
         userId: activeUser?.id,
       });
     },
-    [currentChannel, activeUser],
+    [currentChannel, activeUser?.id],
+  );
+
+  const toggleReaction = useCallback(async (messageId: string, emoji: string) => {
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const current = [...(m.reactionsSummary || [])];
+        const idx = current.findIndex((r) => r.emoji === emoji);
+        if (idx >= 0) {
+          const item = current[idx];
+          if (item.reactedByMe) {
+            if (item.count <= 1) {
+              current.splice(idx, 1);
+            } else {
+              current[idx] = { ...item, count: item.count - 1, reactedByMe: false };
+            }
+          } else {
+            current[idx] = { ...item, count: item.count + 1, reactedByMe: true };
+          }
+        } else {
+          current.push({ emoji, count: 1, reactedByMe: true });
+        }
+        return { ...m, reactionsSummary: current };
+      }),
+    );
+
+    try {
+      const res = await circleApi.toggleReaction(messageId, emoji);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, reactionsSummary: res.reactionsSummary } : m,
+        ),
+      );
+    } catch (err) {
+      console.error('Reaction toggle failed:', err);
+    }
+  }, []);
+
+  const togglePin = useCallback(async (messageId: string, currentlyPinned: boolean) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, isPinned: !currentlyPinned } : m)),
+    );
+    try {
+      if (currentlyPinned) {
+        await circleApi.unpinMessage(messageId);
+      } else {
+        await circleApi.pinMessage(messageId);
+      }
+    } catch (err) {
+      console.error('Pin toggle failed:', err);
+    }
+  }, []);
+
+  const toggleSave = useCallback(async (messageId: string, currentlySaved: boolean) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, isSaved: !currentlySaved } : m)),
+    );
+    try {
+      if (currentlySaved) {
+        await circleApi.unsaveMessage(messageId);
+      } else {
+        await circleApi.saveMessage(messageId);
+      }
+    } catch (err) {
+      console.error('Bookmark toggle failed:', err);
+    }
+  }, []);
+
+  const forwardMessage = useCallback(
+    async (messageId: string, targetChannelId: string) => {
+      const forwarded = await circleApi.forwardMessage(messageId, targetChannelId);
+      if (currentChannel?.id === targetChannelId) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === forwarded.id) ? prev : [...prev, forwarded],
+        );
+      }
+      return forwarded;
+    },
+    [currentChannel?.id],
+  );
+
+  const emitTyping = useCallback(
+    (isTyping: boolean) => {
+      if (!currentChannel) return;
+      const socket = socketRef.current || getSocket();
+      if (!socket.connected) return;
+      socket.emit(isTyping ? 'circle:typing:start' : 'circle:typing:stop', {
+        channelId: currentChannel.id,
+      });
+    },
+    [currentChannel],
+  );
+
+  const saveDraft = useCallback(
+    (content: string, replyToId?: string | null) => {
+      if (!currentChannel) return;
+      const channelId = currentChannel.id;
+      setDraftsByChannel((prev) => ({ ...prev, [channelId]: content }));
+
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+      }
+      draftTimerRef.current = setTimeout(() => {
+        void circleApi.upsertDraft(channelId, content, replyToId).catch(() => null);
+      }, 450);
+    },
+    [currentChannel],
+  );
+
+  const markRead = useCallback(
+    (messageId: string) => {
+      if (!currentChannel || markedReadIdsRef.current.has(messageId)) return;
+      markedReadIdsRef.current.add(messageId);
+      const socket = socketRef.current || getSocket();
+      if (socket.connected) {
+        socket.emit('circle:read:update', {
+          channelId: currentChannel.id,
+          messageId,
+        });
+      } else {
+        void circleApi.markRead(currentChannel.id, messageId).catch(() => null);
+      }
+    },
+    [currentChannel],
   );
 
   const addFriendByEmail = async (friendEmail: string) => {
@@ -305,14 +644,11 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
 
   const createGroup = async (name: string, description?: string) => {
     try {
-      const { data: newGroup } = await axiosInstance.post<Channel>(
-        '/chat/channels',
-        {
-          name,
-          description,
-          userId: activeUser?.id || 'campus-user',
-        },
-      );
+      const { data: newGroup } = await axiosInstance.post<Channel>('/chat/channels', {
+        name,
+        description,
+        userId: activeUser?.id || 'campus-user',
+      });
       setChannels((prev) => [...prev, newGroup]);
       setCurrentChannel(newGroup);
     } catch (err) {
@@ -342,6 +678,14 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
     }
   };
 
+  const activeTypingUsers = currentChannel
+    ? typingByChannel[currentChannel.id] || []
+    : [];
+
+  const currentDraft = currentChannel
+    ? draftsByChannel[currentChannel.id] ?? ''
+    : '';
+
   return {
     channels,
     directChats,
@@ -351,13 +695,25 @@ export function useChat(activeUser?: { id?: string; fullName?: string; email?: s
       setIsLoadingMessages(true);
     },
     messages,
+    hasMoreMessages,
+    isLoadingOlder,
+    loadOlderMessages,
     onlineMembers,
+    typingUsers: activeTypingUsers,
+    currentDraft,
+    saveDraft,
+    emitTyping,
     isLoadingChannels,
     isLoadingMessages,
     isConnected,
     sendMessage,
-    deleteMessage, // <-- ADDED
+    deleteMessage,
     editMessage,
+    toggleReaction,
+    togglePin,
+    toggleSave,
+    forwardMessage,
+    markRead,
     uploadFile,
     addFriendByEmail,
     createGroup,

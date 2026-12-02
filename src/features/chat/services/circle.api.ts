@@ -1,7 +1,13 @@
 import { axiosInstance } from '@/lib/api';
 import type {
+  ActiveCallSession,
+  AdaptiveCallPresetsMap,
   BlockedUserRecord,
+  CallMode,
+  CallNetworkProfile,
+  CallParticipantSummary,
   CampusEventItem,
+  ChatMessage,
   CircleConversationsResponse,
   CircleCursorMessagesResponse,
   CircleDevice,
@@ -11,9 +17,29 @@ import type {
   CirclePublicProfile,
   CircleSearchMessageHit,
   CircleSearchUser,
+  MessageDraftRecord,
+  ReactionSummary,
+  SavedMessageRecord,
 } from '../types/chat.types';
 
 const DEVICE_KEY_STORAGE = 'northstar_circle_device_key';
+
+export function generateClientMessageId(): string {
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.randomUUID === 'function'
+  ) {
+    return `msg-${globalThis.crypto.randomUUID()}`;
+  }
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.getRandomValues === 'function'
+  ) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint32Array(2));
+    return `msg-${bytes[0].toString(16)}-${bytes[1].toString(16)}`;
+  }
+  return `msg-${Date.now()}-${performance.now().toString(36).replace('.', '')}`;
+}
 
 export function getOrCreateWebDeviceKey(): string {
   if (typeof window === 'undefined') return 'web-ssr';
@@ -132,6 +158,237 @@ export const circleApi = {
       `/circle/conversations/${channelId}/messages`,
       { params: { ...(cursor ? { cursor } : {}), limit } },
     );
+    return data;
+  },
+
+  async sendMessage(
+    channelId: string,
+    payload: {
+      content: string;
+      clientMessageId?: string;
+      replyToId?: string;
+      fileUrl?: string;
+      fileType?: string;
+      fileName?: string;
+      fileSize?: number;
+    },
+  ): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/conversations/${channelId}/messages`,
+      payload,
+    );
+    return data;
+  },
+
+  async toggleReaction(
+    messageId: string,
+    emoji: string,
+  ): Promise<{ active: boolean; messageId: string; reactionsSummary: ReactionSummary[] }> {
+    const { data } = await axiosInstance.post<{
+      active: boolean;
+      messageId: string;
+      reactionsSummary: ReactionSummary[];
+    }>(`/circle/messages/${messageId}/reactions`, { emoji });
+    return data;
+  },
+
+  async listPins(channelId: string): Promise<ChatMessage[]> {
+    const { data } = await axiosInstance.get<ChatMessage[]>(
+      `/circle/conversations/${channelId}/pins`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async pinMessage(messageId: string): Promise<{ id: string; messageId: string }> {
+    const { data } = await axiosInstance.post<{ id: string; messageId: string }>(
+      `/circle/messages/${messageId}/pin`,
+    );
+    return data;
+  },
+
+  async unpinMessage(messageId: string): Promise<{ unpinned: boolean; messageId: string }> {
+    const { data } = await axiosInstance.delete<{ unpinned: boolean; messageId: string }>(
+      `/circle/messages/${messageId}/pin`,
+    );
+    return data;
+  },
+
+  async listSaved(): Promise<SavedMessageRecord[]> {
+    const { data } = await axiosInstance.get<SavedMessageRecord[]>('/circle/saved');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async saveMessage(messageId: string, note?: string): Promise<{ id: string; messageId: string }> {
+    const { data } = await axiosInstance.post<{ id: string; messageId: string }>(
+      `/circle/messages/${messageId}/save`,
+      note ? { note } : {},
+    );
+    return data;
+  },
+
+  async unsaveMessage(messageId: string): Promise<{ removed: boolean; messageId: string }> {
+    const { data } = await axiosInstance.delete<{ removed: boolean; messageId: string }>(
+      `/circle/messages/${messageId}/save`,
+    );
+    return data;
+  },
+
+  async forwardMessage(messageId: string, targetChannelId: string): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/messages/${messageId}/forward`,
+      { targetChannelId },
+    );
+    return data;
+  },
+
+  async markRead(
+    channelId: string,
+    messageId: string,
+  ): Promise<{ recorded: boolean; channelId: string; messageId: string }> {
+    const { data } = await axiosInstance.post<{
+      recorded: boolean;
+      channelId: string;
+      messageId: string;
+    }>(`/circle/conversations/${channelId}/read`, { messageId });
+    return data;
+  },
+
+  async getDraft(channelId: string): Promise<MessageDraftRecord | null> {
+    const { data } = await axiosInstance.get<MessageDraftRecord | null>(
+      `/circle/conversations/${channelId}/draft`,
+    );
+    return data || null;
+  },
+
+  async upsertDraft(
+    channelId: string,
+    content: string,
+    replyToId?: string | null,
+  ): Promise<MessageDraftRecord | { cleared: boolean; channelId: string }> {
+    const { data } = await axiosInstance.put<
+      MessageDraftRecord | { cleared: boolean; channelId: string }
+    >(`/circle/conversations/${channelId}/draft`, {
+      content,
+      ...(replyToId !== undefined ? { replyToId } : {}),
+    });
+    return data;
+  },
+
+  async listActiveCalls(): Promise<ActiveCallSession[]> {
+    const { data } = await axiosInstance.get<ActiveCallSession[]>('/circle/calls/active');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async startOrJoinCall(payload: {
+    channelId: string;
+    targetUserId?: string;
+    mode?: CallMode;
+    isVideo?: boolean;
+    qualityMode?: CallNetworkProfile;
+    deviceKey?: string;
+    platform?: string;
+  }): Promise<{
+    session: ActiveCallSession;
+    participant: CallParticipantSummary;
+    adaptivePresets: AdaptiveCallPresetsMap;
+  }> {
+    const { data } = await axiosInstance.post<{
+      session: ActiveCallSession;
+      participant: CallParticipantSummary;
+      adaptivePresets: AdaptiveCallPresetsMap;
+    }>('/circle/calls/start', payload);
+    return data;
+  },
+
+  async getCallToken(
+    channelId: string,
+    params?: {
+      deviceKey?: string;
+      platform?: string;
+      networkProfile?: CallNetworkProfile;
+    },
+  ): Promise<{
+    token: string;
+    identity: string;
+    serverUrl: string;
+    roomName: string;
+    session: ActiveCallSession;
+    participant: CallParticipantSummary;
+    networkProfile: CallNetworkProfile;
+    adaptivePresets: AdaptiveCallPresetsMap;
+  }> {
+    const { data } = await axiosInstance.get<{
+      token: string;
+      identity: string;
+      serverUrl: string;
+      roomName: string;
+      session: ActiveCallSession;
+      participant: CallParticipantSummary;
+      networkProfile: CallNetworkProfile;
+      adaptivePresets: AdaptiveCallPresetsMap;
+    }>(`/circle/calls/${channelId}/token`, {
+      params: {
+        deviceKey: params?.deviceKey || getOrCreateWebDeviceKey(),
+        platform: params?.platform || 'WEB',
+        networkProfile: params?.networkProfile || 'AUTO',
+      },
+    });
+    return data;
+  },
+
+  async updateCallParticipant(
+    sessionId: string,
+    payload: {
+      deviceKey?: string;
+      networkProfile?: CallNetworkProfile;
+      audioMuted?: boolean;
+      videoEnabled?: boolean;
+      screenSharing?: boolean;
+      isOnHold?: boolean;
+    },
+  ): Promise<CallParticipantSummary> {
+    const { data } = await axiosInstance.patch<CallParticipantSummary>(
+      `/circle/calls/${sessionId}/participant`,
+      payload,
+    );
+    return data;
+  },
+
+  async transferCall(
+    sessionId: string,
+    payload: {
+      fromDeviceKey?: string;
+      targetDeviceKey: string;
+      platform?: string;
+    },
+  ): Promise<{
+    session: ActiveCallSession;
+    participant: CallParticipantSummary;
+    token: string;
+    identity: string;
+    serverUrl: string;
+    adaptivePresets: AdaptiveCallPresetsMap;
+  }> {
+    const { data } = await axiosInstance.post<{
+      session: ActiveCallSession;
+      participant: CallParticipantSummary;
+      token: string;
+      identity: string;
+      serverUrl: string;
+      adaptivePresets: AdaptiveCallPresetsMap;
+    }>(`/circle/calls/${sessionId}/transfer`, payload);
+    return data;
+  },
+
+  async leaveCall(
+    sessionId: string,
+    payload?: { deviceKey?: string; endForAll?: boolean },
+  ): Promise<{ sessionId: string; endedSession: boolean; remainingParticipants: number }> {
+    const { data } = await axiosInstance.post<{
+      sessionId: string;
+      endedSession: boolean;
+      remainingParticipants: number;
+    }>(`/circle/calls/${sessionId}/leave`, payload || {});
     return data;
   },
 

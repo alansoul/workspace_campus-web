@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Bell,
+  Bookmark,
   Calendar,
   Compass,
   FolderOpen,
@@ -26,8 +27,9 @@ interface NavItem {
 const PRIMARY_RAIL_ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'messages', label: 'Messages', icon: MessageSquare },
-  { id: 'communities', label: 'Communities', icon: Users },
+  { id: 'communities', label: 'Spaces', icon: Users },
   { id: 'calls', label: 'Calls', icon: Phone },
+  { id: 'saved', label: 'Saved', icon: Bookmark },
   { id: 'events', label: 'Events', icon: Calendar },
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'files', label: 'Files', icon: FolderOpen },
@@ -38,8 +40,8 @@ const PRIMARY_RAIL_ITEMS: NavItem[] = [
 const MOBILE_BOTTOM_ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'messages', label: 'Messages', icon: MessageSquare },
+  { id: 'calls', label: 'Calls', icon: Phone },
   { id: 'discover', label: 'Discover', icon: Compass },
-  { id: 'search', label: 'Search', icon: Search },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -48,6 +50,7 @@ interface CircleAppShellProps {
   onSelectSection: (section: CircleNavSection) => void;
   presenceStatus: CirclePresenceStatus;
   userInitials: string;
+  activeCallCount?: number;
   children: React.ReactNode;
 }
 
@@ -56,6 +59,7 @@ export function CircleAppShell({
   onSelectSection,
   presenceStatus,
   userInitials,
+  activeCallCount = 0,
   children,
 }: CircleAppShellProps) {
   const presenceDot = PRESENCE_META[presenceStatus]?.dotClass ?? 'bg-emerald-500';
@@ -65,12 +69,13 @@ export function CircleAppShell({
       {/* Desktop / Tablet Primary Rail */}
       <nav
         aria-label="Northstar Circle Navigation"
-        className="hidden w-[72px] shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-50 py-3 dark:border-slate-800 dark:bg-slate-900 md:flex"
+        className="hidden w-[84px] shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-50 py-3 dark:border-slate-800 dark:bg-slate-900 md:flex"
       >
-        <div className="flex flex-col items-center gap-1.5 overflow-y-auto px-1.5">
+        <div className="flex w-full flex-col items-center gap-1 overflow-y-auto px-1.5">
           {PRIMARY_RAIL_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
+            const showCallBadge = item.id === 'calls' && activeCallCount > 0;
             return (
               <button
                 key={item.id}
@@ -78,14 +83,22 @@ export function CircleAppShell({
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectSection(item.id)}
-                className={`group flex w-14 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition-colors motion-reduce:transition-none ${
+                className={`relative group flex w-[68px] flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-medium transition-colors motion-reduce:transition-none ${
                   active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="max-w-full truncate px-0.5 leading-none">{item.label}</span>
+                <span className="max-w-full whitespace-nowrap px-0.5 leading-none">{item.label}</span>
+                {showCallBadge && (
+                  <span
+                    aria-label={`${activeCallCount} active calls`}
+                    className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-white shadow-xs"
+                  >
+                    {activeCallCount}
+                  </span>
+                )}
               </button>
             );
           })}

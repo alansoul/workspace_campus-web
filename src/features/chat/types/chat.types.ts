@@ -15,6 +15,7 @@ export type CircleNavSection =
   | 'messages'
   | 'communities'
   | 'calls'
+  | 'saved'
   | 'events'
   | 'discover'
   | 'files'
@@ -45,13 +46,33 @@ export interface Channel {
   updatedAt?: string;
 }
 
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  reactedByMe: boolean;
+}
+
+export interface HydratedReplyTo {
+  id: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  fileUrl?: string | null;
+  fileType?: string | null;
+  fileName?: string | null;
+  isDeleted?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   content: string;
   channelId: string;
   senderId: string;
   senderName: string;
+  clientMessageId?: string | null;
+  forwardedFromId?: string | null;
   replyToId?: string | null;
+  replyTo?: HydratedReplyTo | null;
   status?: string;
   fileUrl?: string | null;
   fileType?: 'IMAGE' | 'PDF' | 'DOCUMENT' | 'AUDIO' | 'VIDEO' | string | null;
@@ -61,6 +82,111 @@ export interface ChatMessage {
   editedAt?: string | null;
   isDeleted?: boolean;
   isEdited?: boolean;
+  reactionsSummary?: ReactionSummary[];
+  isPinned?: boolean;
+  pinnedById?: string | null;
+  isSaved?: boolean;
+  readByCount?: number;
+}
+
+export interface SavedMessageRecord {
+  id: string;
+  note: string | null;
+  savedAt: string;
+  channelId: string;
+  message: ChatMessage;
+}
+
+export interface MessageDraftRecord {
+  id?: string;
+  channelId: string;
+  userId?: string;
+  content: string;
+  replyToId?: string | null;
+  updatedAt?: string;
+}
+
+export interface TypingUser {
+  userId: string;
+  name: string;
+}
+
+export type CallNetworkProfile =
+  | 'AUTO'
+  | 'HIGH_HD'
+  | 'BALANCED'
+  | 'LOW_BANDWIDTH'
+  | 'AUDIO_ONLY';
+
+export type CallMode = 'DIRECT_ONE_TO_ONE' | 'GROUP_CALL' | 'STAGE' | 'HUDDLE';
+
+export interface AdaptiveCallPreset {
+  label: string;
+  maxWidth: number;
+  maxHeight: number;
+  maxFps: number;
+  maxVideoBitrateBps: number;
+  maxAudioBitrateBps: number;
+  simulcast: boolean;
+  dynacast: boolean;
+  red: boolean;
+  dtx: boolean;
+  preferredVideoQuality: 'HIGH' | 'MEDIUM' | 'LOW' | 'OFF';
+}
+
+export type AdaptiveCallPresetsMap = Record<
+  'HIGH_HD' | 'BALANCED' | 'LOW_BANDWIDTH' | 'AUDIO_ONLY',
+  AdaptiveCallPreset
+>;
+
+export interface CallParticipantSummary {
+  id?: string;
+  sessionId: string;
+  userId: string;
+  deviceKey: string;
+  platform: string;
+  networkProfile: CallNetworkProfile;
+  audioMuted: boolean;
+  videoEnabled: boolean;
+  screenSharing: boolean;
+  isOnHold: boolean;
+  joinedAt?: string;
+  leftAt?: string | null;
+}
+
+export interface ActiveCallSession {
+  id: string;
+  channelId: string;
+  roomName: string;
+  mode: CallMode;
+  initiatedById: string;
+  isVideo: boolean;
+  qualityMode: CallNetworkProfile;
+  status: 'RINGING' | 'ACTIVE' | 'ENDED' | string;
+  channelName?: string;
+  isDirect?: boolean;
+  joinedDevices?: Array<{
+    deviceKey: string;
+    platform: string;
+    networkProfile: CallNetworkProfile;
+    isOnHold: boolean;
+  }>;
+  participants?: CallParticipantSummary[];
+  activeParticipantCount?: number;
+  startedAt?: string;
+}
+
+export interface ActiveWebCallEntry {
+  sessionId: string;
+  channelId: string;
+  roomName: string;
+  title: string;
+  mode: CallMode;
+  isVideo: boolean;
+  networkProfile: CallNetworkProfile;
+  isOnHold: boolean;
+  isDirect: boolean;
+  targetUserId?: string;
 }
 
 export interface CirclePresence {
