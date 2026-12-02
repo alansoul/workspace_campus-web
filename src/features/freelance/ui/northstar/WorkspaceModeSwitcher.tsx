@@ -9,6 +9,7 @@ interface WorkspaceModeSwitcherProps {
   isAdminCapable?: boolean;
   isAgencyCapable?: boolean;
   isBusy?: boolean;
+  layout?: 'pill' | 'grid';
   onSwitch: (mode: WorkspaceMode) => void | Promise<void>;
 }
 
@@ -28,6 +29,7 @@ export function WorkspaceModeSwitcher({
   isAdminCapable = false,
   isAgencyCapable = true,
   isBusy = false,
+  layout = 'pill',
   onSwitch,
 }: WorkspaceModeSwitcherProps) {
   const visibleModes = MODES.filter((item) => {
@@ -36,11 +38,17 @@ export function WorkspaceModeSwitcher({
     return true;
   });
 
+  const isGrid = layout === 'grid';
+
   return (
     <div
       role="group"
       aria-label="Workspace Role Switcher"
-      className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 gap-0.5 max-w-full overflow-x-auto"
+      className={
+        isGrid
+          ? 'grid grid-cols-2 gap-1 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 p-1'
+          : 'inline-flex flex-wrap items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 gap-0.5 max-w-full'
+      }
     >
       {visibleModes.map((item) => {
         const Icon = item.icon;
@@ -50,8 +58,9 @@ export function WorkspaceModeSwitcher({
             key={item.mode}
             type="button"
             disabled={isBusy}
+            aria-pressed={active}
             onClick={() => onSwitch(item.mode)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`inline-flex items-center ${isGrid ? 'justify-center w-full' : ''} gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
               active
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-800/50'

@@ -29,10 +29,18 @@ import type {
   MarketplaceContract,
   MarketplaceJob,
   MarketplaceProposal,
+  ReviewLedgerResponse,
+  RoleAnalyticsResponse,
+  SavedTalentEntry,
 } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
 import { ContractRoomPanel } from './ContractRoomPanel';
+import {
+  ContractMessagesHub,
+  ReviewsLedgerPanel,
+  RoleAnalyticsPanel,
+} from './RoleInsightsPanels';
 
 export type ClientSection =
   | 'dashboard'
@@ -78,6 +86,15 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [jobProposals, setJobProposals] = useState<MarketplaceProposal[]>([]);
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [savedTalent, setSavedTalent] = useState<SavedTalentEntry[]>([]);
+  const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
+  const [reviews, setReviews] = useState<ReviewLedgerResponse | null>(null);
+  const [companyName, setCompanyName] = useState('');
+  const [companyWebsite, setCompanyWebsite] = useState('');
+  const [companyIndustry, setCompanyIndustry] = useState('Software & AI');
+  const [companyDescription, setCompanyDescription] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [wizardStep, setWizardStep] = useState(1);
 
   // 10-step Post a Job form state
@@ -98,17 +115,36 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [isPublishing, setIsPublishing] = useState(false);
 
   const loadClientData = useCallback(async () => {
-    const [jobsRes, ctrs, fin] = await Promise.all([
-      northstarService.listJobs({ mine: true, limit: 30 }).catch(() => ({ items: [] as MarketplaceJob[] })),
-      northstarService.listContracts().catch(() => []),
-      northstarService.getFinancialOverview().catch(() => null),
-    ]);
-    const loadedJobs = jobsRes.items ?? [];
-    setMyJobs(loadedJobs);
-    setContracts(ctrs);
-    setFinance(fin);
-    if (loadedJobs.length > 0) {
-      setSelectedJobId((prev) => prev || loadedJobs[0].id);
+    try {
+      const [jobsRes, ctrs, fin, savedRes, analyticsRes, reviewsRes, profilesRes] =
+        await Promise.all([
+          northstarService.listJobs({ mine: true, limit: 30 }).catch(() => ({ items: [] as MarketplaceJob[] })),
+          northstarService.listContracts().catch(() => []),
+          northstarService.getFinancialOverview().catch(() => null),
+          northstarService.listSavedTalent().catch(() => []),
+          northstarService.getMyAnalytics().catch(() => null),
+          northstarService.getMyReviews().catch(() => null),
+          northstarService.getMyProfiles().catch(() => null),
+        ]);
+      const loadedJobs = jobsRes.items ?? [];
+      setMyJobs(loadedJobs);
+      setContracts(ctrs);
+      setFinance(fin);
+      setSavedTalent(savedRes);
+      setAnalytics(analyticsRes);
+      setReviews(reviewsRes);
+      const cp = profilesRes?.clientProfile as Record<string, unknown> | null | undefined;
+      if (cp) {
+        if (cp.companyName) setCompanyName(String(cp.companyName));
+        if (cp.website) setCompanyWebsite(String(cp.website));
+        if (cp.industry) setCompanyIndustry(String(cp.industry));
+        if (cp.companyDescription) setCompanyDescription(String(cp.companyDescription));
+      }
+      if (loadedJobs.length > 0) {
+        setSelectedJobId((prev) => prev || loadedJobs[0].id);
+      }
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -151,7 +187,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     }
   };
 
-  const handlePublishJob = async () => {
+  const handlePublishJob = async (targetStatus: 'OPEN' | 'DRAFT' = 'OPEN') => {
     if (title.trim().length < 5 || description.trim().length < 20) {
       toast.error('Provide a title (5+ chars) and project brief (20+ chars).');
       return;
@@ -173,6 +209,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         budgetMaxMinor: Math.max(100, Math.round(Number(budgetMaxRupees || 0) * 100)),
         estimatedDuration,
         location,
+        status: targetStatus,
         screeningQuestions: screeningQuestion.trim() ? [{ question: screeningQuestion.trim() }] : undefined,
         milestoneTemplates: [
           {
@@ -181,7 +218,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           },
         ],
       });
-      toast.success('Project published live.');
+      toast.success(targetStatus === 'DRAFT' ? 'Project saved to drafts.' : 'Project published live.');
       setTitle('');
       setDescription('');
       setWizardStep(1);
@@ -191,6 +228,42 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       toast.error(getApiErrorMessage(err, 'Could not publish project.'));
     } finally {
       setIsPublishing(false);
+    }
+  };
+
+  const handleSaveClientProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (companyName.trim().length < 2) {
+      toast.error('Provide a company or studio name.');
+      return;
+    }
+    setIsSavingProfile(true);
+    try {
+      await northstarService.upsertClientProfile({
+        companyName: companyName.trim(),
+        website: companyWebsite.trim() || undefined,
+        industry: companyIndustry.trim() || undefined,
+        companyDescription: companyDescription.trim() || undefined,
+      });
+      toast.success('Client company profile updated.');
+      await loadClientData();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Could not update client profile.'));
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleUpdateJobStatus = async (
+    jobId: string,
+    status: 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED',
+  ) => {
+    try {
+      await northstarService.updateJob(jobId, { status });
+      toast.success(`Project moved to ${status}.`);
+      await loadClientData();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Could not update project status.'));
     }
   };
 
@@ -211,6 +284,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-3 space-y-2">
           <p className="text-xs font-medium text-slate-500 px-2">Active mode</p>
           <WorkspaceModeSwitcher
+            layout="grid"
             activeMode={
               (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
               'CLIENT'
@@ -277,7 +351,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  10-Step Project Brief Wizard (Step {wizardStep} of 4)
+                  4-Step Project Brief Wizard (Step {wizardStep} of 4)
                 </h2>
                 <p className="text-xs text-slate-500">
                   Configure scope, skills, milestone escrow schedule, and visibility.
@@ -507,17 +581,82 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   Continue
                 </button>
               ) : (
-                <button
-                  type="button"
-                  disabled={isPublishing}
-                  onClick={handlePublishJob}
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-medium text-white cursor-pointer"
-                >
-                  {isPublishing ? 'Publishing...' : 'Publish project'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isPublishing}
+                    onClick={() => handlePublishJob('DRAFT')}
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Save as Draft
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPublishing}
+                    onClick={() => handlePublishJob('OPEN')}
+                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-medium text-white cursor-pointer"
+                  >
+                    {isPublishing ? 'Publishing...' : 'Publish project'}
+                  </button>
+                </div>
               )}
             </div>
           </div>
+        )}
+
+        {section === 'dashboard' && (
+          <form
+            onSubmit={handleSaveClientProfile}
+            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Client Brand & Organization Profile
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Specialists see your company details and industry when reviewing project briefs.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer disabled:opacity-60"
+              >
+                {isSavingProfile ? 'Saving...' : 'Save profile'}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Company or studio name"
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={companyIndustry}
+                onChange={(e) => setCompanyIndustry(e.target.value)}
+                placeholder="Industry (e.g., FinTech, AI)"
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              />
+              <input
+                type="url"
+                value={companyWebsite}
+                onChange={(e) => setCompanyWebsite(e.target.value)}
+                placeholder="https://company.example"
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              />
+            </div>
+            <input
+              type="text"
+              value={companyDescription}
+              onChange={(e) => setCompanyDescription(e.target.value)}
+              placeholder="Short description of team and hiring focus..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+            />
+          </form>
         )}
 
         {(section === 'jobs' || section === 'proposals' || section === 'dashboard') && (
@@ -537,25 +676,73 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             {myJobs.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {myJobs.map((job) => (
-                  <button
+                  <div
                     key={job.id}
-                    type="button"
-                    onClick={() => setSelectedJobId(job.id)}
-                    className={`text-left rounded-2xl border p-4 cursor-pointer transition-colors ${
+                    className={`rounded-2xl border p-4 transition-colors space-y-2 ${
                       selectedJobId === job.id
                         ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525]'
                     }`}
                   >
-                    <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                      {job.title}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {job.visibilityScope} · {job.proposalCount} proposals ·{' '}
-                      {formatMinorCurrency(job.budgetMinMinor, job.currency)}–
-                      {formatMinorCurrency(job.budgetMaxMinor, job.currency)}
-                    </p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedJobId(job.id)}
+                      className="w-full text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                          {job.title}
+                        </p>
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase shrink-0">
+                          {job.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {job.visibilityScope} · {job.proposalCount} proposals ·{' '}
+                        {formatMinorCurrency(job.budgetMinMinor, job.currency)}–
+                        {formatMinorCurrency(job.budgetMaxMinor, job.currency)}
+                      </p>
+                    </button>
+                    {section === 'jobs' && (
+                      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        {job.status === 'OPEN' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateJobStatus(job.id, 'DRAFT')}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                          >
+                            Pause to Draft
+                          </button>
+                        ) : job.status !== 'COMPLETED' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateJobStatus(job.id, 'OPEN')}
+                            className="rounded-lg border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-600 cursor-pointer"
+                          >
+                            Reopen Hiring
+                          </button>
+                        ) : null}
+                        {job.status !== 'COMPLETED' && job.status !== 'CANCELLED' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateJobStatus(job.id, 'COMPLETED')}
+                              className="rounded-lg border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                            >
+                              Mark Completed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateJobStatus(job.id, 'CANCELLED')}
+                              className="rounded-lg border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
+                            >
+                              Close Job
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -565,62 +752,190 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   Ranked applicants for selected job
                 </h3>
-                {jobProposals.map((prop) => (
-                  <div
-                    key={prop.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">
-                          {prop.freelancer?.fullName || 'Applicant'}
-                        </span>
-                        {prop.match && (
-                          <span className="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                            {prop.match.score}% match
+                {jobProposals.map((prop) => {
+                  const breakdownEntries = prop.match?.breakdown
+                    ? Object.entries(prop.match.breakdown)
+                    : [];
+                  return (
+                    <div
+                      key={prop.id}
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm">
+                            {prop.freelancer?.fullName || 'Applicant'}
                           </span>
+                          {prop.match && (
+                            <span className="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                              {prop.match.score}% match
+                            </span>
+                          )}
+                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px]">
+                            {prop.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {prop.coverLetter}
+                        </p>
+                        <p className="text-xs font-medium text-slate-800 dark:text-slate-200 tabular-nums">
+                          Proposed: {formatMinorCurrency(prop.bidAmountMinor ?? prop.bidAmount * 100)} ·{' '}
+                          {prop.deliveryDays} days
+                        </p>
+                        {breakdownEntries.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                            {breakdownEntries.map(([metricKey, val]) => (
+                              <div key={metricKey} className="space-y-0.5">
+                                <div className="flex justify-between text-[10px] text-slate-500 capitalize">
+                                  <span>{metricKey.replace(/([A-Z])/g, ' $1')}</span>
+                                  <span className="tabular-nums">{Math.round(Number(val))}%</span>
+                                </div>
+                                <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-emerald-500"
+                                    style={{ width: `${Math.max(0, Math.min(100, Number(val)))}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
-                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px]">
-                          {prop.status}
-                        </span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {prop.coverLetter}
-                      </p>
-                      <p className="text-xs font-medium text-slate-800 dark:text-slate-200 tabular-nums">
-                        Proposed: {formatMinorCurrency(prop.bidAmountMinor ?? prop.bidAmount * 100)} ·{' '}
-                        {prop.deliveryDays} days
-                      </p>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      {prop.status !== 'SHORTLISTED' && prop.status !== 'ACCEPTED' && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
-                              const list = await northstarService.listJobProposals(selectedJobId);
-                              setJobProposals(list);
-                              toast.success('Applicant shortlisted.');
-                            } catch (err: unknown) {
-                              toast.error(getApiErrorMessage(err, 'Could not shortlist proposal.'));
-                            }
-                          }}
-                          className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                      <div className="flex flex-wrap gap-2 shrink-0">
+                        {prop.status !== 'SHORTLISTED' && prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
+                                const list = await northstarService.listJobProposals(selectedJobId);
+                                setJobProposals(list);
+                                toast.success('Applicant shortlisted.');
+                              } catch (err: unknown) {
+                                toast.error(getApiErrorMessage(err, 'Could not shortlist proposal.'));
+                              }
+                            }}
+                            className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                          >
+                            Shortlist
+                          </button>
+                        )}
+                        {prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await northstarService.updateProposalStatus(prop.id, 'DECLINED');
+                                  const list = await northstarService.listJobProposals(selectedJobId);
+                                  setJobProposals(list);
+                                  toast.success('Applicant declined.');
+                                } catch (err: unknown) {
+                                  toast.error(getApiErrorMessage(err, 'Could not decline proposal.'));
+                                }
+                              }}
+                              className="rounded-xl border border-rose-200 dark:border-rose-900 px-3 py-1.5 text-xs font-medium text-rose-600 cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleHireProposal(prop.id)}
+                              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer"
+                            >
+                              Hire & open contract
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'talent' && (
+          <PublicMarketplaceView
+            initialTab="talent"
+            isAuthenticated
+            onSavedTalentChange={loadClientData}
+          />
+        )}
+
+        {section === 'saved-talent' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Saved Talent Shortlist ({savedTalent.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Verified specialists bookmarked across your active hiring pipelines.
+                </p>
+              </div>
+              <Link
+                href="/client/talent"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-medium text-white"
+              >
+                <Search className="w-3.5 h-3.5" /> Discover specialists
+              </Link>
+            </div>
+
+            {savedTalent.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+                No specialists saved yet. Browse Find Talent and bookmark top candidates to shortlist them here.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {savedTalent.map((person) => (
+                  <div
+                    key={person.savedId}
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 space-y-3"
+                  >
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {person.user.fullName}
+                      </h3>
+                      <p className="text-xs text-slate-500 truncate">{person.headline}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {person.skills.slice(0, 4).map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px]"
                         >
-                          Shortlist
-                        </button>
-                      )}
-                      {prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleHireProposal(prop.id)}
-                          className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer"
-                        >
-                          Hire & open contract
-                        </button>
-                      )}
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                    {person.note && (
+                      <p className="text-xs italic text-slate-600 dark:text-slate-400">
+                        Note: {person.note}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      <span className="font-semibold tabular-nums">
+                        {formatMinorCurrency(person.hourlyRateMinor, person.currency)}/hr ·{' '}
+                        {person.averageRating.toFixed(1)} ★
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await northstarService.unsaveTalent(person.userId);
+                            toast.success('Removed from shortlist.');
+                            await loadClientData();
+                          } catch {
+                            toast.error('Could not remove specialist.');
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
+                      >
+                        Remove
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -629,16 +944,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           </div>
         )}
 
-        {(section === 'talent' || section === 'saved-talent') && (
-          <PublicMarketplaceView initialTab="talent" isAuthenticated />
-        )}
-
-        {(section === 'contracts' ||
-          section === 'projects' ||
-          section === 'milestones' ||
-          section === 'messages' ||
-          section === 'reviews' ||
-          section === 'dashboard') && (
+        {(section === 'contracts' || section === 'dashboard') && (
           <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               Client contracts & escrow vaults ({contracts.length})
@@ -661,31 +967,147 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           </div>
         )}
 
-        {(section === 'billing' || section === 'analytics') && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+        {section === 'projects' && (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Payment orders & GST invoices
+              Deliverables & Task Execution Board
             </h2>
-            {(finance?.payments.length ?? 0) === 0 ? (
-              <p className="text-sm text-slate-500">No milestone escrow payments initiated yet.</p>
+            {contracts.length === 0 ? (
+              <p className="text-sm text-slate-500">No active contract execution boards yet.</p>
             ) : (
-              <div className="space-y-2 text-xs">
-                {finance?.payments.map((pay) => (
+              <div className="space-y-3">
+                {contracts.map((ctr) => (
                   <div
-                    key={pay.id}
-                    className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
+                    key={ctr.id}
+                    className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2"
                   >
-                    <span>
-                      {pay.provider} · {pay.providerOrderId} {pay.isSandbox ? '(Sandbox)' : ''}
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                      {formatMinorCurrency(pay.amountMinor, pay.currency)} · {pay.status}
-                    </span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">{ctr.title}</span>
+                      <span className="text-xs text-slate-500">
+                        {(ctr.tasks ?? []).filter((t) => t.status === 'DONE').length} /{' '}
+                        {(ctr.tasks ?? []).length} tasks done
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {(ctr.tasks ?? []).slice(0, 6).map((t) => (
+                        <span
+                          key={t.id}
+                          className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1"
+                        >
+                          [{t.status}] {t.title}
+                        </span>
+                      ))}
+                      {(ctr.tasks ?? []).length === 0 && (
+                        <span className="text-slate-500">No sprint tasks logged yet.</span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
+        )}
+
+        {section === 'milestones' && (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              All Milestone Escrow Schedules
+            </h2>
+            {contracts.flatMap((c) => c.milestones.map((m) => ({ c, m }))).length === 0 ? (
+              <p className="text-sm text-slate-500">No milestones scheduled yet.</p>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {contracts.flatMap((c) =>
+                  c.milestones.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3"
+                    >
+                      <div>
+                        <p className="font-semibold text-slate-900 dark:text-white">{m.title}</p>
+                        <p className="text-slate-500">{c.title}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium">
+                          {m.status}
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          {formatMinorCurrency(m.amountMinor, m.currency)}
+                        </span>
+                      </div>
+                    </div>
+                  )),
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'messages' && <ContractMessagesHub contracts={contracts} viewerRole="CLIENT" />}
+
+        {section === 'reviews' && (
+          <ReviewsLedgerPanel reviews={reviews} isLoading={isLoading} roleLabel="Client" />
+        )}
+
+        {section === 'billing' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Escrow Payment Orders ({finance?.payments.length ?? 0})
+              </h2>
+              {(finance?.payments.length ?? 0) === 0 ? (
+                <p className="text-sm text-slate-500">No milestone escrow payments initiated yet.</p>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {finance?.payments.map((pay) => (
+                    <div
+                      key={pay.id}
+                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
+                    >
+                      <span>
+                        {pay.provider} · {pay.providerOrderId} {pay.isSandbox ? '(Sandbox)' : ''}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {formatMinorCurrency(pay.amountMinor, pay.currency)} · {pay.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                GST Tax Invoices ({finance?.invoices.length ?? 0})
+              </h2>
+              {(finance?.invoices.length ?? 0) === 0 ? (
+                <p className="text-sm text-slate-500">
+                  GST-compliant receipts generate automatically when milestone escrow releases.
+                </p>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {finance?.invoices.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
+                    >
+                      <span>
+                        {inv.invoiceNumber} · {new Date(inv.createdAt).toLocaleDateString()}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {formatMinorCurrency(inv.totalMinor, inv.currency)} (Platform fee:{' '}
+                        {formatMinorCurrency(inv.platformFeeMinor, inv.currency)})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {section === 'analytics' && (
+          <RoleAnalyticsPanel analytics={analytics} mode="CLIENT" isLoading={isLoading} />
         )}
       </div>
     </div>

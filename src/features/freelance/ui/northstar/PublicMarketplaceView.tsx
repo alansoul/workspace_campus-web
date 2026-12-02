@@ -21,13 +21,18 @@ import {
   getApiErrorMessage,
   northstarService,
 } from '../../services/northstar.service';
-import type { MarketplaceJob, PublicTalentItem } from '../../types/northstar.types';
+import type {
+  MarketplaceJob,
+  PublicTalentDetail,
+  PublicTalentItem,
+} from '../../types/northstar.types';
 
 interface PublicMarketplaceViewProps {
   initialTab?: 'jobs' | 'talent';
   isAuthenticated?: boolean;
   defaultScope?: 'ALL' | 'GLOBAL' | 'CAMPUS';
   onApplied?: () => void;
+  onSavedTalentChange?: () => void;
 }
 
 export function PublicMarketplaceView({
@@ -35,6 +40,7 @@ export function PublicMarketplaceView({
   isAuthenticated = false,
   defaultScope = 'ALL',
   onApplied,
+  onSavedTalentChange,
 }: PublicMarketplaceViewProps) {
   const [activeTab, setActiveTab] = useState<'jobs' | 'talent'>(initialTab);
   const [search, setSearch] = useState('');
@@ -51,6 +57,8 @@ export function PublicMarketplaceView({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [applyingJob, setApplyingJob] = useState<MarketplaceJob | null>(null);
+  const [savedTalentIds, setSavedTalentIds] = useState<Set<string>>(() => new Set());
+  const [viewingTalent, setViewingTalent] = useState<PublicTalentDetail | null>(null);
   const [coverLetter, setCoverLetter] = useState('');
   const [bidRupees, setBidRupees] = useState('5000');
   const [deliveryDays, setDeliveryDays] = useState('7');
@@ -77,13 +85,17 @@ export function PublicMarketplaceView({
           scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
         });
         setTalent(res.items ?? []);
+        if (isAuthenticated) {
+          const saved = await northstarService.listSavedTalent().catch(() => []);
+          setSavedTalentIds(new Set(saved.map((item) => item.userId)));
+        }
       }
     } catch {
       setErrorMessage('Could not load live marketplace listings right now.');
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter]);
+  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter, isAuthenticated]);
 
   useEffect(() => {
     let mounted = true;
@@ -113,6 +125,12 @@ export function PublicMarketplaceView({
             setTalent(res.items ?? []);
             setErrorMessage(null);
           }
+          if (isAuthenticated) {
+            const saved = await northstarService.listSavedTalent().catch(() => []);
+            if (mounted) {
+              setSavedTalentIds(new Set(saved.map((item) => item.userId)));
+            }
+          }
         }
       } catch {
         if (mounted) setErrorMessage('Could not load live marketplace listings right now.');
@@ -123,7 +141,47 @@ export function PublicMarketplaceView({
     return () => {
       mounted = false;
     };
-  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter]);
+  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter, isAuthenticated]);
+
+  const handleToggleSaveTalent = async (person: PublicTalentItem) => {
+    if (!isAuthenticated) {
+      toast.info('Sign in to bookmark specialists to your hiring shortlist.');
+      return;
+    }
+    const alreadySaved = savedTalentIds.has(person.userId);
+    try {
+      if (alreadySaved) {
+        await northstarService.unsaveTalent(person.userId);
+        setSavedTalentIds((prev) => {
+          const next = new Set(prev);
+          next.delete(person.userId);
+          return next;
+        });
+        toast.success('Removed from Saved Talent.');
+      } else {
+        await northstarService.saveTalent(person.userId);
+        setSavedTalentIds((prev) => {
+          const next = new Set(prev);
+          next.add(person.userId);
+          return next;
+        });
+        toast.success('Saved to your hiring shortlist.');
+      }
+      onSavedTalentChange?.();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Could not update saved shortlist.'));
+    }
+  };
+
+  const handleOpenTalentDetail = async (person: PublicTalentItem) => {
+    setViewingTalent(person);
+    try {
+      const detail = await northstarService.getPublicTalentByUserId(person.userId);
+      setViewingTalent(detail);
+    } catch {
+      // Keep base summary card if full detail fetch fails
+    }
+  };
 
   const handleSaveJob = async (jobId: string) => {
     if (!isAuthenticated) {
@@ -470,8 +528,148 @@ export function PublicMarketplaceView({
                   <MapPin className="w-3 h-3" /> {person.user.university.name}
                 </div>
               )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleOpenTalentDetail(person)}
+                  className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  View profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSaveTalent(person)}
+                  aria-label={`Save ${person.user.fullName}`}
+                  aria-pressed={savedTalentIds.has(person.userId)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                    savedTalentIds.has(person.userId)
+                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  {savedTalentIds.has(person.userId) ? 'Saved' : 'Save'}
+                </button>
+              </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {/* Specialist Detail Modal */}
+      {viewingTalent && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  {viewingTalent.user.fullName}
+                  {viewingTalent.kycStatus === 'VERIFIED' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      <ShieldCheck className="w-3 h-3" /> KYC Verified
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {viewingTalent.headline} · {viewingTalent.experienceLevel} ·{' '}
+                  {viewingTalent.availability}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingTalent(null)}
+                aria-label="Close specialist profile"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {viewingTalent.bio && (
+              <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                {viewingTalent.bio}
+              </p>
+            )}
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3">
+                <p className="text-slate-500">Hourly rate</p>
+                <p className="font-semibold mt-0.5 tabular-nums">
+                  {formatMinorCurrency(viewingTalent.hourlyRateMinor, viewingTalent.currency)}/hr
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3">
+                <p className="text-slate-500">Completed jobs</p>
+                <p className="font-semibold mt-0.5 tabular-nums">{viewingTalent.completedJobs}</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3">
+                <p className="text-slate-500">Average rating</p>
+                <p className="font-semibold mt-0.5 tabular-nums">
+                  {viewingTalent.averageRating.toFixed(1)} ★
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Skills</p>
+              <div className="flex flex-wrap gap-1.5">
+                {viewingTalent.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {Array.isArray(viewingTalent.portfolioItems) && viewingTalent.portfolioItems.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Featured Portfolio Case Studies
+                </p>
+                <div className="space-y-2">
+                  {(viewingTalent.portfolioItems as Array<Record<string, unknown>>).map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 text-xs space-y-1"
+                    >
+                      <p className="font-semibold text-slate-900 dark:text-white">
+                        {String(item.title || 'Project Showcase')}
+                      </p>
+                      {typeof item.summary === 'string' && item.summary && (
+                        <p className="text-slate-600 dark:text-slate-400">{item.summary}</p>
+                      )}
+                      {typeof item.url === 'string' && item.url && (
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-600 hover:underline inline-block"
+                        >
+                          {item.url}
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => handleToggleSaveTalent(viewingTalent)}
+                className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+              >
+                {savedTalentIds.has(viewingTalent.userId)
+                  ? 'Saved in shortlist'
+                  : 'Save specialist'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -276,3 +276,63 @@ export interface FinancialOverviewResponse {
     isSandbox: boolean;
   }>;
 }
+
+export interface SavedTalentEntry extends PublicTalentItem {
+  savedId: string;
+  note?: string | null;
+  savedAt: string;
+}
+
+export interface PublicTalentDetail extends PublicTalentItem {
+  portfolioItems?: unknown;
+  education?: unknown;
+  workHistory?: unknown;
+  createdAt?: string;
+}
+
+export interface RoleAnalyticsResponse {
+  client: {
+    jobsPosted: number;
+    openJobs: number;
+    proposalsReceived: number;
+    shortlistedApplicants: number;
+    hiredContractsCount: number;
+    activeContracts: number;
+    completedContracts: number;
+    conversionRatePct: number;
+    totalSpentMinor: number;
+    escrowHeldMinor: number;
+    categoryBreakdown: Array<{ category: string; count: number }>;
+  };
+  freelancer: {
+    proposalsSent: number;
+    shortlistedProposals: number;
+    acceptedProposals: number;
+    winRatePct: number;
+    activeContracts: number;
+    completedContracts: number;
+    totalEarnedMinor: number;
+    loggedMinutes: number;
+    averageRating: number;
+    totalReviewsReceived: number;
+    totalReviewsGiven: number;
+    averageRatingGiven: number;
+  };
+}
+
+export interface MarketplaceReviewEntry {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  createdAt: string;
+  contract?: { id: string; title: string } | null;
+  author?: { id: string; fullName: string; avatarUrl?: string | null } | null;
+  targetUser?: { id: string; fullName: string; avatarUrl?: string | null } | null;
+}
+
+export interface ReviewLedgerResponse {
+  authored: MarketplaceReviewEntry[];
+  received: MarketplaceReviewEntry[];
+  averageRating: number;
+  totalReceived: number;
+}
