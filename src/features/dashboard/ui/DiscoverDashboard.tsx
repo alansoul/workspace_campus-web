@@ -78,7 +78,7 @@ const ATLAS_QUICK_ACTS: Array<{ id: string; label: string }> = [
 ];
 
 function DashboardContent() {
-  const { user } = useAuthSession();
+  const { user, isLoading, sessionError, refreshSession } = useAuthSession();
   const { config: mochiConfig } = useMochiConfig();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -117,14 +117,15 @@ function DashboardContent() {
   const modalOpen = urlWantsModal || manualModalOpen;
 
   const isIndividual =
-    user?.accountType === 'INDIVIDUAL' || !user?.universityId;
+    Boolean(user) && (user?.accountType === 'INDIVIDUAL' || !user?.universityId);
+  const showCampusLinkCta = !isLoading && isIndividual;
   const isAdmin =
     user?.role === 'CAMPUS_ADMIN' ||
     (user?.role as string) === 'ADMIN' ||
     user?.role === 'SUPER_ADMIN';
 
-  const fullName = user?.name || 'there';
-  const firstName = fullName.trim().split(/\s+/)[0] || 'there';
+  const resolvedName = user?.name?.trim() || user?.fullName?.trim() || '';
+  const firstName = resolvedName ? resolvedName.split(/\s+/)[0] : '';
 
   useEffect(() => {
     let active = true;
@@ -386,29 +387,29 @@ function DashboardContent() {
         </div>
 
         {/* Bottom verification pill — hidden cleanly when collapsed */}
-        {!isSidebarCollapsed && (
-          <div className="hidden lg:block rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
-            <div className="flex items-start gap-2 text-xs font-bold text-slate-800">
-              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+        {!isSidebarCollapsed && !isLoading && (
+          <div className="hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 p-3.5 space-y-2">
+            <div className="flex items-start gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+              <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0 mt-0.5" />
               <span
                 className="line-clamp-2 leading-snug"
                 title={
-                  isIndividual
+                  !user || isIndividual
                     ? 'Individual Account'
                     : user?.universityName || 'Verified Campus'
                 }
               >
-                {isIndividual
+                {!user || isIndividual
                   ? 'Individual Account'
                   : user?.universityName || 'Verified Campus'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 leading-snug">
-              {isIndividual
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              {!user || isIndividual
                 ? 'Link your college email to unlock lecture notes & notices.'
                 : 'Domain-isolated campus access is active.'}
             </p>
-            {isIndividual ? (
+            {showCampusLinkCta ? (
               <button
                 type="button"
                 onClick={() => setManualModalOpen(true)}
@@ -419,7 +420,7 @@ function DashboardContent() {
             ) : (
               <Link
                 href={isAdmin ? '/admin' : '/settings'}
-                className="block text-center w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-700 transition"
+                className="block text-center w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition"
               >
                 {isAdmin ? 'Open Admin Console' : 'Manage Account'}
               </Link>
@@ -434,12 +435,18 @@ function DashboardContent() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-sky-400">
-              {isIndividual
-                ? 'Global Personal Workspace'
-                : user?.universityName || 'Campus Workspace'}
+              {isLoading
+                ? 'Syncing Workspace...'
+                : !user || isIndividual
+                  ? 'Global Personal Workspace'
+                  : user?.universityName || 'Campus Workspace'}
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">
-              {greeting}, {firstName}
+              {isLoading
+                ? `${greeting}, welcome back`
+                : firstName
+                  ? `${greeting}, ${firstName}`
+                  : greeting}
             </h1>
           </div>
 
@@ -464,8 +471,27 @@ function DashboardContent() {
           </div>
         </div>
 
+        {/* Session sync recovery notice if backend profile request failed */}
+        {!isLoading && !user && sessionError && (
+          <div
+            role="alert"
+            className="rounded-3xl border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-950/35 px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+          >
+            <p className="text-xs text-rose-800 dark:text-rose-200 font-medium">
+              Could not load your profile from the workspace server ({sessionError}).
+            </p>
+            <button
+              type="button"
+              onClick={() => void refreshSession()}
+              className="shrink-0 rounded-full bg-rose-600 hover:bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              Retry Sync
+            </button>
+          </div>
+        )}
+
         {/* Campus Verification CTA Banner (for Gmail / Global Personal accounts) */}
-        {isIndividual && (
+        {showCampusLinkCta && (
           <div className="rounded-3xl border border-amber-200/80 dark:border-amber-500/30 bg-linear-to-r from-amber-50 via-orange-50/70 to-amber-50 dark:from-amber-950/35 dark:via-[#151828] dark:to-indigo-950/30 px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
             <div className="flex items-center gap-3.5">
               <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-xl shadow-2xs shrink-0">
