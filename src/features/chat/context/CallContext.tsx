@@ -1,6 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { getSocket } from '@/lib/socket';
 import { IncomingCallModal } from '../ui/call/IncomingCallModal';
@@ -32,6 +39,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const [activeLiveKitRoom, setActiveLiveKitRoom] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallPayload | null>(null);
+  const activeCallChannelIdRef = useRef<string | null>(null);
 
   const userName =
     activeUser?.fullName ||
@@ -69,6 +77,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handleCallEnded = () => {
+      activeCallChannelIdRef.current = null;
       setIncomingCall(null);
       setActiveLiveKitRoom(null);
     };
@@ -92,6 +101,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const startCall = useCallback(
     (channelId: string, isVideo: boolean, targetUserId?: string) => {
       const roomId = `campus-${channelId}`;
+      activeCallChannelIdRef.current = channelId;
       setActiveLiveKitRoom(roomId);
 
       const socket = getSocket();
@@ -110,6 +120,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const handleAcceptCall = () => {
     if (!incomingCall) return;
     const roomToJoin = incomingCall.roomName || `campus-${incomingCall.channelId}`;
+    activeCallChannelIdRef.current = incomingCall.channelId;
     setActiveLiveKitRoom(roomToJoin);
     setIncomingCall(null);
   };
@@ -122,7 +133,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   };
 
   const handleDisconnectCall = useCallback(() => {
-    getSocket().emit('call:end', { channelId: 'global' });
+    const channelId = activeCallChannelIdRef.current;
+    if (channelId) {
+      getSocket().emit('call:end', { channelId });
+    }
+    activeCallChannelIdRef.current = null;
     setActiveLiveKitRoom(null);
   }, []);
 
