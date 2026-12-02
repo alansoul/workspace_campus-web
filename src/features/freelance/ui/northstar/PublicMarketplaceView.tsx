@@ -1,0 +1,538 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Bookmark,
+  Briefcase,
+  CheckCircle2,
+  Clock,
+  Globe2,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import type { MarketplaceJob, PublicTalentItem } from '../../types/northstar.types';
+
+interface PublicMarketplaceViewProps {
+  initialTab?: 'jobs' | 'talent';
+  isAuthenticated?: boolean;
+  defaultScope?: 'ALL' | 'GLOBAL' | 'CAMPUS';
+  onApplied?: () => void;
+}
+
+export function PublicMarketplaceView({
+  initialTab = 'jobs',
+  isAuthenticated = false,
+  defaultScope = 'ALL',
+  onApplied,
+}: PublicMarketplaceViewProps) {
+  const [activeTab, setActiveTab] = useState<'jobs' | 'talent'>(initialTab);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [experienceFilter, setExperienceFilter] = useState('');
+  const [scopeFilter, setScopeFilter] = useState<'ALL' | 'GLOBAL' | 'CAMPUS'>(defaultScope);
+  const [jobs, setJobs] = useState<MarketplaceJob[]>([]);
+  const [talent, setTalent] = useState<PublicTalentItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [applyingJob, setApplyingJob] = useState<MarketplaceJob | null>(null);
+  const [coverLetter, setCoverLetter] = useState('');
+  const [bidRupees, setBidRupees] = useState('5000');
+  const [deliveryDays, setDeliveryDays] = useState('7');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setErrorMessage(null);
+    try {
+      if (activeTab === 'jobs') {
+        const res = await northstarService.listJobs({
+          search: search.trim() || undefined,
+          category: categoryFilter || undefined,
+          experienceLevel: experienceFilter || undefined,
+          scope: scopeFilter,
+          limit: 24,
+        });
+        setJobs(res.items ?? []);
+      } else {
+        const res = await northstarService.listPublicTalent({
+          search: search.trim() || undefined,
+          experienceLevel: experienceFilter || undefined,
+          scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
+        });
+        setTalent(res.items ?? []);
+      }
+    } catch {
+      setErrorMessage('Could not load live marketplace listings right now.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeTab, search, categoryFilter, experienceFilter, scopeFilter]);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        if (activeTab === 'jobs') {
+          const res = await northstarService.listJobs({
+            search: search.trim() || undefined,
+            category: categoryFilter || undefined,
+            experienceLevel: experienceFilter || undefined,
+            scope: scopeFilter,
+            limit: 24,
+          });
+          if (mounted) {
+            setJobs(res.items ?? []);
+            setErrorMessage(null);
+          }
+        } else {
+          const res = await northstarService.listPublicTalent({
+            search: search.trim() || undefined,
+            experienceLevel: experienceFilter || undefined,
+            scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
+          });
+          if (mounted) {
+            setTalent(res.items ?? []);
+            setErrorMessage(null);
+          }
+        }
+      } catch {
+        if (mounted) setErrorMessage('Could not load live marketplace listings right now.');
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [activeTab, search, categoryFilter, experienceFilter, scopeFilter]);
+
+  const handleSaveJob = async (jobId: string) => {
+    if (!isAuthenticated) {
+      toast.info('Sign in to bookmark projects to your workspace.');
+      return;
+    }
+    try {
+      await northstarService.saveJob(jobId);
+      toast.success('Project saved to your Saved Jobs list.');
+    } catch {
+      toast.error('Failed to save project.');
+    }
+  };
+
+  const handleSubmitProposal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applyingJob) return;
+    if (coverLetter.trim().length < 20) {
+      toast.error('Please write at least 20 characters explaining your approach.');
+      return;
+    }
+    const bidMinor = Math.max(100, Math.round(Number(bidRupees || 0) * 100));
+    setIsSubmitting(true);
+    try {
+      await northstarService.submitProposal(applyingJob.id, {
+        bidAmountMinor: bidMinor,
+        coverLetter: coverLetter.trim(),
+        deliveryDays: Math.max(1, Number(deliveryDays || 7)),
+      });
+      toast.success('Proposal submitted cleanly.');
+      setApplyingJob(null);
+      setCoverLetter('');
+      await loadData();
+      onApplied?.();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Could not submit proposal.';
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            {activeTab === 'jobs' ? 'Discover open projects' : 'Hire verified specialists'}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Milestone-protected freelance collaborations across global clients and verified university campuses.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1 self-start">
+          <button
+            type="button"
+            onClick={() => {
+              setIsLoading(true);
+              setActiveTab('jobs');
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+              activeTab === 'jobs'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" /> Find work
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsLoading(true);
+              setActiveTab('talent');
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+              activeTab === 'talent'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> Hire talent
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={activeTab === 'jobs' ? 'Search jobs or skills...' : 'Search specialists or skills...'}
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+        </div>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          disabled={activeTab === 'talent'}
+          aria-label="Filter by category"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200 disabled:opacity-50"
+        >
+          <option value="">All categories</option>
+          <option value="Fullstack & Backend Engineering">Fullstack & Backend</option>
+          <option value="Mobile & Cross-Platform">Mobile & Flutter</option>
+          <option value="AI & Data Systems">AI & Data Systems</option>
+          <option value="UI/UX & Product Design">UI/UX & Design</option>
+          <option value="Cloud, DevOps & Security">Cloud & Security</option>
+        </select>
+
+        <select
+          value={experienceFilter}
+          onChange={(e) => setExperienceFilter(e.target.value)}
+          aria-label="Filter by experience level"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+        >
+          <option value="">All experience levels</option>
+          <option value="ENTRY">Entry level</option>
+          <option value="INTERMEDIATE">Intermediate</option>
+          <option value="EXPERT">Expert</option>
+        </select>
+
+        <select
+          value={scopeFilter}
+          onChange={(e) => setScopeFilter(e.target.value as 'ALL' | 'GLOBAL' | 'CAMPUS')}
+          aria-label="Filter by scope"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+        >
+          <option value="ALL">All accessible scopes</option>
+          <option value="GLOBAL">Global marketplace</option>
+          {isAuthenticated && <option value="CAMPUS">Campus verified only</option>}
+        </select>
+      </div>
+
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-4 text-sm text-rose-700 dark:text-rose-300">
+          {errorMessage}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2, 3, 4].map((skeleton) => (
+            <div
+              key={skeleton}
+              className="h-44 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/50 animate-pulse"
+            />
+          ))}
+        </div>
+      ) : activeTab === 'jobs' ? (
+        jobs.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-10 text-center space-y-3">
+            <Briefcase className="w-8 h-8 text-slate-400 mx-auto" />
+            <h3 className="text-base font-medium text-slate-900 dark:text-white">
+              No matching open projects found
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Adjust your search terms or switch between global and campus projects to discover new briefs.
+            </p>
+            {isAuthenticated && (
+              <Link
+                href="/client/post-job"
+                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+              >
+                Post the first project
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {jobs.map((job) => (
+              <article
+                key={job.id}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 flex flex-col justify-between gap-4 shadow-2xs"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-700 dark:text-slate-300 font-medium">
+                          <Globe2 className="w-3 h-3" />
+                          {job.visibilityScope === 'CAMPUS'
+                            ? job.university?.shortCode || 'Campus'
+                            : 'Global'}
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">{job.category}</span>
+                        <span className="text-slate-400">·</span>
+                        <span className="text-slate-500 dark:text-slate-400">{job.experienceLevel}</span>
+                      </div>
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                        {job.title}
+                      </h2>
+                    </div>
+
+                    {job.match && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 tabular-nums">
+                        <Sparkles className="w-3 h-3" /> {job.match.score}% match
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-sm text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
+                    {job.description}
+                  </p>
+
+                  {job.requiredSkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {job.requiredSkills.slice(0, 6).map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-lg bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                      {formatMinorCurrency(job.budgetMinMinor, job.currency)} –{' '}
+                      {formatMinorCurrency(job.budgetMaxMinor, job.currency)}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span>{job.contractType}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {job.estimatedDuration || 'Flexible'}
+                      </span>
+                      <span>{job.proposalCount} proposals</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveJob(job.id)}
+                      aria-label={`Save ${job.title}`}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Bookmark className="w-4 h-4" />
+                    </button>
+
+                    {isAuthenticated ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBidRupees(String(Math.max(100, Math.round(job.budgetMinMinor / 100))));
+                          setApplyingJob(job);
+                        }}
+                        className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white transition-colors cursor-pointer"
+                      >
+                        Submit proposal
+                      </button>
+                    ) : (
+                      <Link
+                        href="/sign-in?redirect=/find-work"
+                        className="rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white transition-colors"
+                      >
+                        Sign in to apply
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      ) : talent.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-10 text-center space-y-2">
+          <Users className="w-8 h-8 text-slate-400 mx-auto" />
+          <h3 className="text-base font-medium text-slate-900 dark:text-white">
+            No public freelancer profiles match those filters yet
+          </h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Specialists who complete their profile appear here automatically without exposing private contact info.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {talent.map((person) => (
+            <article
+              key={person.id}
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4 shadow-2xs"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                    {person.user.fullName}
+                  </h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                    {person.headline || 'Verified Specialist'}
+                  </p>
+                </div>
+                {person.kycStatus === 'VERIFIED' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <ShieldCheck className="w-3 h-3" /> Verified
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {person.skills.slice(0, 5).map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                  {formatMinorCurrency(person.hourlyRateMinor, person.currency)}/hr
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  {person.completedJobs} completed · {person.averageRating.toFixed(1)} ★
+                </span>
+              </div>
+              {person.user.university && (
+                <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" /> {person.user.university.name}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Proposal Submission Modal */}
+      {applyingJob && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmitProposal}
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Submit proposal
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {applyingJob.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApplyingJob(null)}
+                aria-label="Close modal"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span>Proposed amount ({applyingJob.currency})</span>
+                <input
+                  type="number"
+                  min={10}
+                  required
+                  value={bidRupees}
+                  onChange={(e) => setBidRupees(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                />
+              </label>
+
+              <label className="space-y-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span>Delivery timeline (days)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  value={deliveryDays}
+                  onChange={(e) => setDeliveryDays(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span>Cover letter & execution plan</span>
+              <textarea
+                rows={5}
+                required
+                value={coverLetter}
+                onChange={(e) => setCoverLetter(e.target.value)}
+                placeholder="Outline relevant deliverables, technical approach, and milestones..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm text-slate-900 dark:text-white"
+              />
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setApplyingJob(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-medium text-white disabled:opacity-60 cursor-pointer"
+              >
+                {isSubmitting ? 'Submitting...' : 'Send proposal'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

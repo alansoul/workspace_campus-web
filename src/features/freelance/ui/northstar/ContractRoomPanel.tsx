@@ -1,0 +1,595 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  MessageSquare,
+  Plus,
+  Send,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { formatMinorCurrency, northstarService } from '../../services/northstar.service';
+import type {
+  MarketplaceContract,
+  PaymentProviderType,
+} from '../../types/northstar.types';
+
+interface ContractRoomPanelProps {
+  contract: MarketplaceContract;
+  viewerRole: 'CLIENT' | 'FREELANCER';
+  onRefresh: () => void | Promise<void>;
+}
+
+export function ContractRoomPanel({
+  contract,
+  viewerRole,
+  onRefresh,
+}: ContractRoomPanelProps) {
+  const [deliverableNotes, setDeliverableNotes] = useState<Record<string, string>>({});
+  const [revisionFeedback, setRevisionFeedback] = useState<Record<string, string>>({});
+  const [taskTitle, setTaskTitle] = useState('');
+  const [timeMinutes, setTimeMinutes] = useState('60');
+  const [timeNote, setTimeNote] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [disputeReason, setDisputeReason] = useState('');
+  const [disputeEvidence, setDisputeEvidence] = useState('');
+  const [showDisputeForm, setShowDisputeForm] = useState(false);
+  const [pendingPaymentByMilestone, setPendingPaymentByMilestone] = useState<
+    Record<string, { id: string; provider: PaymentProviderType; providerOrderId: string }>
+  >({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const handleFundMilestone = async (milestoneId: string, provider: PaymentProviderType) => {
+    setBusyId(milestoneId);
+    try {
+      const res = await northstarService.createFundingOrder(milestoneId, provider);
+      setPendingPaymentByMilestone((prev) => ({
+        ...prev,
+        [milestoneId]: {
+          id: res.payment.id,
+          provider: res.payment.provider,
+          providerOrderId: res.payment.providerOrderId,
+        },
+      }));
+      toast.success(
+        `Created ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox confirmation to lock escrow.`,
+      );
+      await onRefresh();
+    } catch {
+      toast.error('Could not initialize payment order.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleVerifySandboxPayment = async (milestoneId: string) => {
+    const pending = pendingPaymentByMilestone[milestoneId];
+    if (!pending) return;
+    setBusyId(milestoneId);
+    try {
+      await northstarService.verifySandboxPayment(pending.id);
+      toast.success('Signed webhook verified. Milestone escrow is now FUNDED.');
+      setPendingPaymentByMilestone((prev) => {
+        const next = { ...prev };
+        delete next[milestoneId];
+        return next;
+      });
+      await onRefresh();
+    } catch {
+      toast.error('Sandbox capture verification failed.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSubmitDeliverable = async (milestoneId: string) => {
+    const notes = (deliverableNotes[milestoneId] || '').trim();
+    if (notes.length < 5) {
+      toast.error('Enter deliverable notes describing the completed work.');
+      return;
+    }
+    setBusyId(milestoneId);
+    try {
+      await northstarService.submitDeliverable(milestoneId, notes);
+      toast.success('Deliverable submitted for client review.');
+      setDeliverableNotes((prev) => ({ ...prev, [milestoneId]: '' }));
+      await onRefresh();
+    } catch {
+      toast.error('Could not submit deliverable.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReviewDeliverable = async (
+    milestoneId: string,
+    deliverableId: string | undefined,
+    decision: 'APPROVE' | 'REQUEST_REVISION',
+  ) => {
+    setBusyId(milestoneId);
+    try {
+      await northstarService.reviewDeliverable(milestoneId, {
+        deliverableId,
+        decision,
+        feedback: revisionFeedback[milestoneId],
+      });
+      toast.success(
+        decision === 'APPROVE'
+          ? 'Deliverable approved. Ready for escrow release.'
+          : 'Revision requested.',
+      );
+      await onRefresh();
+    } catch {
+      toast.error('Could not submit review decision.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReleaseEscrow = async (milestoneId: string) => {
+    setBusyId(milestoneId);
+    try {
+      await northstarService.releaseMilestoneEscrow(milestoneId);
+      toast.success('Escrow released and ledger settled cleanly.');
+      await onRefresh();
+    } catch {
+      toast.error('Escrow release failed.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (taskTitle.trim().length < 2) return;
+    try {
+      await northstarService.createTask(contract.id, { title: taskTitle.trim() });
+      setTaskTitle('');
+      await onRefresh();
+      toast.success('Task added.');
+    } catch {
+      toast.error('Could not create task.');
+    }
+  };
+
+  const handleLogTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const mins = Number(timeMinutes || 0);
+    if (mins < 1) return;
+    try {
+      await northstarService.logTimeEntry(contract.id, {
+        startedAt: new Date().toISOString(),
+        durationMinutes: mins,
+        note: timeNote.trim() || undefined,
+      });
+      setTimeNote('');
+      await onRefresh();
+      toast.success('Work time logged.');
+    } catch {
+      toast.error('Could not log time entry.');
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reviewComment.trim().length < 5) return;
+    try {
+      await northstarService.submitReview(contract.id, {
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setReviewComment('');
+      await onRefresh();
+      toast.success('Verified review published.');
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Reviews require at least one approved or settled milestone.';
+      toast.error(msg);
+    }
+  };
+
+  const handleOpenDispute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (disputeReason.trim().length < 5 || disputeEvidence.trim().length < 10) {
+      toast.error('Provide clear reason and evidence details.');
+      return;
+    }
+    try {
+      await northstarService.openDispute(contract.id, {
+        reason: disputeReason.trim(),
+        evidenceNotes: disputeEvidence.trim(),
+      });
+      setShowDisputeForm(false);
+      setDisputeReason('');
+      setDisputeEvidence('');
+      await onRefresh();
+      toast.success('Dispute opened and contract escalated to governance.');
+    } catch {
+      toast.error('Could not open dispute.');
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-6 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+              {contract.status}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {contract.contractType} · Client: {contract.client.fullName} · Specialist:{' '}
+              {contract.freelancer.fullName}
+            </span>
+          </div>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white truncate">
+            {contract.title}
+          </h3>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums mr-2">
+            {formatMinorCurrency(contract.agreedPriceMinor, contract.currency)}
+          </span>
+          {contract.chatChannelId && (
+            <Link
+              href={`/chat?channel=${encodeURIComponent(contract.chatChannelId)}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <MessageSquare className="w-3.5 h-3.5" /> Contract chat
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowDisputeForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" /> Dispute
+          </button>
+        </div>
+      </div>
+
+      {showDisputeForm && (
+        <form
+          onSubmit={handleOpenDispute}
+          className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-4 space-y-3"
+        >
+          <h4 className="text-sm font-semibold text-rose-900 dark:text-rose-200">
+            Open formal dispute
+          </h4>
+          <input
+            type="text"
+            value={disputeReason}
+            onChange={(e) => setDisputeReason(e.target.value)}
+            placeholder="Reason (e.g., missed acceptance criteria)"
+            className="w-full rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+          />
+          <textarea
+            rows={3}
+            value={disputeEvidence}
+            onChange={(e) => setDisputeEvidence(e.target.value)}
+            placeholder="Detailed evidence timeline for mediator review..."
+            className="w-full rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 p-3 text-xs"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowDisputeForm(false)}
+              className="rounded-lg px-3 py-1.5 text-xs text-slate-600 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+            >
+              Submit dispute
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Milestones Schedule */}
+      <div className="space-y-3">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Milestones & Escrow Lifecycle
+        </h4>
+        <div className="space-y-3">
+          {contract.milestones.map((ms) => {
+            const pendingOrder = pendingPaymentByMilestone[ms.id];
+            const latestDeliverable = ms.deliverables?.[0];
+            return (
+              <div
+                key={ms.id}
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">
+                      {ms.sequenceOrder}. {ms.title}
+                    </p>
+                    {ms.criteria && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {ms.criteria}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                      {formatMinorCurrency(ms.amountMinor, ms.currency)}
+                    </span>
+                    <span className="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      {ms.status}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Role-specific Escrow Actions */}
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'CREATED' || ms.status === 'FUNDING_PENDING') && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busyId === ms.id}
+                        onClick={() => handleFundMilestone(ms.id, 'RAZORPAY_ROUTE')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" /> Fund via Razorpay Route
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === ms.id}
+                        onClick={() => handleFundMilestone(ms.id, 'CASHFREE_EASY_SPLIT')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" /> Fund via Cashfree Split
+                      </button>
+                      {pendingOrder && (
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() => handleVerifySandboxPayment(ms.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" /> Confirm Sandbox Capture (
+                          {pendingOrder.providerOrderId})
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                {viewerRole === 'FREELANCER' &&
+                  (ms.status === 'FUNDED' ||
+                    ms.status === 'IN_PROGRESS' ||
+                    ms.status === 'REVISION_REQUESTED') && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        {ms.status === 'FUNDED' && (
+                          <button
+                            type="button"
+                            disabled={busyId === ms.id}
+                            onClick={async () => {
+                              await northstarService.startMilestone(ms.id);
+                              await onRefresh();
+                            }}
+                            className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                          >
+                            Start work
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={deliverableNotes[ms.id] || ''}
+                          onChange={(e) =>
+                            setDeliverableNotes((prev) => ({
+                              ...prev,
+                              [ms.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Deliverable summary, PR link, or test evidence..."
+                          className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() => handleSubmitDeliverable(ms.id)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" /> Submit deliverable
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'SUBMITTED' || ms.status === 'UNDER_REVIEW') && (
+                    <div className="space-y-2 rounded-lg border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 p-3">
+                      {latestDeliverable && (
+                        <p className="text-xs text-slate-700 dark:text-slate-300">
+                          <strong>Submitted notes:</strong> {latestDeliverable.notes}
+                        </p>
+                      )}
+                      <input
+                        type="text"
+                        value={revisionFeedback[ms.id] || ''}
+                        onChange={(e) =>
+                          setRevisionFeedback((prev) => ({
+                            ...prev,
+                            [ms.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Optional review feedback..."
+                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() =>
+                            handleReviewDeliverable(ms.id, latestDeliverable?.id, 'APPROVE')
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve deliverable
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() =>
+                            handleReviewDeliverable(
+                              ms.id,
+                              latestDeliverable?.id,
+                              'REQUEST_REVISION',
+                            )
+                          }
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                        >
+                          Request revision
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {viewerRole === 'CLIENT' && ms.status === 'APPROVED' && (
+                  <button
+                    type="button"
+                    disabled={busyId === ms.id}
+                    onClick={() => handleReleaseEscrow(ms.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" /> Release milestone escrow to freelancer
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Kanban Tasks & Time Entries */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Delivery Tasks ({contract.tasks?.length ?? 0})
+          </h4>
+          <form onSubmit={handleAddTask} className="flex gap-2">
+            <input
+              type="text"
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="Add project task..."
+              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-blue-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </form>
+          <div className="space-y-1.5">
+            {(contract.tasks ?? []).map((task) => (
+              <div
+                key={task.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs"
+              >
+                <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {task.title}
+                </span>
+                <select
+                  value={task.status}
+                  onChange={async (e) => {
+                    await northstarService.updateTaskStatus(contract.id, task.id, e.target.value);
+                    await onRefresh();
+                  }}
+                  aria-label={`Task status for ${task.title}`}
+                  className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
+                >
+                  <option value="TODO">TODO</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="REVIEW">REVIEW</option>
+                  <option value="DONE">DONE</option>
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Time Logs ({contract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0} mins)
+          </h4>
+          {viewerRole === 'FREELANCER' && (
+            <form onSubmit={handleLogTime} className="flex flex-wrap gap-2">
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={timeMinutes}
+                onChange={(e) => setTimeMinutes(e.target.value)}
+                className="w-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={timeNote}
+                onChange={(e) => setTimeNote(e.target.value)}
+                placeholder="Work log note..."
+                className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5" /> Log mins
+              </button>
+            </form>
+          )}
+
+          {/* Verified Review Box */}
+          <form onSubmit={handleSubmitReview} className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
+              <span>Verified Contract Review</span>
+              <select
+                value={reviewRating}
+                onChange={(e) => setReviewRating(Number(e.target.value))}
+                aria-label="Rating"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs"
+              >
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>
+                    {n} Stars
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share verified delivery feedback..."
+                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+              >
+                <Star className="w-3.5 h-3.5" /> Review
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

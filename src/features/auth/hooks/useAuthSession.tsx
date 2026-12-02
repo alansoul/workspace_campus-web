@@ -13,6 +13,7 @@ import {
   UserSession,
   LoginPayload,
   UpdateProfilePayload,
+  WorkspaceMode,
 } from '../types/auth.types';
 import { authService } from '../services/auth.service';
 
@@ -24,6 +25,7 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
   updateSessionProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  switchWorkspaceMode: (mode: WorkspaceMode, organizationId?: string) => Promise<void>;
 }
 
 const defaultAuthContext: AuthContextType = {
@@ -34,6 +36,7 @@ const defaultAuthContext: AuthContextType = {
   logout: async () => {},
   refreshSession: async () => {},
   updateSessionProfile: async () => {},
+  switchWorkspaceMode: async () => {},
 };
 
 export const AuthContext = createContext<AuthContextType>(defaultAuthContext);
@@ -141,6 +144,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const switchWorkspaceMode = useCallback(
+    async (mode: WorkspaceMode, organizationId?: string) => {
+      const result = await authService.switchWorkspaceMode(mode, organizationId);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeWorkspaceMode: result.activeWorkspaceMode,
+              activeOrganizationId: result.activeOrganizationId,
+              capabilities: result.capabilities,
+            }
+          : prev,
+      );
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -150,8 +170,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshSession,
       updateSessionProfile,
+      switchWorkspaceMode,
     }),
-    [user, isLoading, login, logout, refreshSession, updateSessionProfile],
+    [user, isLoading, login, logout, refreshSession, updateSessionProfile, switchWorkspaceMode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

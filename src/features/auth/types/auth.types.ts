@@ -1,4 +1,5 @@
 export type AccountType = 'INSTITUTIONAL' | 'INDIVIDUAL';
+export type WorkspaceMode = 'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN';
 
 export type UserRole =
   | 'STUDENT'
@@ -6,7 +7,24 @@ export type UserRole =
   | 'ADMIN'
   | 'CAMPUS_ADMIN'
   | 'SUPER_ADMIN'
+  | 'SUPPORT_OPERATOR'
+  | 'FINANCE_OPERATOR'
   | 'INDIVIDUAL';
+
+export interface WorkspaceCapabilities {
+  isClientEnabled: boolean;
+  isFreelancerEnabled: boolean;
+  isAdminCapable: boolean;
+}
+
+export interface SessionDeviceRecord {
+  id: string;
+  deviceInfo?: string | null;
+  ipAddress?: string | null;
+  isRevoked: boolean;
+  expiresAt: string;
+  createdAt: string;
+}
 
 export interface UserSession {
   id: string;
@@ -15,6 +33,12 @@ export interface UserSession {
   fullName?: string;
   username?: string;
   role: UserRole;
+  activeWorkspaceMode?: WorkspaceMode;
+  activeOrganizationId?: string | null;
+  isClientEnabled?: boolean;
+  isFreelancerEnabled?: boolean;
+  isTwoFactorEnabled?: boolean;
+  capabilities?: WorkspaceCapabilities;
   accountType: AccountType;
   avatarUrl?: string;
   universityId?: string | null;

@@ -4,7 +4,10 @@ import {
   AuthResponse,
   DomainResolution,
   LoginPayload,
+  SessionDeviceRecord,
   UpdateProfilePayload,
+  WorkspaceCapabilities,
+  WorkspaceMode,
 } from '../types/auth.types';
 
 export const authService = {
@@ -48,6 +51,34 @@ export const authService = {
   // Logout
   async logout(): Promise<void> {
     await axiosInstance.post('/auth/logout');
+  },
+
+  async switchWorkspaceMode(
+    mode: WorkspaceMode,
+    organizationId?: string,
+  ): Promise<{
+    activeWorkspaceMode: WorkspaceMode;
+    activeOrganizationId: string | null;
+    capabilities: WorkspaceCapabilities;
+  }> {
+    const { data } = await axiosInstance.post<{
+      activeWorkspaceMode: WorkspaceMode;
+      activeOrganizationId: string | null;
+      capabilities: WorkspaceCapabilities;
+    }>('/auth/switch-mode', {
+      mode,
+      ...(organizationId ? { organizationId } : {}),
+    });
+    return data;
+  },
+
+  async listSessions(): Promise<SessionDeviceRecord[]> {
+    const { data } = await axiosInstance.get<SessionDeviceRecord[]>('/auth/sessions');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async revokeSession(sessionId: string): Promise<void> {
+    await axiosInstance.delete(`/auth/sessions/${sessionId}`);
   },
 };
 
