@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Bookmark,
   Calendar,
   FileText,
   FolderOpen,
@@ -10,7 +11,9 @@ import {
   Loader2,
   Mail,
   MessageSquare,
+  Pause,
   Phone,
+  Play,
   Plus,
   Search,
   Shield,
@@ -20,9 +23,13 @@ import {
   Trash2,
   UserCheck,
   Video,
+  Wifi,
 } from 'lucide-react';
 import type {
+  ActiveCallSession,
+  ActiveWebCallEntry,
   BlockedUserRecord,
+  CallNetworkProfile,
   CampusEventItem,
   Channel,
   ChatMessage,
@@ -34,6 +41,7 @@ import type {
   CircleSearchMessageHit,
   CircleSearchUser,
   CircleVisibility,
+  SavedMessageRecord,
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
 
@@ -103,6 +111,9 @@ interface CirclePanelsProps {
   activeChannel: Channel | null;
   isConnected: boolean;
   activeLiveKitRoom: string | null;
+  activeCalls?: ActiveWebCallEntry[];
+  availableRemoteCalls?: ActiveCallSession[];
+  defaultNetworkProfile?: CallNetworkProfile;
   devices: CircleDevice[];
   blockedUsers: BlockedUserRecord[];
   currentDeviceKey: string;
@@ -113,7 +124,13 @@ interface CirclePanelsProps {
   onOpenAddFriend: () => void;
   onOpenCreateChannel: () => void;
   onStartCall: (channelId: string, isVideo: boolean, targetUserId?: string) => void;
-  onEndCall: () => void;
+  onEndCall: (sessionId?: string, endForAll?: boolean) => void;
+  onJoinRemoteCall?: (session: ActiveCallSession) => Promise<void>;
+  onTransferCallHere?: (session: ActiveCallSession) => Promise<void>;
+  onSwitchCall?: (sessionId: string) => void;
+  onToggleHoldCall?: (sessionId: string) => void;
+  onChangeDefaultNetworkProfile?: (profile: CallNetworkProfile) => void;
+  onUnsaveMessage?: (messageId: string) => Promise<void>;
   onUpdateProfile: (payload: {
     fullName?: string;
     bio?: string;
@@ -141,6 +158,9 @@ export function CirclePanels({
   activeChannel,
   isConnected,
   activeLiveKitRoom,
+  activeCalls = [],
+  availableRemoteCalls = [],
+  defaultNetworkProfile = 'AUTO',
   devices,
   blockedUsers,
   currentDeviceKey,
@@ -152,6 +172,12 @@ export function CirclePanels({
   onOpenCreateChannel,
   onStartCall,
   onEndCall,
+  onJoinRemoteCall,
+  onTransferCallHere,
+  onSwitchCall,
+  onToggleHoldCall,
+  onChangeDefaultNetworkProfile,
+  onUnsaveMessage,
   onUpdateProfile,
   onUpdatePreferences,
   onRevokeDevice,
@@ -169,6 +195,9 @@ export function CirclePanels({
 
   const [events, setEvents] = useState<CampusEventItem[]>([]);
   const [eventsLoaded, setEventsLoaded] = useState(false);
+
+  const [savedItems, setSavedItems] = useState<SavedMessageRecord[]>([]);
+  const [savedLoaded, setSavedLoaded] = useState(false);
 
   const [fullNameEdit, setFullNameEdit] = useState<string | null>(null);
   const [bioEdit, setBioEdit] = useState<string | null>(null);
@@ -223,6 +252,26 @@ export function CirclePanels({
         if (!active) return;
         setEvents([]);
         setEventsLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section]);
+
+  useEffect(() => {
+    if (section !== 'saved') return;
+    let active = true;
+    circleApi
+      .listSaved()
+      .then((list) => {
+        if (!active) return;
+        setSavedItems(list);
+        setSavedLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSavedItems([]);
+        setSavedLoaded(true);
       });
     return () => {
       active = false;
@@ -479,21 +528,158 @@ export function CirclePanels({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-xl font-bold">Voice &amp; Video Rooms</h1>
+                <h1 className="text-xl font-bold">Cross-Device Voice &amp; Video Hub</h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Start an encrypted LiveKit audio huddle or video room in any channel or DM.
+                  Adaptive 1-on-1 cinema, simultaneous multi-calls, low-bandwidth recovery, and instant device transfer.
                 </p>
               </div>
-              {activeLiveKitRoom && (
-                <button
-                  type="button"
-                  onClick={onEndCall}
-                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700"
-                >
-                  Leave Active Room ({activeLiveKitRoom})
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {onChangeDefaultNetworkProfile && (
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-900">
+                    <Wifi className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>Default Quality</span>
+                    <select
+                      aria-label="Default Call Network Quality"
+                      value={defaultNetworkProfile}
+                      onChange={(e) =>
+                        onChangeDefaultNetworkProfile(e.target.value as CallNetworkProfile)
+                      }
+                      className="bg-transparent font-semibold text-indigo-600 outline-none dark:text-indigo-300"
+                    >
+                      <option value="AUTO">Auto Adaptive</option>
+                      <option value="HIGH_HD">High HD (1080p)</option>
+                      <option value="BALANCED">Balanced (720p)</option>
+                      <option value="LOW_BANDWIDTH">Low Bandwidth (240p)</option>
+                      <option value="AUDIO_ONLY">Audio Priority</option>
+                    </select>
+                  </label>
+                )}
+                {activeLiveKitRoom && (
+                  <button
+                    type="button"
+                    onClick={() => onEndCall()}
+                    className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700"
+                  >
+                    Leave Active Room
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Active Multi-Calls on This Device */}
+            {activeCalls.length > 0 && (
+              <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-500/30 dark:bg-indigo-950/20">
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Active &amp; Held Calls on This Device ({activeCalls.length})
+                </h2>
+                <div className="space-y-2">
+                  {activeCalls.map((call) => (
+                    <div
+                      key={call.sessionId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/70 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-sm font-semibold">
+                          <span>{call.title}</span>
+                          {call.isOnHold ? (
+                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                              ON HOLD
+                            </span>
+                          ) : (
+                            <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                              LIVE · {call.networkProfile}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {call.mode === 'DIRECT_ONE_TO_ONE' ? '1-on-1 Cinema Stage' : 'Group Room'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {onSwitchCall && (
+                          <button
+                            type="button"
+                            onClick={() => onSwitchCall(call.sessionId)}
+                            className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                          >
+                            Focus
+                          </button>
+                        )}
+                        {onToggleHoldCall && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleHoldCall(call.sessionId)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700"
+                          >
+                            {call.isOnHold ? (
+                              <Play className="h-3.5 w-3.5" />
+                            ) : (
+                              <Pause className="h-3.5 w-3.5" />
+                            )}
+                            <span>{call.isOnHold ? 'Resume' : 'Hold'}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onEndCall(call.sessionId, false)}
+                          className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300"
+                        >
+                          Leave
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Cross-Device Handoff Sessions */}
+            {availableRemoteCalls.length > 0 && (
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  <Smartphone className="h-4 w-4" />
+                  <span>Ongoing Calls Across Your Devices ({availableRemoteCalls.length})</span>
+                </h2>
+                <div className="space-y-2">
+                  {availableRemoteCalls.map((session) => (
+                    <div
+                      key={session.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/70 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold">
+                          {session.isDirect ? 'Direct Call' : `#${session.channelName || 'room'}`}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {session.activeParticipantCount ?? session.joinedDevices?.length ?? 1} active participant(s) ·{' '}
+                          {session.mode}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {onJoinRemoteCall && (
+                          <button
+                            type="button"
+                            onClick={() => void onJoinRemoteCall(session)}
+                            className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200"
+                          >
+                            Join Alongside
+                          </button>
+                        )}
+                        {onTransferCallHere && (
+                          <button
+                            type="button"
+                            onClick={() => void onTransferCallHere(session)}
+                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Transfer Here
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               {[...directChats, ...channels].map((room) => (
@@ -506,7 +692,7 @@ export function CirclePanels({
                       {room.isDirect ? room.friend?.name || 'Direct Peer' : `#${room.name}`}
                     </div>
                     <div className="text-xs text-slate-500">
-                      {room.isDirect ? '1-to-1 Call Room' : 'Channel Voice & Video'}
+                      {room.isDirect ? '1-to-1 Cinema Call' : 'Group Voice & Video'}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -532,6 +718,81 @@ export function CirclePanels({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* SAVED BOOKMARKS */}
+        {section === 'saved' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-xl font-bold">Saved Bookmarks</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Important messages and files you bookmarked across channels and DMs.
+              </p>
+            </div>
+            {!savedLoaded ? (
+              <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading saved messages…</span>
+              </div>
+            ) : savedItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+                <Bookmark className="mx-auto h-8 w-8 text-slate-400" />
+                <h2 className="mt-3 text-sm font-semibold">No bookmarked messages yet</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Hover any message inside a chat and click Bookmark to save it here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {savedItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-slate-800"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-300">
+                          {item.message.senderName}
+                        </span>
+                        <span>· {new Date(item.savedAt).toLocaleDateString()}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-slate-800 dark:text-slate-100">
+                        {item.message.content || item.message.fileName || 'Attachment'}
+                      </p>
+                      {item.note && (
+                        <p className="mt-1 text-xs italic text-slate-500">Note: {item.note}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenChannelId(item.channelId)}
+                        className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-300"
+                      >
+                        Jump to chat
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (onUnsaveMessage) {
+                            await onUnsaveMessage(item.message.id);
+                          } else {
+                            await circleApi.unsaveMessage(item.message.id);
+                          }
+                          setSavedItems((prev) =>
+                            prev.filter((s) => s.message.id !== item.message.id),
+                          );
+                        }}
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

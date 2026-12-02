@@ -25,7 +25,15 @@ import type {
   CirclePresenceStatus,
 } from '../types/chat.types';
 import { useCall } from '../context/CallContext';
-import { Mail, AlertCircle, Loader2, Hash } from 'lucide-react';
+import {
+  Mail,
+  AlertCircle,
+  Loader2,
+  Hash,
+  Smartphone,
+  ArrowLeftRight,
+  Phone,
+} from 'lucide-react';
 
 type ChatTheme = 'light' | 'dark';
 
@@ -45,20 +53,44 @@ export function ChatApp() {
     currentChannel,
     selectChannel,
     messages,
+    hasMoreMessages,
+    isLoadingOlder,
+    loadOlderMessages,
     onlineMembers,
+    typingUsers,
+    currentDraft,
+    saveDraft,
+    emitTyping,
     isLoadingChannels,
     isLoadingMessages,
     isConnected,
     sendMessage,
     deleteMessage, // <-- from useChat
     editMessage,
+    toggleReaction,
+    togglePin,
+    toggleSave,
+    forwardMessage,
+    markRead,
     uploadFile,
     addFriendByEmail,
     createGroup,
   } = useChat(activeUser);
 
   // Consume the global workspace call system
-  const { activeLiveKitRoom, startCall, endCall } = useCall();
+  const {
+    activeLiveKitRoom,
+    activeCalls,
+    availableRemoteCalls,
+    defaultNetworkProfile,
+    setDefaultNetworkProfile,
+    startCall,
+    joinRemoteSession,
+    transferCallHere,
+    switchFocusedCall,
+    toggleHoldCall,
+    endCall,
+  } = useCall();
 
   const [activeSection, setActiveSection] = useState<CircleNavSection>('messages');
   const [circleMe, setCircleMe] = useState<CircleMeResponse | null>(null);
@@ -302,6 +334,7 @@ export function ChatApp() {
         onSelectSection={setActiveSection}
         presenceStatus={circleMe?.presence?.status ?? 'ONLINE'}
         userInitials={getInitials(circleMe?.user?.fullName || userName)}
+        activeCallCount={activeCalls.length}
       >
         {activeSection === 'messages' ? (
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -327,37 +360,107 @@ export function ChatApp() {
               userInitials={getInitials(userName)}
               mobileOpen={mobileSidebarOpen}
               onCloseMobile={() => setMobileSidebarOpen(false)}
+              onOpenAlerts={() => setActiveSection('notifications')}
             />
 
-            <ChatFeed
-              currentChannel={currentChannel}
-              messages={messages}
-              isLoadingMessages={isLoadingMessages}
-              currentUserId={activeUser?.id}
-              currentUserName={userName}
-              currentUserEmail={activeUser?.email}
-              currentUserRole={(activeUser as { role?: string })?.role}
-              onSendMessage={sendMessage}
-              onDeleteMessage={deleteMessage}
-              onEditMessage={editMessage}
-              onUploadFile={uploadFile}
-              onStartCall={(isVideo) => {
-                if (!currentChannel) return;
-                const targetUserId = currentChannel.isDirect
-                  ? currentChannel.friend?.id
-                  : undefined;
-                startCall(currentChannel.id, isVideo, targetUserId);
-              }}
-              getInitials={getInitials}
-              theme={theme}
-              onToggleTheme={toggleTheme}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-            />
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              {(() => {
+                const remoteOnlyCalls = availableRemoteCalls.filter(
+                  (remote) =>
+                    !activeCalls.some(
+                      (local) =>
+                        local.sessionId === remote.id ||
+                        local.channelId === remote.channelId,
+                    ),
+                );
+                if (remoteOnlyCalls.length === 0) return null;
+                const primaryRemote = remoteOnlyCalls[0];
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/80 bg-emerald-50/90 px-4 py-2 text-xs text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Smartphone className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="truncate font-medium">
+                        Active call on another device:{' '}
+                        <strong>
+                          {primaryRemote.isDirect
+                            ? 'Direct Call'
+                            : `#${primaryRemote.channelName || 'room'}`}
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void joinRemoteSession(primaryRemote)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300"
+                      >
+                        <Phone className="h-3 w-3" />
+                        <span>Join</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void transferCallHere(primaryRemote)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <ArrowLeftRight className="h-3 w-3" />
+                        <span>Transfer Here</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <ChatFeed
+                currentChannel={currentChannel}
+                messages={messages}
+                isLoadingMessages={isLoadingMessages}
+                hasMoreMessages={hasMoreMessages}
+                isLoadingOlder={isLoadingOlder}
+                onLoadOlder={() => void loadOlderMessages()}
+                typingUsers={typingUsers}
+                initialDraft={currentDraft}
+                onDraftChange={saveDraft}
+                onTyping={emitTyping}
+                currentUserId={activeUser?.id}
+                currentUserName={userName}
+                currentUserEmail={activeUser?.email}
+                currentUserRole={(activeUser as { role?: string })?.role}
+                onSendMessage={sendMessage}
+                onDeleteMessage={deleteMessage}
+                onEditMessage={editMessage}
+                onToggleReaction={toggleReaction}
+                onTogglePin={togglePin}
+                onToggleSave={toggleSave}
+                onForwardMessage={forwardMessage}
+                forwardTargets={[...directChats, ...channels].filter(
+                  (c) => c.id !== currentChannel?.id,
+                )}
+                onMarkRead={markRead}
+                onUploadFile={uploadFile}
+                onStartCall={(isVideo) => {
+                  if (!currentChannel) return;
+                  const targetUserId = currentChannel.isDirect
+                    ? currentChannel.friend?.id
+                    : undefined;
+                  const title = currentChannel.isDirect
+                    ? currentChannel.friend?.name || 'Direct Peer'
+                    : `#${currentChannel.name}`;
+                  startCall(currentChannel.id, isVideo, targetUserId, {
+                    title,
+                    isDirect: Boolean(currentChannel.isDirect),
+                  });
+                }}
+                getInitials={getInitials}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              />
+            </div>
 
             <ChatRoster
               onlineMembers={onlineMembers}
               isCalling={Boolean(activeLiveKitRoom)}
-              onEndCall={endCall}
+              onEndCall={() => endCall()}
               getInitials={getInitials}
             />
           </div>
@@ -374,6 +477,9 @@ export function ChatApp() {
             activeChannel={currentChannel}
             isConnected={isConnected}
             activeLiveKitRoom={activeLiveKitRoom}
+            activeCalls={activeCalls}
+            availableRemoteCalls={availableRemoteCalls}
+            defaultNetworkProfile={defaultNetworkProfile}
             devices={devices}
             blockedUsers={blockedUsers}
             currentDeviceKey={currentDeviceKey}
@@ -383,8 +489,24 @@ export function ChatApp() {
             onStartDirectByEmail={handleStartDirectByEmail}
             onOpenAddFriend={openAddFriend}
             onOpenCreateChannel={openCreateChannel}
-            onStartCall={startCall}
+            onStartCall={(channelId, isVideo, targetUserId) => {
+              const room = [...directChats, ...channels].find((c) => c.id === channelId);
+              startCall(channelId, isVideo, targetUserId, {
+                title: room?.isDirect
+                  ? room.friend?.name || 'Direct Peer'
+                  : `#${room?.name || 'room'}`,
+                isDirect: Boolean(room?.isDirect ?? targetUserId),
+              });
+            }}
             onEndCall={endCall}
+            onJoinRemoteCall={joinRemoteSession}
+            onTransferCallHere={transferCallHere}
+            onSwitchCall={switchFocusedCall}
+            onToggleHoldCall={toggleHoldCall}
+            onChangeDefaultNetworkProfile={setDefaultNetworkProfile}
+            onUnsaveMessage={async (messageId) => {
+              await toggleSave(messageId, true);
+            }}
             onUpdateProfile={handleUpdateProfile}
             onUpdatePreferences={handleUpdatePreferences}
             onRevokeDevice={handleRevokeDevice}

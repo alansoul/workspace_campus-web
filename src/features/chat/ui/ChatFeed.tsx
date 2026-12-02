@@ -25,10 +25,13 @@ import {
   Square,
   Menu,
   Copy,
+  Bookmark,
+  Forward,
+  Ban,
+  ChevronUp,
 } from 'lucide-react';
-import { Channel, ChatMessage } from '../types/chat.types';
+import { Channel, ChatMessage, TypingUser } from '../types/chat.types';
 import {
-  formatReplyPayload,
   isAudioAttachment,
   parseReplyPayload,
 } from '../utils/messageFormat';
@@ -46,6 +49,13 @@ interface ChatFeedProps {
   currentChannel: Channel | null;
   messages: ChatMessage[];
   isLoadingMessages: boolean;
+  hasMoreMessages?: boolean;
+  isLoadingOlder?: boolean;
+  onLoadOlder?: () => void;
+  typingUsers?: TypingUser[];
+  initialDraft?: string;
+  onDraftChange?: (content: string, replyToId?: string | null) => void;
+  onTyping?: (isTyping: boolean) => void;
   currentUserId?: string;
   currentUserName?: string;
   currentUserEmail?: string;
@@ -58,9 +68,16 @@ interface ChatFeedProps {
       fileName?: string;
       fileSize?: number;
     },
+    replyToId?: string,
   ) => void;
   onDeleteMessage?: (messageId: string, mode?: 'SOFT' | 'HARD') => void;
   onEditMessage?: (messageId: string, content: string) => void;
+  onToggleReaction?: (messageId: string, emoji: string) => void;
+  onTogglePin?: (messageId: string, currentlyPinned: boolean) => void;
+  onToggleSave?: (messageId: string, currentlySaved: boolean) => void;
+  onForwardMessage?: (messageId: string, targetChannelId: string) => Promise<unknown>;
+  forwardTargets?: Channel[];
+  onMarkRead?: (messageId: string) => void;
   onUploadFile: (file: File) => Promise<{
     fileUrl: string;
     fileName: string;
@@ -78,12 +95,25 @@ export function ChatFeed({
   currentChannel,
   messages,
   isLoadingMessages,
+  hasMoreMessages = false,
+  isLoadingOlder = false,
+  onLoadOlder,
+  typingUsers = [],
+  initialDraft = '',
+  onDraftChange,
+  onTyping,
   currentUserId,
   currentUserName,
   currentUserRole,
   onSendMessage,
   onDeleteMessage,
   onEditMessage,
+  onToggleReaction,
+  onTogglePin,
+  onToggleSave,
+  onForwardMessage,
+  forwardTargets = [],
+  onMarkRead,
   onUploadFile,
   onStartCall,
   getInitials,
@@ -91,15 +121,15 @@ export function ChatFeed({
   onToggleTheme,
   onOpenMobileSidebar,
 }: ChatFeedProps) {
-  const [inputText, setInputText] = useState('');
+  const [draftOverrides, setDraftOverrides] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
-  const [reactions, setReactions] = useState<Record<string, Record<string, number>>>({});
-  const [pinnedIds, setPinnedIds] = useState<Record<string, string[]>>({});
+  const [forwardingMessage, setForwardingMessage] = useState<ChatMessage | null>(null);
+  const [forwardingBusyId, setForwardingBusyId] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<{
     fileUrl: string;
     fileName: string;
@@ -116,7 +146,25 @@ export function ChatFeed({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [acceptedMimeTypes, setAcceptedMimeTypes] = useState('*/*');
+
+  const channelKey = currentChannel?.id || '__none__';
+  const inputText = draftOverrides[channelKey] ?? initialDraft ?? '';
+
+  const updateInputText = (value: string) => {
+    setDraftOverrides((prev) => ({ ...prev, [channelKey]: value }));
+    onDraftChange?.(value, replyingTo?.id ?? null);
+    if (onTyping) {
+      onTyping(value.trim().length > 0);
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+      if (value.trim().length > 0) {
+        typingStopTimerRef.current = setTimeout(() => {
+          onTyping(false);
+        }, 2500);
+      }
+    }
+  };
 
   const isDirect = currentChannel?.isDirect;
   const friendName = currentChannel?.friend?.name || 'Campus Friend';
@@ -124,11 +172,22 @@ export function ChatFeed({
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, pendingFile]);
+  }, [messages.length, pendingFile]);
+
+  useEffect(() => {
+    if (!onMarkRead || messages.length === 0) return;
+    const lastIncoming = [...messages]
+      .reverse()
+      .find((m) => !m.isDeleted && m.senderId !== currentUserId);
+    if (lastIncoming) {
+      onMarkRead(lastIncoming.id);
+    }
+  }, [messages, currentUserId, onMarkRead]);
 
   useEffect(() => {
     return () => {
       if (recTimerRef.current) clearInterval(recTimerRef.current);
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
       mediaRecorderRef.current?.stream.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -146,28 +205,8 @@ export function ChatFeed({
 
   const channelPins = useMemo(() => {
     if (!currentChannel) return [];
-    const ids = new Set(pinnedIds[currentChannel.id] || []);
-    return messages.filter((m) => ids.has(m.id) && !m.isDeleted);
-  }, [currentChannel, messages, pinnedIds]);
-
-  const toggleReaction = (messageId: string, emoji: string) => {
-    setReactions((prev) => {
-      const msgReactions = { ...(prev[messageId] || {}) };
-      msgReactions[emoji] = (msgReactions[emoji] || 0) + 1;
-      return { ...prev, [messageId]: msgReactions };
-    });
-  };
-
-  const togglePin = (messageId: string) => {
-    if (!currentChannel) return;
-    setPinnedIds((prev) => {
-      const existing = prev[currentChannel.id] || [];
-      const next = existing.includes(messageId)
-        ? existing.filter((id) => id !== messageId)
-        : [messageId, ...existing];
-      return { ...prev, [currentChannel.id]: next };
-    });
-  };
+    return messages.filter((m) => Boolean(m.isPinned) && !m.isDeleted);
+  }, [currentChannel, messages]);
 
   const openFilePicker = (mime: string) => {
     setAcceptedMimeTypes(mime);
@@ -209,7 +248,11 @@ export function ChatFeed({
       return;
     }
 
-    if (!currentChannel || typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    if (
+      !currentChannel ||
+      typeof MediaRecorder === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
       return;
     }
 
@@ -258,20 +301,25 @@ export function ChatFeed({
     event.preventDefault();
     if ((!inputText.trim() && !pendingFile) || isUploading) return;
 
-    const finalContent = replyingTo
-      ? formatReplyPayload(
-          replyingTo.senderName,
-          parseReplyPayload(replyingTo.content).body || replyingTo.fileName || 'Attachment',
-          inputText.trim(),
-        )
-      : inputText;
-
-    onSendMessage(finalContent, pendingFile || undefined);
-    setInputText('');
+    onSendMessage(inputText.trim(), pendingFile || undefined, replyingTo?.id);
+    setDraftOverrides((prev) => ({ ...prev, [channelKey]: '' }));
+    onDraftChange?.('', null);
+    onTyping?.(false);
     setPendingFile(null);
     setReplyingTo(null);
     setMenuOpen(false);
     setEmojiMenuOpen(false);
+  };
+
+  const handleForwardConfirm = async (targetChannelId: string) => {
+    if (!forwardingMessage || !onForwardMessage || forwardingBusyId) return;
+    setForwardingBusyId(targetChannelId);
+    try {
+      await onForwardMessage(forwardingMessage.id, targetChannelId);
+      setForwardingMessage(null);
+    } finally {
+      setForwardingBusyId(null);
+    }
   };
 
   const formatFileSize = (bytes?: number | null) => {
@@ -317,7 +365,11 @@ export function ChatFeed({
           )}
 
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-500 text-white shadow-md shadow-indigo-500/20 sm:h-10 sm:w-10">
-            {isDirect ? <User className="h-4 w-4 sm:h-5 sm:w-5" /> : <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />}
+            {isDirect ? (
+              <User className="h-4 w-4 sm:h-5 sm:w-5" />
+            ) : (
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+            )}
           </div>
 
           <div className="min-w-0">
@@ -445,20 +497,22 @@ export function ChatFeed({
               Hover any message and click Pin to highlight important announcements.
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
               {channelPins.map((pin) => (
                 <div
                   key={pin.id}
                   className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-1.5 dark:bg-slate-900/70"
                 >
                   <div className="min-w-0 truncate">
-                    <span className="font-semibold text-indigo-600">{pin.senderName}: </span>
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-300">
+                      {pin.senderName}:{' '}
+                    </span>
                     <span>{parseReplyPayload(pin.content).body}</span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => togglePin(pin.id)}
-                    className="text-[10px] font-semibold text-rose-500 hover:underline shrink-0"
+                    onClick={() => onTogglePin?.(pin.id, true)}
+                    className="shrink-0 text-[10px] font-semibold text-rose-500 hover:underline"
                   >
                     Unpin
                   </button>
@@ -470,7 +524,25 @@ export function ChatFeed({
       )}
 
       {/* Messages */}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-5 sm:px-5 sm:py-6">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-5 pt-10 sm:px-5 sm:pb-6 sm:pt-11">
+        {hasMoreMessages && !searchTerm && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onLoadOlder}
+              disabled={isLoadingOlder}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            >
+              {isLoadingOlder ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" />
+              )}
+              <span>{isLoadingOlder ? 'Loading older…' : 'Load older messages'}</span>
+            </button>
+          </div>
+        )}
+
         {isLoadingMessages ? (
           <div className="flex flex-1 items-center justify-center">
             <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-xs text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
@@ -509,7 +581,7 @@ export function ChatFeed({
             </p>
           </div>
         ) : (
-          visibleMessages.map((msg) => {
+          visibleMessages.map((msg, msgIndex) => {
             const isMe =
               Boolean(currentUserId && msg.senderId === currentUserId) ||
               Boolean(currentUserName && msg.senderName === currentUserName);
@@ -524,16 +596,47 @@ export function ChatFeed({
             const fileFullUrl = getFileUrl(msg.fileUrl);
             const parsed = parseReplyPayload(msg.content);
             const isAudio = isAudioAttachment(msg.fileType, msg.fileName);
-            const msgReactions = reactions[msg.id] || {};
-            const isPinned = (pinnedIds[currentChannel.id] || []).includes(msg.id);
+            const msgReactions = msg.reactionsSummary || [];
+            const isPinned = Boolean(msg.isPinned);
+            const isSaved = Boolean(msg.isSaved);
+            const hasRead = (msg.readByCount || 0) > 0;
+
+            const currentDate = new Date(msg.createdAt);
+            const prevDate =
+              msgIndex > 0 ? new Date(visibleMessages[msgIndex - 1].createdAt) : null;
+            const showDateDivider =
+              !prevDate || currentDate.toDateString() !== prevDate.toDateString();
+            const nowDate = new Date();
+            const yesterday = new Date(nowDate);
+            yesterday.setDate(nowDate.getDate() - 1);
+            const dateLabel =
+              currentDate.toDateString() === nowDate.toDateString()
+                ? 'Today'
+                : currentDate.toDateString() === yesterday.toDateString()
+                  ? 'Yesterday'
+                  : currentDate.toLocaleDateString([], {
+                      month: 'short',
+                      day: 'numeric',
+                      year:
+                        currentDate.getFullYear() !== nowDate.getFullYear()
+                          ? 'numeric'
+                          : undefined,
+                    });
 
             return (
-              <div
-                key={msg.id}
-                className={`group relative flex w-full items-end gap-2.5 sm:gap-3 ${
-                  isMe ? 'justify-end' : 'justify-start'
-                }`}
-              >
+              <React.Fragment key={msg.id}>
+                {showDateDivider && (
+                  <div className="my-1 flex items-center justify-center">
+                    <span className="rounded-full border border-slate-200/80 bg-white/85 px-3 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs dark:border-slate-700/80 dark:bg-slate-900/80 dark:text-slate-400">
+                      {dateLabel}
+                    </span>
+                  </div>
+                )}
+                <div
+                  className={`group relative flex w-full items-end gap-2.5 sm:gap-3 hover:z-30 focus-within:z-30 ${
+                    isMe ? 'justify-end' : 'justify-start'
+                  }`}
+                >
                 {!isMe && (
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-violet-600 text-[11px] font-bold uppercase text-white shadow-sm">
                     {getInitials(msg.senderName)}
@@ -565,9 +668,9 @@ export function ChatFeed({
                   )}
 
                   {msg.isDeleted ? (
-                    <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/80 px-3.5 py-2 text-xs italic text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500">
-                      <span>🚫</span>
-                      <span>{msg.content || 'This message was deleted'}</span>
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/80 px-3 py-1 text-[11px] italic text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500">
+                      <Ban className="h-3 w-3 shrink-0" />
+                      <span>This message was deleted</span>
                     </div>
                   ) : editingMessageId === msg.id ? (
                     <form
@@ -604,211 +707,280 @@ export function ChatFeed({
                       </div>
                     </form>
                   ) : (
-                    <div
-                      className={`min-w-0 rounded-2xl p-3 text-xs leading-relaxed shadow-sm sm:p-3.5 ${
-                        isMe
-                          ? 'rounded-br-md bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-indigo-500/10'
-                          : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                      }`}
-                    >
-                      {/* Quoted WhatsApp Reply Card */}
-                      {parsed.replySender && (
-                        <div
-                          className={`mb-2 rounded-xl border-l-3 px-2.5 py-1.5 text-[11px] ${
-                            isMe
-                              ? 'border-white/70 bg-black/15 text-indigo-50'
-                              : 'border-indigo-500 bg-indigo-50/70 text-slate-600 dark:bg-slate-900/60 dark:text-slate-300'
-                          }`}
-                        >
-                          <div className="font-bold">{parsed.replySender}</div>
-                          <div className="truncate opacity-85">{parsed.replySnippet}</div>
-                        </div>
-                      )}
-
-                      {/* Audio Voice Note */}
-                      {isAudio && msg.fileUrl && (
-                        <div className="mb-2">
-                          <audio controls src={fileFullUrl} className="h-9 max-w-60" />
-                        </div>
-                      )}
-
-                      {/* Image attachment */}
-                      {!isAudio && msg.fileType === 'IMAGE' && msg.fileUrl && (
-                        <div className="mb-2 max-w-full overflow-hidden rounded-xl border border-black/5 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={fileFullUrl}
-                            alt={msg.fileName || 'Photo attachment'}
-                            loading="lazy"
-                            className="max-h-80 max-w-full cursor-pointer object-contain transition hover:opacity-95"
-                            onClick={() => window.open(fileFullUrl, '_blank', 'noopener,noreferrer')}
-                          />
-                        </div>
-                      )}
-
-                      {/* Document attachment */}
-                      {!isAudio && (msg.fileType === 'PDF' || msg.fileType === 'DOCUMENT') && msg.fileUrl && (
-                        <div
-                          className={`mb-2 flex min-w-0 items-center justify-between gap-3 rounded-xl border p-3 ${
-                            isMe
-                              ? 'border-white/15 bg-black/10'
-                              : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <div
-                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${
-                                msg.fileType === 'PDF' ? 'bg-rose-500' : 'bg-indigo-500'
-                              }`}
-                            >
-                              <FileText className="h-5 w-5" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-semibold">{msg.fileName || 'Attachment'}</p>
-                              <p
-                                className={`mt-1 text-[10px] ${
-                                  isMe ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
-                                }`}
-                              >
-                                {formatFileSize(msg.fileSize)}
-                                {msg.fileSize ? ' · ' : ''}
-                                {msg.fileType}
-                              </p>
-                            </div>
-                          </div>
-                          <a
-                            href={fileFullUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download={msg.fileName || 'document'}
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
-                              isMe
-                                ? 'bg-white/15 hover:bg-white/25'
-                                : 'bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                            }`}
-                            title="Download attachment"
-                          >
-                            <Download className="h-4 w-4" />
-                          </a>
-                        </div>
-                      )}
-
-                      {parsed.body && <p className="whitespace-pre-wrap break-words">{parsed.body}</p>}
-
+                    <div className="relative">
+                      {/* Hover Action Bar anchored above bubble with seamless hover bridge */}
                       <div
-                        className={`mt-1.5 flex items-center justify-end gap-1.5 text-[9px] ${
-                          isMe ? 'text-indigo-100/85' : 'text-slate-400 dark:text-slate-500'
+                        className={`pointer-events-auto absolute bottom-full z-40 hidden pb-1.5 group-hover:flex group-focus-within:flex ${
+                          isMe ? 'right-0' : 'left-0'
                         }`}
                       >
-                        {isPinned && <Pin className="h-2.5 w-2.5 text-amber-400" />}
-                        {isMe && msg.isEdited && <span className="italic">(edited)</span>}
-                        <span>
-                          {new Date(msg.createdAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                        {isMe && <CheckCheck className="h-3.5 w-3.5 text-sky-200" />}
+                        <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 px-1.5 py-0.5 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+                        {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => onToggleReaction?.(msg.id, emoji)}
+                            aria-label={`React with ${emoji}`}
+                            className="rounded-md px-1 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                        <div className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+                        <button
+                          type="button"
+                          title="Reply"
+                          aria-label="Reply to message"
+                          onClick={() => setReplyingTo(msg)}
+                          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                        >
+                          <CornerUpLeft className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title={isPinned ? 'Unpin' : 'Pin message'}
+                          aria-label={isPinned ? 'Unpin message' : 'Pin message'}
+                          onClick={() => onTogglePin?.(msg.id, isPinned)}
+                          className={`rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                            isPinned ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                          }`}
+                        >
+                          <Pin className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title={isSaved ? 'Remove bookmark' : 'Save bookmark'}
+                          aria-label={isSaved ? 'Remove bookmark' : 'Save bookmark'}
+                          onClick={() => onToggleSave?.(msg.id, isSaved)}
+                          className={`rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                            isSaved ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'
+                          }`}
+                        >
+                          <Bookmark className="h-3.5 w-3.5" />
+                        </button>
+                        {onForwardMessage && (
+                          <button
+                            type="button"
+                            title="Forward message"
+                            aria-label="Forward message"
+                            onClick={() => setForwardingMessage(msg)}
+                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                          >
+                            <Forward className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          title="Copy text"
+                          aria-label="Copy message text"
+                          onClick={() => void navigator.clipboard?.writeText(parsed.body)}
+                          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            title="Edit message"
+                            aria-label="Edit message"
+                            onClick={() => {
+                              setEditingMessageId(msg.id);
+                              setEditInput(parsed.body);
+                            }}
+                            className="rounded-md p-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                          >
+                            Edit
+                          </button>
+                        )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              title={isAdmin && !isMe ? 'Delete as Admin' : 'Delete message'}
+                              aria-label="Delete message"
+                              onClick={() => {
+                                const confirmText =
+                                  isAdmin && !isMe
+                                    ? `Delete message from "${msg.senderName}" as Admin?`
+                                    : 'Delete this message for everyone?';
+                                if (window.confirm(confirmText)) {
+                                  onDeleteMessage?.(msg.id, 'SOFT');
+                                }
+                              }}
+                              className="rounded-md p-1 text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-slate-800"
+                            >
+                              Del
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className={`min-w-0 rounded-2xl p-3 text-xs leading-relaxed shadow-sm sm:p-3.5 ${
+                          isMe
+                            ? 'rounded-br-md bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-indigo-500/10'
+                            : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        }`}
+                      >
+                        {msg.forwardedFromId && (
+                          <div
+                            className={`mb-1 flex items-center gap-1 text-[10px] font-medium italic ${
+                              isMe ? 'text-indigo-100/80' : 'text-slate-400 dark:text-slate-400'
+                            }`}
+                          >
+                            <Forward className="h-3 w-3" />
+                            <span>Forwarded</span>
+                          </div>
+                        )}
+
+                        {/* DB-Backed Quoted Reply OR Legacy Prefix Reply */}
+                        {(msg.replyTo || parsed.replySender) && (
+                          <div
+                            className={`mb-2 rounded-xl border-l-3 px-2.5 py-1.5 text-[11px] ${
+                              isMe
+                                ? 'border-white/70 bg-black/15 text-indigo-50'
+                                : 'border-indigo-500 bg-indigo-50/70 text-slate-600 dark:bg-slate-900/60 dark:text-slate-300'
+                            }`}
+                          >
+                            <div className="font-bold">
+                              {msg.replyTo?.senderName || parsed.replySender}
+                            </div>
+                            <div className="truncate opacity-85">
+                              {msg.replyTo
+                                ? msg.replyTo.isDeleted
+                                  ? 'This message was deleted'
+                                  : msg.replyTo.content || msg.replyTo.fileName || 'Attachment'
+                                : parsed.replySnippet}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Audio Voice Note */}
+                        {isAudio && msg.fileUrl && (
+                          <div className="mb-2">
+                            <audio controls src={fileFullUrl} className="h-9 max-w-60" />
+                          </div>
+                        )}
+
+                        {/* Image attachment */}
+                        {!isAudio && msg.fileType === 'IMAGE' && msg.fileUrl && (
+                          <div className="mb-2 max-w-full overflow-hidden rounded-xl border border-black/5 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={fileFullUrl}
+                              alt={msg.fileName || 'Photo attachment'}
+                              loading="lazy"
+                              className="max-h-80 max-w-full cursor-pointer object-contain transition hover:opacity-95"
+                              onClick={() => window.open(fileFullUrl, '_blank', 'noopener,noreferrer')}
+                            />
+                          </div>
+                        )}
+
+                        {/* Document attachment */}
+                        {!isAudio &&
+                          (msg.fileType === 'PDF' || msg.fileType === 'DOCUMENT') &&
+                          msg.fileUrl && (
+                            <div
+                              className={`mb-2 flex min-w-0 items-center justify-between gap-3 rounded-xl border p-3 ${
+                                isMe
+                                  ? 'border-white/15 bg-black/10'
+                                  : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <div
+                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${
+                                    msg.fileType === 'PDF' ? 'bg-rose-500' : 'bg-indigo-500'
+                                  }`}
+                                >
+                                  <FileText className="h-5 w-5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold">
+                                    {msg.fileName || 'Attachment'}
+                                  </p>
+                                  <p
+                                    className={`mt-1 text-[10px] ${
+                                      isMe ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {formatFileSize(msg.fileSize)}
+                                    {msg.fileSize ? ' · ' : ''}
+                                    {msg.fileType}
+                                  </p>
+                                </div>
+                              </div>
+                              <a
+                                href={fileFullUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                download={msg.fileName || 'document'}
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
+                                  isMe
+                                    ? 'bg-white/15 hover:bg-white/25'
+                                    : 'bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                                }`}
+                                title="Download attachment"
+                              >
+                                <Download className="h-4 w-4" />
+                              </a>
+                            </div>
+                          )}
+
+                        {parsed.body && <p className="whitespace-pre-wrap break-words">{parsed.body}</p>}
+
+                        {(isMe || isPinned || isSaved) && (
+                          <div
+                            className={`mt-1.5 flex items-center justify-end gap-1.5 text-[9px] ${
+                              isMe ? 'text-indigo-100/85' : 'text-slate-400 dark:text-slate-500'
+                            }`}
+                          >
+                            {isPinned && <Pin className="h-2.5 w-2.5 text-amber-400" />}
+                            {isSaved && <Bookmark className="h-2.5 w-2.5 text-amber-300" />}
+                            {isMe && msg.isEdited && <span className="italic">(edited)</span>}
+                            {isMe && (
+                              <span>
+                                {new Date(msg.createdAt).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            )}
+                            {isMe && (
+                              <CheckCheck
+                                className={`h-3.5 w-3.5 ${
+                                  hasRead ? 'text-sky-200' : 'text-indigo-200/50'
+                                }`}
+                              />
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
 
-                  {/* Discord-Style Reaction Pills */}
-                  {Object.keys(msgReactions).length > 0 && (
+                  {/* Persistent Reaction Summary Pills */}
+                  {msgReactions.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1 px-1">
-                      {Object.entries(msgReactions).map(([emoji, count]) => (
+                      {msgReactions.map((r) => (
                         <button
-                          key={emoji}
+                          key={r.emoji}
                           type="button"
-                          onClick={() => toggleReaction(msg.id, emoji)}
-                          className="inline-flex items-center gap-1 rounded-full border border-indigo-200/80 bg-white px-2 py-0.5 text-[11px] shadow-2xs hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800"
+                          onClick={() => onToggleReaction?.(msg.id, r.emoji)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-2xs transition ${
+                            r.reactedByMe
+                              ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-200'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
                         >
-                          <span>{emoji}</span>
-                          <span className="font-semibold text-indigo-600 dark:text-indigo-300">{count}</span>
+                          <span>{r.emoji}</span>
+                          <span className="font-semibold">{r.count}</span>
                         </button>
                       ))}
-                    </div>
-                  )}
-
-                  {/* Hover Action Bar: Reactions + Reply + Pin + Copy + Edit/Delete */}
-                  {!msg.isDeleted && editingMessageId !== msg.id && (
-                    <div
-                      className={`absolute -top-4 z-10 hidden items-center gap-0.5 rounded-xl border border-slate-200 bg-white px-1.5 py-0.5 shadow-md group-hover:flex dark:border-slate-700 dark:bg-slate-800 ${
-                        isMe ? 'right-1' : 'left-1'
-                      }`}
-                    >
-                      {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => toggleReaction(msg.id, emoji)}
-                          className="rounded-md px-1 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-700"
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                      <div className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
-                      <button
-                        type="button"
-                        title="Reply"
-                        onClick={() => setReplyingTo(msg)}
-                        className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-700"
-                      >
-                        <CornerUpLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={isPinned ? 'Unpin' : 'Pin message'}
-                        onClick={() => togglePin(msg.id)}
-                        className={`rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-700 ${
-                          isPinned ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
-                        }`}
-                      >
-                        <Pin className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Copy text"
-                        onClick={() => void navigator.clipboard?.writeText(parsed.body)}
-                        className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </button>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          title="Edit message"
-                          onClick={() => {
-                            setEditingMessageId(msg.id);
-                            setEditInput(parsed.body);
-                          }}
-                          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-700"
-                        >
-                          ✏️
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button
-                          type="button"
-                          title={isAdmin && !isMe ? 'Delete as Admin' : 'Delete message'}
-                          onClick={() => {
-                            const confirmText =
-                              isAdmin && !isMe
-                                ? `Delete message from "${msg.senderName}" as Admin?`
-                                : 'Delete this message for everyone?';
-                            if (window.confirm(confirmText)) {
-                              onDeleteMessage?.(msg.id, 'SOFT');
-                            }
-                          }}
-                          className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-slate-700"
-                        >
-                          🗑️
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
               </div>
+              </React.Fragment>
             );
           })
         )}
@@ -816,16 +988,34 @@ export function ChatFeed({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* WhatsApp Reply Preview */}
+      {/* Typing Indicator Strip */}
+      {typingUsers.length > 0 && (
+        <div className="mx-3 mb-1 flex items-center gap-2 px-2 text-[11px] font-medium text-indigo-600 sm:mx-5 dark:text-indigo-300">
+          <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
+          <span>
+            {typingUsers.length === 1
+              ? `${typingUsers[0].name} is typing…`
+              : `${typingUsers.map((t) => t.name).slice(0, 2).join(', ')} are typing…`}
+          </span>
+        </div>
+      )}
+
+      {/* Reply Preview */}
       {replyingTo && (
         <div className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-2xl border-l-4 border-indigo-600 bg-white px-3.5 py-2 text-xs shadow-sm sm:mx-5 dark:bg-slate-900">
           <div className="min-w-0">
-            <p className="font-bold text-indigo-600">Replying to {replyingTo.senderName}</p>
-            <p className="truncate text-[11px] text-slate-500">
+            <p className="font-bold text-indigo-600 dark:text-indigo-300">
+              Replying to {replyingTo.senderName}
+            </p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
               {parseReplyPayload(replyingTo.content).body || replyingTo.fileName || 'Attachment'}
             </p>
           </div>
-          <button type="button" onClick={() => setReplyingTo(null)} className="text-slate-400 hover:text-slate-700">
+          <button
+            type="button"
+            onClick={() => setReplyingTo(null)}
+            className="text-slate-400 hover:text-slate-700"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -894,7 +1084,7 @@ export function ChatFeed({
                 <ImageIcon className="h-4 w-4" />
               </span>
               <span>
-                <span className="block font-semibold">Photos & images</span>
+                <span className="block font-semibold">Photos &amp; images</span>
                 <span className="mt-0.5 block text-[10px] text-slate-500">Select an image to upload</span>
               </span>
             </button>
@@ -910,7 +1100,7 @@ export function ChatFeed({
               key={em}
               type="button"
               onClick={() => {
-                setInputText((t) => t + em);
+                updateInputText(inputText + em);
                 setEmojiMenuOpen(false);
               }}
               className="rounded-lg p-1.5 text-base hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -918,6 +1108,53 @@ export function ChatFeed({
               {em}
             </button>
           ))}
+        </div>
+      )}
+
+      {/* Forward Message Modal */}
+      {forwardingMessage && (
+        <div
+          className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setForwardingMessage(null);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold">Forward message to…</h3>
+              <button
+                type="button"
+                onClick={() => setForwardingMessage(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-64 space-y-1.5 overflow-y-auto">
+              {forwardTargets.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-500">
+                  No other destinations available.
+                </p>
+              ) : (
+                forwardTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    disabled={forwardingBusyId === target.id}
+                    onClick={() => handleForwardConfirm(target.id)}
+                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-left text-xs font-medium hover:bg-indigo-50 disabled:opacity-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                  >
+                    <span className="truncate">
+                      {target.isDirect ? target.friend?.name || 'Direct Chat' : `#${target.name}`}
+                    </span>
+                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                      {forwardingBusyId === target.id ? 'Sending…' : 'Forward'}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -942,7 +1179,7 @@ export function ChatFeed({
           <input
             type="text"
             value={inputText}
-            onChange={(event) => setInputText(event.target.value)}
+            onChange={(event) => updateInputText(event.target.value)}
             placeholder={
               isRecordingVoice
                 ? `Recording voice note (${recordingSec}s)... click stop to send`
@@ -976,7 +1213,7 @@ export function ChatFeed({
             title={isRecordingVoice ? 'Stop & send voice note' : 'Record voice note'}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
               isRecordingVoice
-                ? 'bg-rose-500 text-white animate-pulse'
+                ? 'animate-pulse bg-rose-500 text-white'
                 : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'
             }`}
           >
