@@ -62,10 +62,13 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
   const currentApp =
     pathname.startsWith('/copilot') ? 'Atlas AI Copilot' :
     pathname.startsWith('/academics') ? 'Academics & Drive' :
-    pathname.startsWith('/freelance') ? 'Freelance Hub' :
+    pathname.startsWith('/workspace') ? 'Freelancer Workspace' :
+    pathname.startsWith('/client') ? 'Client Workspace' :
+    pathname.startsWith('/agency') ? 'Agency Studio' :
+    pathname.startsWith('/freelance') ? 'Northstar Workflow' :
     pathname.startsWith('/chat') ? 'Campus Chat' :
     pathname.startsWith('/admin') ? 'Admin Console' :
-    pathname.startsWith('/settings') ? 'Settings' :
+    pathname.startsWith('/settings') ? 'Settings & Security' :
     'Dashboard';
 
   const universityTitle = user.universityName || 'Campus Workspace';

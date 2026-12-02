@@ -38,8 +38,14 @@ export function proxy(request: NextRequest) {
     Boolean(payload?.universityId && payload.universityId.trim() !== '') ||
     cookieAccountType === 'INSTITUTIONAL';
 
-  // 1. Authenticated users visiting login/register are redirected to dashboard
-  if ((pathname === '/login' || pathname === '/register') && token) {
+  // 1. Authenticated users visiting login/register/sign-in/sign-up are redirected to dashboard
+  if (
+    (pathname === '/login' ||
+      pathname === '/register' ||
+      pathname === '/sign-in' ||
+      pathname === '/sign-up') &&
+    token
+  ) {
     const redirectParam = request.nextUrl.searchParams.get('redirect');
     const safeTarget = getSafeRedirectUrl(redirectParam);
 
@@ -71,9 +77,15 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  // 4. Admin role gate: Only ADMIN / CAMPUS_ADMIN / SUPER_ADMIN can enter /admin
+  // 4. Admin role gate: Only verified Admin & Operator roles can enter /admin
   if (pathname.startsWith('/admin') && token) {
-    const allowedRoles = ['ADMIN', 'CAMPUS_ADMIN', 'SUPER_ADMIN'];
+    const allowedRoles = [
+      'ADMIN',
+      'CAMPUS_ADMIN',
+      'SUPER_ADMIN',
+      'FINANCE_OPERATOR',
+      'SUPPORT_OPERATOR',
+    ];
     const effectiveRole = payload?.role || userRole;
     if (!effectiveRole || !allowedRoles.includes(effectiveRole)) {
       return NextResponse.redirect(
@@ -99,6 +111,8 @@ export const config = {
     '/chat/:path*',
     '/login',
     '/register',
+    '/sign-in',
+    '/sign-up',
     '/setup/:path*',
   ],
 };

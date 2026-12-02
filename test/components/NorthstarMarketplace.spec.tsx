@@ -1,0 +1,170 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { WorkspaceModeSwitcher } from '../../src/features/freelance/ui/northstar/WorkspaceModeSwitcher';
+import { formatMinorCurrency } from '../../src/features/freelance/services/northstar.service';
+import { PublicMarketplaceView } from '../../src/features/freelance/ui/northstar/PublicMarketplaceView';
+import { AppLauncher } from '../../src/components/layout/AppLauncher';
+import { ContractRoomPanel } from '../../src/features/freelance/ui/northstar/ContractRoomPanel';
+import { NextRequest } from 'next/server';
+import { proxy } from '../../src/proxy';
+import * as apiModule from '../../src/lib/api';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/workspace',
+}));
+
+vi.mock('../../src/features/freelance/services/northstar.service', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../src/features/freelance/services/northstar.service')
+    >();
+  return {
+    ...actual,
+    northstarService: {
+      listJobs: vi.fn().mockResolvedValue({
+        items: [
+          {
+            id: 'job-live-1',
+            title: 'NestJS + PostgreSQL Microservices API',
+            description: 'Build double-entry finance endpoints and webhook handlers.',
+            category: 'Fullstack & Backend Engineering',
+            contractType: 'MILESTONE',
+            budgetMinMinor: 500000,
+            budgetMaxMinor: 1200000,
+            currency: 'INR',
+            experienceLevel: 'EXPERT',
+            visibilityScope: 'GLOBAL',
+            requiredSkills: ['NestJS', 'PostgreSQL', 'Prisma'],
+            proposalCount: 4,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 20,
+      }),
+      listPublicTalent: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 }),
+      listCategories: vi.fn().mockResolvedValue([]),
+    },
+  };
+});
+
+describe('Northstar Workflow Web UI & Formatters', () => {
+  it('formats minor currency units accurately without NaN', () => {
+    expect(formatMinorCurrency(125000, 'INR')).toContain('1,250');
+    expect(formatMinorCurrency(50000, 'USD')).toContain('500');
+    expect(formatMinorCurrency(0, 'INR')).toContain('0');
+  });
+
+  it('renders WorkspaceModeSwitcher and hides Admin button for non-admin accounts', () => {
+    const onSwitch = vi.fn();
+    render(
+      <WorkspaceModeSwitcher
+        activeMode="FREELANCER"
+        isAdminCapable={false}
+        isAgencyCapable={true}
+        onSwitch={onSwitch}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Freelancer/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Client/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Agency/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Admin/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Client/i }));
+    expect(onSwitch).toHaveBeenCalledWith('CLIENT');
+  });
+
+  it('renders PublicMarketplaceView with live API jobs and zero fabricated static contracts', async () => {
+    render(<PublicMarketplaceView initialTab="jobs" />);
+
+    expect(
+      await screen.findByText('NestJS + PostgreSQL Microservices API'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Solana Smart Contract Security Review')).not.toBeInTheDocument();
+  });
+
+  it('keeps public Northstar marketing and /sign-* routes accessible without forcing /login redirect', () => {
+    const checker = (apiModule as { isPublicAppRoute?: (p: string) => boolean }).isPublicAppRoute;
+    expect(typeof checker).toBe('function');
+    expect(checker?.('/find-work')).toBe(true);
+    expect(checker?.('/hire-talent')).toBe(true);
+    expect(checker?.('/trust-and-safety')).toBe(true);
+    expect(checker?.('/sign-in')).toBe(true);
+    expect(checker?.('/verify-email')).toBe(true);
+    expect(checker?.('/workspace')).toBe(false);
+    expect(checker?.('/admin')).toBe(false);
+  });
+
+  it('allows FINANCE_OPERATOR and SUPPORT_OPERATOR into /admin in proxy and AppLauncher', () => {
+    render(<AppLauncher userRole="FINANCE_OPERATOR" />);
+    fireEvent.click(screen.getByRole('button', { name: /Workspace App Switcher/i }));
+    expect(screen.getByText('Governance & Disputes')).toBeInTheDocument();
+
+    const makeReq = (role: string) => {
+      const payload = Buffer.from(JSON.stringify({ role, sub: 'u-op' })).toString('base64url');
+      const jwt = `hdr.${payload}.sig`;
+      return new NextRequest('http://localhost:3000/admin', {
+        headers: { cookie: `token=${jwt}; user_role=${role}` },
+      });
+    };
+
+    const resFinance = proxy(makeReq('FINANCE_OPERATOR'));
+    const resSupport = proxy(makeReq('SUPPORT_OPERATOR'));
+    expect(resFinance.headers.get('location')).toBeNull();
+    expect(resSupport.headers.get('location')).toBeNull();
+  });
+
+  it('hydrates pending sandbox payment orders across reloads in ContractRoomPanel', () => {
+    render(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        onRefresh={vi.fn()}
+        payments={[
+          {
+            id: 'pay-pending-1',
+            milestoneId: 'ms-1',
+            provider: 'CASHFREE_EASY_SPLIT',
+            providerOrderId: 'order_cf_persisted',
+            amountMinor: 500000,
+            currency: 'INR',
+            status: 'PENDING',
+            isSandbox: true,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ]}
+        contract={{
+          id: 'ctr-1',
+          title: 'Milestone Contract',
+          contractType: 'MILESTONE',
+          agreedPriceMinor: 500000,
+          commissionBps: 1000,
+          currency: 'INR',
+          status: 'ACTIVE',
+          createdAt: '2026-12-01T10:00:00.000Z',
+          client: { id: 'c1', fullName: 'Client A', username: 'clienta' },
+          freelancer: { id: 'f1', fullName: 'Free A', username: 'freea' },
+          milestones: [
+            {
+              id: 'ms-1',
+              title: 'Phase 1',
+              amountMinor: 500000,
+              currency: 'INR',
+              sequenceOrder: 1,
+              revisionCount: 0,
+              status: 'FUNDING_PENDING',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Confirm Sandbox Capture \(order_cf_persisted\)/i }),
+    ).toBeInTheDocument();
+  });
+});

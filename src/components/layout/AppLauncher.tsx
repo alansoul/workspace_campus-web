@@ -19,15 +19,27 @@ const APPS: LauncherApp[] = [
   { name: 'Atlas AI', subtitle: 'Multimodal Copilot', href: '/copilot', iconSrc: '/icons/atlas.svg' },
   { name: 'Academics', subtitle: 'Attendance & Notes', href: '/academics', iconSrc: '/icons/academics.svg' },
   { name: 'Chat', subtitle: 'Channels & Calls', href: '/chat', iconSrc: '/icons/chat.svg' },
-  { name: 'Freelance', subtitle: 'Gigs & Escrow', href: '/freelance', iconSrc: '/icons/freelance.svg' },
-  { name: 'Settings', subtitle: 'Theme & 3D Studio', href: '/settings', iconSrc: '/icons/settings.svg' },
-  { name: 'Admin', subtitle: 'Moderation', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
+  { name: 'Freelancer', subtitle: 'Find Work & Escrow', href: '/workspace', iconSrc: '/icons/freelance.svg' },
+  { name: 'Client Hub', subtitle: 'Post Jobs & Hire', href: '/client/dashboard', iconSrc: '/icons/northstar-workflow-icon.svg' },
+  { name: 'Agency', subtitle: 'Team & Splits', href: '/agency', iconSrc: '/icons/freelance.svg' },
+  { name: 'Settings', subtitle: 'Theme & Security', href: '/settings/security', iconSrc: '/icons/settings.svg' },
+  { name: 'Admin', subtitle: 'Governance & Disputes', href: '/admin', iconSrc: '/icons/admin-shield.svg', adminOnly: true },
 ];
+
+const ADMIN_OPERATOR_ROLES = new Set([
+  'ADMIN',
+  'CAMPUS_ADMIN',
+  'SUPER_ADMIN',
+  'FINANCE_OPERATOR',
+  'SUPPORT_OPERATOR',
+]);
 
 export function AppLauncher({ userRole }: { userRole?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-  const visibleApps = APPS.filter((app) => !app.adminOnly || userRole === 'ADMIN');
+  const visibleApps = APPS.filter(
+    (app) => !app.adminOnly || (userRole ? ADMIN_OPERATOR_ROLES.has(userRole) : false),
+  );
 
   return (
     <div className="relative">

@@ -13,6 +13,7 @@ import {
   UserSession,
   LoginPayload,
   UpdateProfilePayload,
+  WorkspaceMode,
 } from '../types/auth.types';
 import { authService } from '../services/auth.service';
 
@@ -24,6 +25,7 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
   updateSessionProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  switchWorkspaceMode: (mode: WorkspaceMode, organizationId?: string) => Promise<void>;
 }
 
 const defaultAuthContext: AuthContextType = {
@@ -34,6 +36,7 @@ const defaultAuthContext: AuthContextType = {
   logout: async () => {},
   refreshSession: async () => {},
   updateSessionProfile: async () => {},
+  switchWorkspaceMode: async () => {},
 };
 
 export const AuthContext = createContext<AuthContextType>(defaultAuthContext);
@@ -112,24 +115,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const currentPath = window.location.pathname;
 
-        // Smart landing pages (/chat, /academics, /freelance) stay on that path to show public landing UI
-        if (
-          currentPath.startsWith('/chat') ||
-          currentPath.startsWith('/academics') ||
-          currentPath.startsWith('/freelance')
-        ) {
+        // Public landing/marketplace pages stay on that path to show public discovery UI
+        const stayPublicPrefixes = [
+          '/chat',
+          '/academics',
+          '/freelance',
+          '/find-work',
+          '/hire-talent',
+          '/categories',
+          '/how-it-works',
+          '/pricing',
+          '/trust-and-safety',
+          '/about',
+          '/help',
+          '/contact',
+          '/terms',
+          '/privacy',
+        ];
+        if (stayPublicPrefixes.some((p) => currentPath.startsWith(p))) {
           router.replace(currentPath);
           router.refresh();
         } else {
-          // Private pages preserve the return target URL when sending user to login
+          // Private pages preserve the return target URL when sending user to sign-in
           const redirectTarget = encodeURIComponent(
             currentPath + window.location.search,
           );
-          router.replace(`/login?redirect=${redirectTarget}`);
+          router.replace(`/sign-in?redirect=${redirectTarget}`);
           router.refresh();
         }
       } else {
-        router.replace('/login');
+        router.replace('/sign-in');
       }
     }
   }, [router]);
@@ -141,6 +156,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const switchWorkspaceMode = useCallback(
+    async (mode: WorkspaceMode, organizationId?: string) => {
+      const result = await authService.switchWorkspaceMode(mode, organizationId);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeWorkspaceMode: result.activeWorkspaceMode,
+              activeOrganizationId: result.activeOrganizationId,
+              capabilities: result.capabilities,
+            }
+          : prev,
+      );
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -150,8 +182,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshSession,
       updateSessionProfile,
+      switchWorkspaceMode,
     }),
-    [user, isLoading, login, logout, refreshSession, updateSessionProfile],
+    [user, isLoading, login, logout, refreshSession, updateSessionProfile, switchWorkspaceMode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
