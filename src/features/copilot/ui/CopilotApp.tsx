@@ -1004,22 +1004,22 @@ export function CopilotApp() {
       {/* Ambient Mesh Gradient Radiating From Atlas Across the Workspace Canvas */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
         <div
-          className="absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 w-[920px] h-[560px] rounded-full blur-[120px] opacity-30 dark:opacity-20 transition-colors duration-700"
+          className="absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 w-[920px] h-[560px] rounded-full opacity-35 dark:opacity-25 transition-opacity duration-500"
           style={{
-            background: `radial-gradient(ellipse at 50% 45%, ${glowColor}88 0%, rgba(129, 140, 248, 0.42) 38%, rgba(56, 189, 248, 0.24) 64%, transparent 78%)`,
+            background: `radial-gradient(closest-side at 50% 45%, ${glowColor}77 0%, rgba(129, 140, 248, 0.36) 42%, rgba(56, 189, 248, 0.18) 68%, transparent 100%)`,
           }}
         />
         <div
-          className="absolute right-[-10%] bottom-[-12%] w-[520px] h-[420px] rounded-full blur-[110px] opacity-22 dark:opacity-14"
+          className="absolute right-[-10%] bottom-[-12%] w-[520px] h-[420px] rounded-full opacity-28 dark:opacity-18"
           style={{
-            background: 'radial-gradient(circle, rgba(244, 114, 182, 0.5), rgba(99, 102, 241, 0.2), transparent 72%)',
+            background: 'radial-gradient(closest-side, rgba(244, 114, 182, 0.42), rgba(99, 102, 241, 0.18) 55%, transparent 100%)',
           }}
         />
       </div>
 
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 relative z-20 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#0B101E]/85 backdrop-blur-xl transition-all duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 relative z-20 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B101E]/90 backdrop-blur-md transition-[width] duration-200 ease-out ${
           sidebarCollapsed ? 'w-16' : 'w-64'
         }`}
       >
@@ -1417,7 +1417,7 @@ export function CopilotApp() {
                         key={card.id || `${card.category}-${i}`}
                         type="button"
                         onClick={() => handleSendMessage(card.text)}
-                        className="group p-3.5 rounded-2xl border border-slate-200/85 dark:border-slate-700/75 bg-white/85 dark:bg-[#0f1628]/80 backdrop-blur-md hover:border-purple-300 dark:hover:border-purple-500/50 hover:shadow-md hover:shadow-purple-500/5 transition-all text-left flex flex-col justify-between gap-2 cursor-pointer"
+                        className="group ns-card-interactive p-3.5 rounded-2xl border border-slate-200/85 dark:border-slate-700/75 bg-white/90 dark:bg-[#0f1628]/88 hover:border-purple-300 dark:hover:border-purple-500/50 hover:shadow-md hover:shadow-purple-500/5 text-left flex flex-col justify-between gap-2 cursor-pointer"
                       >
                         <p className="text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 leading-snug group-hover:text-purple-900 dark:group-hover:text-white transition-colors">
                           {card.text}

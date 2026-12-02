@@ -51,11 +51,20 @@ export function FaqSection() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       >
-        <div className="absolute -left-40 top-28 h-105 w-105 rounded-full bg-blue-200/35 blur-[100px]" />
+        <div
+          className="absolute -left-40 top-28 h-105 w-105 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(191,219,254,0.42), transparent 100%)' }}
+        />
 
-        <div className="absolute -right-32 -top-24 h-100 w-100 rounded-full bg-purple-200/35 blur-[110px]" />
+        <div
+          className="absolute -right-32 -top-24 h-100 w-100 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(233,213,255,0.42), transparent 100%)' }}
+        />
 
-        <div className="absolute bottom-0 left-1/3 h-70 w-125 rounded-full bg-sky-100/50 blur-[100px]" />
+        <div
+          className="absolute bottom-0 left-1/3 h-70 w-125 rounded-full"
+          style={{ background: 'radial-gradient(closest-side, rgba(224,242,254,0.52), transparent 100%)' }}
+        />
       </div>
 
       <div className="mx-auto max-w-360">

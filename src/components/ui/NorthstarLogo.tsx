@@ -233,8 +233,15 @@ export function NorthstarLogo({
 
     let rafId = 0;
     let lastTs = 0;
+    let isDisposed = false;
+    let isVisible = true;
 
     const frame = (ts: number) => {
+      if (isDisposed || !isVisible || (typeof document !== 'undefined' && document.hidden)) {
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
       if (!lastTs) lastTs = ts;
       const dt = Math.min((ts - lastTs) / 1000, 0.05);
       lastTs = ts;
@@ -378,7 +385,7 @@ export function NorthstarLogo({
     };
 
     const startPointerLoop = () => {
-      if (!rafId) {
+      if (!rafId && !isDisposed && isVisible && !document.hidden) {
         lastTs = 0;
         rafId = requestAnimationFrame(frame);
       }
@@ -387,11 +394,45 @@ export function NorthstarLogo({
     stageEl?.addEventListener('pointerenter', startPointerLoop);
     stageEl?.addEventListener('pointermove', startPointerLoop);
 
-    if (!isSignature && animated && !reducedMotion) {
+    const onVisibilityChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        lastTs = 0;
+      } else if (!document.hidden && isVisible && !isSignature && animated && !reducedMotion && !rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const io =
+      typeof IntersectionObserver !== 'undefined' && stageEl
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries.some((entry) => entry.isIntersecting);
+              if (!isVisible && rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+                lastTs = 0;
+              } else if (isVisible && !document.hidden && !isSignature && animated && !reducedMotion && !rafId) {
+                lastTs = 0;
+                rafId = requestAnimationFrame(frame);
+              }
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    if (io && stageEl) io.observe(stageEl);
+
+    if (!isSignature && animated && !reducedMotion && !document.hidden) {
       rafId = requestAnimationFrame(frame);
     }
     return () => {
+      isDisposed = true;
       if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      io?.disconnect();
       stageEl?.removeEventListener('pointerenter', startPointerLoop);
       stageEl?.removeEventListener('pointermove', startPointerLoop);
     };

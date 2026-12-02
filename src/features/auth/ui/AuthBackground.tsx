@@ -15,12 +15,20 @@ type PointerPosition = { x: number; y: number };
 
 export function AuthBackground({ children, mode = 'signin' }: AuthBackgroundProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const cachedBoundsRef = useRef<DOMRect | null>(null);
   const targetRef = useRef<PointerPosition>({ x: 0, y: 0 });
   const currentRef = useRef<PointerPosition>({ x: 0, y: 0 });
   const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const el = rootRef.current;
+    const refreshBounds = () => {
+      if (el) cachedBoundsRef.current = el.getBoundingClientRect();
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refreshBounds) : null;
+    if (ro && el) ro.observe(el);
     return () => {
+      ro?.disconnect();
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
   }, []);
@@ -70,7 +78,10 @@ export function AuthBackground({ children, mode = 'signin' }: AuthBackgroundProp
     const root = rootRef.current;
     if (!root) return;
 
-    const bounds = root.getBoundingClientRect();
+    if (!cachedBoundsRef.current) {
+      cachedBoundsRef.current = root.getBoundingClientRect();
+    }
+    const bounds = cachedBoundsRef.current;
     if (!bounds.width || !bounds.height) return;
 
     targetRef.current = {

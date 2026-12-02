@@ -401,7 +401,7 @@ export function AtlasCanvas({
 
     const width = Math.max(120, container.clientWidth);
     const height = Math.max(120, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -1014,9 +1014,15 @@ export function AtlasCanvas({
       },
     };
 
+    let cachedRect: DOMRect | null = null;
+    const refreshRect = () => {
+      cachedRect = renderer.domElement.getBoundingClientRect();
+    };
+
     const updateLook = (cx: number, cy: number) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      if (!cachedRect) refreshRect();
+      const rect = cachedRect;
+      if (!rect || !rect.width || !rect.height) return;
       eyeLookX = THREE.MathUtils.clamp(((cx - rect.left) / rect.width) * 2 - 1, -1, 1);
       eyeLookY = THREE.MathUtils.clamp(-(((cy - rect.top) / rect.height) * 2 - 1), -1, 1);
     };
@@ -1027,6 +1033,7 @@ export function AtlasCanvas({
       dragStartY = e.clientY;
       pointerDownTime = performance.now();
       petAccum = 0;
+      refreshRect();
       updateLook(e.clientX, e.clientY);
     };
 
@@ -1082,18 +1089,32 @@ export function AtlasCanvas({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      cachedRect = null;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(container);
 
     const clock = new THREE.Clock();
     let rafId = 0;
+    let isDisposed = false;
+    let isVisible = true;
+    let lastDrawnExpr: AtlasExpression | '' = '';
+    let lastDrawnLx = Number.NaN;
+    let lastDrawnLy = Number.NaN;
+    let lastDrawnBlink = Number.NaN;
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const animate = () => {
+    const scheduleNextFrame = () => {
+      if (isDisposed || !isVisible || document.hidden) return;
       rafId = requestAnimationFrame(animate);
+    };
+
+    const animate = () => {
+      rafId = 0;
+      if (isDisposed || !isVisible || document.hidden) return;
+      scheduleNextFrame();
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
       const cfg = configRef.current;
@@ -1233,17 +1254,79 @@ export function AtlasCanvas({
       }
 
       if (faceCtx) {
-        drawAtlasFace(faceCtx, currentExpr, eyeLookX, eyeLookY, blinkFactor);
-        faceTexture.needsUpdate = true;
+        const qLx = Math.round(eyeLookX * 50) / 50;
+        const qLy = Math.round(eyeLookY * 50) / 50;
+        const qBlink = Math.round(blinkFactor * 30) / 30;
+        if (
+          currentExpr !== lastDrawnExpr ||
+          qLx !== lastDrawnLx ||
+          qLy !== lastDrawnLy ||
+          qBlink !== lastDrawnBlink
+        ) {
+          drawAtlasFace(faceCtx, currentExpr, eyeLookX, eyeLookY, blinkFactor);
+          faceTexture.needsUpdate = true;
+          lastDrawnExpr = currentExpr;
+          lastDrawnLx = qLx;
+          lastDrawnLy = qLy;
+          lastDrawnBlink = qBlink;
+        }
       }
 
       renderer.render(scene, camera);
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && isVisible && rafId === 0) {
+        clock.getDelta();
+        scheduleNextFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visibleNow = entries.some((entry) => entry.isIntersecting);
+              isVisible = visibleNow;
+              if (visibleNow && !document.hidden && rafId === 0) {
+                clock.getDelta();
+                scheduleNextFrame();
+              } else if (!visibleNow && rafId !== 0) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const onContextRestored = () => {
+      if (!isDisposed && isVisible && !document.hidden && rafId === 0) {
+        clock.getDelta();
+        scheduleNextFrame();
+      }
+    };
+
+    dom.addEventListener('webglcontextlost', onContextLost, false);
+    dom.addEventListener('webglcontextrestored', onContextRestored, false);
+
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      dom.removeEventListener('webglcontextlost', onContextLost, false);
+      dom.removeEventListener('webglcontextrestored', onContextRestored, false);
+      intersectionObserver?.disconnect();
       ro.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
