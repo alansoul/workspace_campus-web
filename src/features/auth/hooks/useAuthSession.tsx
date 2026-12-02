@@ -21,6 +21,7 @@ export interface AuthContextType {
   user: UserSession | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  sessionError: string | null;
   login: (payload: LoginPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -32,6 +33,7 @@ const defaultAuthContext: AuthContextType = {
   user: null,
   isLoading: true,
   isAuthenticated: false,
+  sessionError: null,
   login: async () => {},
   logout: async () => {},
   refreshSession: async () => {},
@@ -39,20 +41,46 @@ const defaultAuthContext: AuthContextType = {
   switchWorkspaceMode: async () => {},
 };
 
+function normalizeUserSession(u: UserSession): UserSession {
+  const resolvedName =
+    u.name?.trim() ||
+    u.fullName?.trim() ||
+    u.email?.split('@')[0] ||
+    'Scholar';
+  return {
+    ...u,
+    name: resolvedName,
+    fullName: u.fullName?.trim() || resolvedName,
+  };
+}
+
 export const AuthContext = createContext<AuthContextType>(defaultAuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSession | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const router = useRouter();
 
   // Stable session refresher for manual calls
   const refreshSession = useCallback(async () => {
     try {
       const res = await authService.getCurrentSession();
-      setUser(res.user);
-    } catch {
+      setUser(res?.user ? normalizeUserSession(res.user) : null);
+      setSessionError(null);
+    } catch (err: unknown) {
       setUser(null);
+      const status =
+        err && typeof err === 'object' && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 0;
+      setSessionError(
+        status === 401 || status === 403
+          ? null
+          : err instanceof Error
+            ? err.message
+            : 'Unable to load workspace profile.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -66,11 +94,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await authService.getCurrentSession();
         if (isSubscribed) {
-          setUser(res.user);
+          setUser(res?.user ? normalizeUserSession(res.user) : null);
+          setSessionError(null);
         }
-      } catch {
+      } catch (err: unknown) {
         if (isSubscribed) {
           setUser(null);
+          const status =
+            err && typeof err === 'object' && 'status' in err
+              ? Number((err as { status?: number }).status)
+              : 0;
+          setSessionError(
+            status === 401 || status === 403
+              ? null
+              : err instanceof Error
+                ? err.message
+                : 'Unable to load workspace profile.',
+          );
         }
       } finally {
         if (isSubscribed) {
@@ -88,7 +128,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     const res = await authService.login(payload);
-    setUser(res.user);
+    setUser(res?.user ? normalizeUserSession(res.user) : null);
+    setSessionError(null);
   }, []);
 
   const logout = useCallback(async () => {
@@ -152,7 +193,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateSessionProfile = useCallback(async (payload: UpdateProfilePayload) => {
     const res = await authService.updateProfile(payload);
     if (res?.user) {
-      setUser((prev) => ({ ...(prev || ({} as UserSession)), ...res.user }));
+      setUser((prev) =>
+        normalizeUserSession({ ...(prev || ({} as UserSession)), ...res.user }),
+      );
     }
   }, []);
 
@@ -178,13 +221,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isLoading,
       isAuthenticated: !!user,
+      sessionError: sessionError ?? null,
       login,
       logout,
       refreshSession,
       updateSessionProfile,
       switchWorkspaceMode,
     }),
-    [user, isLoading, login, logout, refreshSession, updateSessionProfile, switchWorkspaceMode],
+    [user, isLoading, sessionError, login, logout, refreshSession, updateSessionProfile, switchWorkspaceMode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

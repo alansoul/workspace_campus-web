@@ -12,9 +12,9 @@ export function UserProfileMenu() {
 
   if (!user) return null;
 
-  // Added explicit string typing to (n: string) to resolve TS 7006
-  const initials = user.name
-    ? user.name
+  const displayName = user.name?.trim() || user.fullName?.trim() || '';
+  const initials = displayName
+    ? displayName
         .split(' ')
         .map((n: string) => n[0])
         .join('')
@@ -42,7 +42,7 @@ export function UserProfileMenu() {
                 {initials}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white truncate">{user.name || 'Campus Member'}</p>
+                <p className="text-sm font-semibold text-white truncate">{displayName || 'Campus Member'}</p>
                 <p className="text-xs text-slate-400 truncate">{user.email}</p>
               </div>
             </div>
