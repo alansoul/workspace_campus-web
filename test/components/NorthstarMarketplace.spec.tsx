@@ -7,6 +7,11 @@ import { formatMinorCurrency } from '../../src/features/freelance/services/north
 import { PublicMarketplaceView } from '../../src/features/freelance/ui/northstar/PublicMarketplaceView';
 import { AppLauncher } from '../../src/components/layout/AppLauncher';
 import { ContractRoomPanel } from '../../src/features/freelance/ui/northstar/ContractRoomPanel';
+import {
+  ContractMessagesHub,
+  ReviewsLedgerPanel,
+  RoleAnalyticsPanel,
+} from '../../src/features/freelance/ui/northstar/RoleInsightsPanels';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../src/proxy';
 import * as apiModule from '../../src/lib/api';
@@ -166,5 +171,109 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(
       screen.getByRole('button', { name: /Confirm Sandbox Capture \(order_cf_persisted\)/i }),
     ).toBeInTheDocument();
+  });
+
+  it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {
+    const onSwitch = vi.fn();
+    render(
+      <WorkspaceModeSwitcher
+        activeMode="CLIENT"
+        isAdminCapable={true}
+        isAgencyCapable={true}
+        layout="grid"
+        onSwitch={onSwitch}
+      />,
+    );
+
+    const group = screen.getByRole('group', { name: /Workspace Role Switcher/i });
+    expect(group.className).toContain('grid-cols-2');
+    expect(group.className).not.toContain('overflow-x-auto');
+    expect(screen.getByRole('button', { name: /Agency/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Admin/i })).toBeInTheDocument();
+  });
+
+  it('renders RoleInsightsPanels (Messages, Reviews Ledger, and Role Analytics)', () => {
+    render(
+      <div>
+        <ContractMessagesHub
+          viewerRole="CLIENT"
+          contracts={[
+            {
+              id: 'ctr-msg-1',
+              title: 'Realtime Trading Feed',
+              contractType: 'MILESTONE',
+              agreedPriceMinor: 250000,
+              commissionBps: 1000,
+              currency: 'INR',
+              status: 'ACTIVE',
+              chatChannelId: 'chan-99',
+              createdAt: '2026-12-01T10:00:00.000Z',
+              client: { id: 'c1', fullName: 'Client A', username: 'clienta' },
+              freelancer: { id: 'f1', fullName: 'Aria Dev', username: 'ariadev' },
+              milestones: [],
+            },
+          ]}
+        />
+        <ReviewsLedgerPanel
+          roleLabel="Client"
+          reviews={{
+            averageRating: 4.9,
+            totalReceived: 1,
+            received: [
+              {
+                id: 'rev-1',
+                rating: 5,
+                comment: 'Clear milestones and fast escrow releases.',
+                createdAt: '2026-12-01T10:00:00.000Z',
+                author: { id: 'f1', fullName: 'Aria Dev' },
+                contract: { id: 'ctr-msg-1', title: 'Realtime Trading Feed' },
+              },
+            ],
+            authored: [],
+          }}
+        />
+        <RoleAnalyticsPanel
+          mode="FREELANCER"
+          analytics={{
+            client: {
+              jobsPosted: 2,
+              openJobs: 1,
+              proposalsReceived: 5,
+              shortlistedApplicants: 2,
+              hiredContractsCount: 1,
+              activeContracts: 1,
+              completedContracts: 0,
+              conversionRatePct: 50,
+              totalSpentMinor: 250000,
+              escrowHeldMinor: 100000,
+              categoryBreakdown: [],
+            },
+            freelancer: {
+              proposalsSent: 4,
+              shortlistedProposals: 2,
+              acceptedProposals: 2,
+              winRatePct: 50,
+              activeContracts: 1,
+              completedContracts: 1,
+              totalEarnedMinor: 420000,
+              loggedMinutes: 180,
+              averageRating: 4.9,
+              totalReviewsReceived: 2,
+              totalReviewsGiven: 1,
+              averageRatingGiven: 5,
+            },
+          }}
+        />
+      </div>,
+    );
+
+    expect(screen.getAllByText(/Realtime Trading Feed/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('link', { name: /Open Room Chat/i })).toHaveAttribute(
+      'href',
+      '/chat?channel=chan-99',
+    );
+    expect(screen.getByText(/Clear milestones and fast escrow releases/i)).toBeInTheDocument();
+    expect(screen.getByText(/50% proposal win rate/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\.0 hrs/i)).toBeInTheDocument();
   });
 });

@@ -7,7 +7,11 @@ import type {
   MarketplaceJob,
   MarketplaceProposal,
   PaymentProviderType,
+  PublicTalentDetail,
   PublicTalentItem,
+  ReviewLedgerResponse,
+  RoleAnalyticsResponse,
+  SavedTalentEntry,
 } from '../types/northstar.types';
 
 export function formatMinorCurrency(
@@ -288,7 +292,9 @@ export const northstarService = {
     hourlyRateMinor: number;
     experienceLevel?: 'ENTRY' | 'INTERMEDIATE' | 'EXPERT';
     availability?: 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE';
+    languages?: string[];
     skills?: string[];
+    portfolioItems?: Array<{ title: string; url?: string; summary?: string }>;
   }) {
     const { data } = await axiosInstance.put('/freelance/profiles/freelancer', payload);
     return data;
@@ -417,5 +423,69 @@ export const northstarService = {
       '/admin/marketplace/audit-logs',
     );
     return Array.isArray(data) ? data : [];
+  },
+
+  async reconcileDailySettlement(payload: {
+    provider: PaymentProviderType;
+    settlementDate: string;
+    currency?: 'INR' | 'USD';
+    providerTotalMinor: number;
+    notes?: string;
+  }) {
+    const { data } = await axiosInstance.post('/admin/marketplace/reconcile', payload);
+    return data;
+  },
+
+  async moderateEntity(payload: {
+    entityType: 'JOB' | 'REVIEW' | 'USER';
+    entityId: string;
+    action: 'MODERATE' | 'RESTORE';
+    reason?: string;
+  }) {
+    const { data } = await axiosInstance.post('/admin/marketplace/moderate', payload);
+    return data;
+  },
+
+  async updateJob(
+    jobId: string,
+    payload: {
+      title?: string;
+      description?: string;
+      status?: 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+      skills?: string[];
+    },
+  ): Promise<MarketplaceJob> {
+    const { data } = await axiosInstance.patch<MarketplaceJob>(`/freelance/jobs/${jobId}`, payload);
+    return data;
+  },
+
+  async getPublicTalentByUserId(userId: string): Promise<PublicTalentDetail> {
+    const { data } = await axiosInstance.get<PublicTalentDetail>(`/freelance/talent/${userId}`);
+    return data;
+  },
+
+  async saveTalent(userId: string, note?: string) {
+    const { data } = await axiosInstance.post(`/freelance/talent/${userId}/save`, { note });
+    return data;
+  },
+
+  async unsaveTalent(userId: string) {
+    const { data } = await axiosInstance.delete(`/freelance/talent/${userId}/save`);
+    return data;
+  },
+
+  async listSavedTalent(): Promise<SavedTalentEntry[]> {
+    const { data } = await axiosInstance.get<SavedTalentEntry[]>('/freelance/talent/saved');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async getMyAnalytics(): Promise<RoleAnalyticsResponse> {
+    const { data } = await axiosInstance.get<RoleAnalyticsResponse>('/freelance/analytics/me');
+    return data;
+  },
+
+  async getMyReviews(): Promise<ReviewLedgerResponse> {
+    const { data } = await axiosInstance.get<ReviewLedgerResponse>('/freelance/reviews/me');
+    return data;
   },
 };

@@ -34,10 +34,17 @@ import type {
   MarketplaceJob,
   MarketplaceProposal,
   PaymentProviderType,
+  ReviewLedgerResponse,
+  RoleAnalyticsResponse,
 } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
 import { ContractRoomPanel } from './ContractRoomPanel';
+import {
+  ContractMessagesHub,
+  ReviewsLedgerPanel,
+  RoleAnalyticsPanel,
+} from './RoleInsightsPanels';
 
 export type FreelancerSection =
   | 'overview'
@@ -94,10 +101,28 @@ export function FreelancerWorkspaceShell({
   const [proposals, setProposals] = useState<MarketplaceProposal[]>([]);
   const [savedJobs, setSavedJobs] = useState<Array<{ id: string; job: MarketplaceJob }>>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
+  const [reviews, setReviews] = useState<ReviewLedgerResponse | null>(null);
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
   const [hourlyRateRupees, setHourlyRateRupees] = useState('1200');
+  const [experienceLevel, setExperienceLevel] = useState<'ENTRY' | 'INTERMEDIATE' | 'EXPERT'>(
+    'INTERMEDIATE',
+  );
+  const [availability, setAvailability] = useState<
+    'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE'
+  >('AVAILABLE');
+  const [languagesText, setLanguagesText] = useState('English, Hindi');
   const [skillsText, setSkillsText] = useState('TypeScript, Next.js, NestJS');
+  const [portfolioItems, setPortfolioItems] = useState<
+    Array<{ title: string; url?: string; summary?: string }>
+  >([]);
+  const [newPortfolioTitle, setNewPortfolioTitle] = useState('');
+  const [newPortfolioUrl, setNewPortfolioUrl] = useState('');
+  const [newPortfolioSummary, setNewPortfolioSummary] = useState('');
+  const [timeContractId, setTimeContractId] = useState('');
+  const [timeMinutes, setTimeMinutes] = useState('60');
+  const [timeNote, setTimeNote] = useState('');
   const [payoutProvider, setPayoutProvider] = useState<PaymentProviderType>('RAZORPAY_ROUTE');
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [bankExternalId, setBankExternalId] = useState('acc_sandbox_bank_01');
@@ -107,17 +132,24 @@ export function FreelancerWorkspaceShell({
 
   const loadWorkspace = useCallback(async () => {
     try {
-      const [ctrs, props, saved, fin, prof] = await Promise.all([
+      const [ctrs, props, saved, fin, prof, analyticsRes, reviewsRes] = await Promise.all([
         northstarService.listContracts().catch(() => []),
         northstarService.listMyProposals().catch(() => []),
         northstarService.listSavedJobs().catch(() => []),
         northstarService.getFinancialOverview().catch(() => null),
         northstarService.getMyProfiles().catch(() => null),
+        northstarService.getMyAnalytics().catch(() => null),
+        northstarService.getMyReviews().catch(() => null),
       ]);
       setContracts(ctrs);
       setProposals(props);
       setSavedJobs(saved);
       setFinance(fin);
+      setAnalytics(analyticsRes);
+      setReviews(reviewsRes);
+      if (ctrs.length > 0) {
+        setTimeContractId((prev) => prev || ctrs[0].id);
+      }
       if (fin?.providerAccounts?.length) {
         setSelectedAccountId((prev) => prev || fin.providerAccounts[0].id);
       }
@@ -125,6 +157,24 @@ export function FreelancerWorkspaceShell({
       if (fp) {
         setHeadline(String(fp.headline || ''));
         setBio(String(fp.bio || ''));
+        if (fp.experienceLevel) {
+          setExperienceLevel(fp.experienceLevel as 'ENTRY' | 'INTERMEDIATE' | 'EXPERT');
+        }
+        if (fp.availability) {
+          setAvailability(
+            fp.availability as 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE',
+          );
+        }
+        if (Array.isArray(fp.languages) && fp.languages.length > 0) {
+          setLanguagesText(fp.languages.join(', '));
+        }
+        if (Array.isArray(fp.portfolioItems)) {
+          setPortfolioItems(
+            fp.portfolioItems.filter((item): item is { title: string; url?: string; summary?: string } =>
+              Boolean(item && typeof item === 'object' && 'title' in item),
+            ),
+          );
+        }
         if (fp.hourlyRateMinor) {
           setHourlyRateRupees(String(Math.round(Number(fp.hourlyRateMinor) / 100)));
         }
@@ -172,15 +222,45 @@ export function FreelancerWorkspaceShell({
         headline: headline.trim() || 'Fullstack Product Engineer',
         bio: bio.trim() || undefined,
         hourlyRateMinor: Math.max(0, Math.round(Number(hourlyRateRupees || 0) * 100)),
+        experienceLevel,
+        availability,
+        languages: languagesText
+          .split(',')
+          .map((l) => l.trim())
+          .filter(Boolean),
         skills: skillsText
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
+        portfolioItems,
       });
       toast.success('Freelancer profile saved cleanly.');
       await loadWorkspace();
     } catch {
       toast.error('Failed to save profile.');
+    }
+  };
+
+  const handleQuickLogTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!timeContractId) {
+      toast.error('Select an active contract first.');
+      return;
+    }
+    try {
+      const mins = Math.max(1, Math.min(1440, Number(timeMinutes || 60)));
+      const now = new Date();
+      const startedAt = new Date(now.getTime() - mins * 60_000).toISOString();
+      await northstarService.logTimeEntry(timeContractId, {
+        startedAt,
+        durationMinutes: mins,
+        note: timeNote.trim() || 'Development sprint work',
+      });
+      setTimeNote('');
+      toast.success('Time entry logged to contract ledger.');
+      await loadWorkspace();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Could not log contract time.'));
     }
   };
 
@@ -234,6 +314,7 @@ export function FreelancerWorkspaceShell({
             Active mode
           </p>
           <WorkspaceModeSwitcher
+            layout="grid"
             activeMode={
               (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
               'FREELANCER'
@@ -403,16 +484,13 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
-        {(section === 'overview' ||
-          section === 'contracts' ||
-          section === 'milestones' ||
-          section === 'time-tracker' ||
-          section === 'messages' ||
-          section === 'reviews') && (
+        {(section === 'overview' || section === 'contracts' || section === 'milestones') && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Active contracts & execution rooms ({contracts.length})
+                {section === 'milestones'
+                  ? `Escrow milestones & deliverables (${contracts.length} contracts)`
+                  : `Active contracts & execution rooms (${contracts.length})`}
               </h2>
               <Link
                 href="/workspace/find-work"
@@ -441,10 +519,105 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
-        {(section === 'earnings' ||
-          section === 'transactions' ||
-          section === 'withdrawals' ||
-          section === 'analytics') && (
+        {section === 'messages' && (
+          <ContractMessagesHub contracts={contracts} viewerRole="FREELANCER" />
+        )}
+
+        {section === 'reviews' && (
+          <ReviewsLedgerPanel reviews={reviews} isLoading={isLoading} roleLabel="Specialist" />
+        )}
+
+        {section === 'time-tracker' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={handleQuickLogTime}
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+            >
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Billable Contract Time Tracker
+              </h2>
+              {contracts.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Accept a contract offer first to record hourly or sprint delivery logs.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <select
+                    value={timeContractId}
+                    onChange={(e) => setTimeContractId(e.target.value)}
+                    aria-label="Select contract for time log"
+                    className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                  >
+                    {contracts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={timeMinutes}
+                    onChange={(e) => setTimeMinutes(e.target.value)}
+                    placeholder="Minutes"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                  >
+                    Log work session
+                  </button>
+                </div>
+              )}
+              {contracts.length > 0 && (
+                <input
+                  type="text"
+                  value={timeNote}
+                  onChange={(e) => setTimeNote(e.target.value)}
+                  placeholder="Summary of deliverables completed during session..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                />
+              )}
+            </form>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2.5">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Recorded Time Entries (
+                {contracts.reduce((sum, c) => sum + (c.timeEntries?.length ?? 0), 0)})
+              </h3>
+              {contracts.flatMap((c) =>
+                (c.timeEntries ?? []).map((entry) => ({ contractTitle: c.title, entry })),
+              ).length === 0 ? (
+                <p className="text-xs text-slate-500">No billable sessions logged yet.</p>
+              ) : (
+                contracts.flatMap((c) =>
+                  (c.timeEntries ?? []).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-medium text-slate-900 dark:text-white">
+                          {entry.note || 'Work session'} · {c.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(entry.startedAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <span className="font-semibold tabular-nums text-blue-600">
+                        {entry.durationMinutes} min {entry.isBillable ? '· Billable' : ''}
+                      </span>
+                    </div>
+                  )),
+                )
+              )}
+            </div>
+          </div>
+        )}
+
+        {(section === 'earnings' || section === 'transactions' || section === 'withdrawals') && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <form
@@ -563,33 +736,83 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
+        {section === 'analytics' && (
+          <RoleAnalyticsPanel analytics={analytics} mode="FREELANCER" isLoading={isLoading} />
+        )}
+
         {(section === 'profile' || section === 'portfolio') && (
           <form
             onSubmit={handleSaveProfile}
             className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4"
           >
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Specialist profile & rate settings
+              Specialist profile, availability & portfolio showcase
             </h2>
-            <label className="block space-y-1 text-xs font-medium">
-              <span>Professional headline</span>
-              <input
-                type="text"
-                value={headline}
-                onChange={(e) => setHeadline(e.target.value)}
-                placeholder="e.g., Full-Stack NestJS & Flutter Engineer"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block space-y-1 text-xs font-medium">
-              <span>Hourly rate (INR)</span>
-              <input
-                type="number"
-                value={hourlyRateRupees}
-                onChange={(e) => setHourlyRateRupees(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
-              />
-            </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="block space-y-1 text-xs font-medium">
+                <span>Professional headline</span>
+                <input
+                  type="text"
+                  value={headline}
+                  onChange={(e) => setHeadline(e.target.value)}
+                  placeholder="e.g., Full-Stack NestJS & Flutter Engineer"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block space-y-1 text-xs font-medium">
+                <span>Hourly rate (INR)</span>
+                <input
+                  type="number"
+                  value={hourlyRateRupees}
+                  onChange={(e) => setHourlyRateRupees(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="block space-y-1 text-xs font-medium">
+                <span>Experience level</span>
+                <select
+                  value={experienceLevel}
+                  onChange={(e) =>
+                    setExperienceLevel(e.target.value as 'ENTRY' | 'INTERMEDIATE' | 'EXPERT')
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                >
+                  <option value="ENTRY">Entry</option>
+                  <option value="INTERMEDIATE">Intermediate</option>
+                  <option value="EXPERT">Expert</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-xs font-medium">
+                <span>Availability</span>
+                <select
+                  value={availability}
+                  onChange={(e) =>
+                    setAvailability(
+                      e.target.value as 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE',
+                    )
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                >
+                  <option value="AVAILABLE">Available now</option>
+                  <option value="FULL_TIME">Full-time (40h/wk)</option>
+                  <option value="PART_TIME">Part-time (20h/wk)</option>
+                  <option value="UNAVAILABLE">Unavailable</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-xs font-medium">
+                <span>Languages (comma-separated)</span>
+                <input
+                  type="text"
+                  value={languagesText}
+                  onChange={(e) => setLanguagesText(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                />
+              </label>
+            </div>
+
             <label className="block space-y-1 text-xs font-medium">
               <span>Core skills (comma-separated)</span>
               <input
@@ -600,14 +823,91 @@ export function FreelancerWorkspaceShell({
               />
             </label>
             <label className="block space-y-1 text-xs font-medium">
-              <span>Bio & case studies summary</span>
+              <span>Bio & technical overview</span>
               <textarea
-                rows={4}
+                rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm"
               />
             </label>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                Portfolio Case Studies ({portfolioItems.length})
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={newPortfolioTitle}
+                  onChange={(e) => setNewPortfolioTitle(e.target.value)}
+                  placeholder="Case study title"
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                />
+                <input
+                  type="url"
+                  value={newPortfolioUrl}
+                  onChange={(e) => setNewPortfolioUrl(e.target.value)}
+                  placeholder="https://github.com/..."
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newPortfolioTitle.trim().length < 2) {
+                      toast.error('Enter a portfolio title first.');
+                      return;
+                    }
+                    setPortfolioItems((prev) => [
+                      ...prev,
+                      {
+                        title: newPortfolioTitle.trim(),
+                        url: newPortfolioUrl.trim() || undefined,
+                        summary: newPortfolioSummary.trim() || undefined,
+                      },
+                    ]);
+                    setNewPortfolioTitle('');
+                    setNewPortfolioUrl('');
+                    setNewPortfolioSummary('');
+                  }}
+                  className="rounded-xl border border-blue-600 px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                >
+                  + Add case study
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newPortfolioSummary}
+                onChange={(e) => setNewPortfolioSummary(e.target.value)}
+                placeholder="One-line outcome or measurable impact..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              {portfolioItems.length > 0 && (
+                <div className="space-y-2">
+                  {portfolioItems.map((item, idx) => (
+                    <div
+                      key={`${item.title}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{item.title}</p>
+                        {item.summary && <p className="text-slate-500 truncate">{item.summary}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPortfolioItems((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-rose-600 text-[11px] font-medium cursor-pointer shrink-0"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="submit"
               className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-medium text-white cursor-pointer"
