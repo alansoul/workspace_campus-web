@@ -21,9 +21,15 @@ export function getOrCreateWebDeviceKey(): string {
     const existing = window.localStorage.getItem(DEVICE_KEY_STORAGE);
     if (existing && existing.trim()) return existing;
     const generated =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? `web-${crypto.randomUUID()}`
-        : `web-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+      typeof globalThis.crypto !== 'undefined' &&
+      typeof globalThis.crypto.randomUUID === 'function'
+        ? `web-${globalThis.crypto.randomUUID()}`
+        : typeof globalThis.crypto !== 'undefined' &&
+            typeof globalThis.crypto.getRandomValues === 'function'
+          ? `web-${Array.from(
+              globalThis.crypto.getRandomValues(new Uint32Array(2)),
+            ).join('-')}`
+          : `web-${Date.now()}`;
     window.localStorage.setItem(DEVICE_KEY_STORAGE, generated);
     return generated;
   } catch {
