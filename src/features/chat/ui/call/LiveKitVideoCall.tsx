@@ -1,33 +1,612 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import '@livekit/components-styles';
 import {
   LiveKitRoom,
-  VideoConference,
   RoomAudioRenderer,
+  VideoConference,
+  VideoTrack,
+  isTrackReference,
+  useLocalParticipant,
+  useParticipants,
+  useRoomContext,
+  useTracks,
 } from '@livekit/components-react';
+import {
+  AudioPresets,
+  ConnectionQuality,
+  RoomEvent,
+  Track,
+  VideoPresets,
+  type RoomOptions,
+} from 'livekit-client';
+import {
+  ArrowLeftRight,
+  Minimize2,
+  Mic,
+  MicOff,
+  Monitor,
+  Pause,
+  PhoneOff,
+  Play,
+  Signal,
+  Smartphone,
+  Video,
+  VideoOff,
+  Wifi,
+} from 'lucide-react';
 import { axiosInstance } from '@/lib/api';
+import { circleApi, getOrCreateWebDeviceKey } from '../../services/circle.api';
+import type {
+  ActiveWebCallEntry,
+  CallMode,
+  CallNetworkProfile,
+} from '../../types/chat.types';
 
-interface LiveKitVideoCallProps {
+export interface LiveKitVideoCallProps {
   roomName: string;
+  channelId?: string;
+  sessionId?: string;
+  callTitle?: string;
+  mode?: CallMode;
+  isVideo?: boolean;
+  initialNetworkProfile?: CallNetworkProfile;
+  isOnHold?: boolean;
+  activeCalls?: ActiveWebCallEntry[];
   currentUser?: { id?: string; fullName?: string; email?: string };
+  onSwitchCall?: (sessionId: string) => void;
+  onToggleHold?: () => void;
+  onChangeNetworkProfile?: (profile: CallNetworkProfile) => void;
+  onTransferHere?: () => void;
+  onMinimize?: () => void;
+  onLeaveDevice?: () => void;
+  onEndForAll?: () => void;
   onDisconnect: () => void;
+}
+
+const NETWORK_PROFILE_OPTIONS: Array<{
+  value: CallNetworkProfile;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}> = [
+  {
+    value: 'AUTO',
+    label: 'Auto Adaptive (Recommended)',
+    shortLabel: 'Auto',
+    hint: 'Adapts dynamically with Simulcast + Dynacast',
+  },
+  {
+    value: 'HIGH_HD',
+    label: 'High HD (1080p / 30fps)',
+    shortLabel: '1080p HD',
+    hint: 'Up to 2.5 Mbps clear video & wide stereo',
+  },
+  {
+    value: 'BALANCED',
+    label: 'Balanced (720p / 24fps)',
+    shortLabel: '720p',
+    hint: 'Up to 1.2 Mbps smooth daily video',
+  },
+  {
+    value: 'LOW_BANDWIDTH',
+    label: 'Low Bandwidth Safe (240p / 15fps)',
+    shortLabel: '240p Safe',
+    hint: '220 kbps video + RED/DTX audio recovery',
+  },
+  {
+    value: 'AUDIO_ONLY',
+    label: 'Audio Priority (No Video)',
+    shortLabel: 'Audio Only',
+    hint: 'Minimal data usage with Opus DTX/RED',
+  },
+];
+
+function buildAdaptiveRoomOptions(profile: CallNetworkProfile): RoomOptions {
+  if (profile === 'HIGH_HD') {
+    return {
+      adaptiveStream: true,
+      dynacast: true,
+      audioCaptureDefaults: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      videoCaptureDefaults: {
+        resolution: VideoPresets.h1080.resolution,
+      },
+      publishDefaults: {
+        simulcast: true,
+        videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+        videoSimulcastLayers: [VideoPresets.h540, VideoPresets.h180],
+        audioPreset: AudioPresets.music,
+        dtx: true,
+        red: true,
+        degradationPreference: 'balanced',
+      },
+    };
+  }
+
+  if (profile === 'LOW_BANDWIDTH') {
+    return {
+      adaptiveStream: true,
+      dynacast: true,
+      audioCaptureDefaults: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      videoCaptureDefaults: {
+        resolution: { width: 426, height: 240, frameRate: 15 },
+      },
+      publishDefaults: {
+        simulcast: true,
+        videoEncoding: { maxBitrate: 220_000, maxFramerate: 15 },
+        videoSimulcastLayers: [VideoPresets.h180],
+        audioPreset: AudioPresets.speech,
+        dtx: true,
+        red: true,
+        degradationPreference: 'maintain-framerate',
+      },
+    };
+  }
+
+  if (profile === 'AUDIO_ONLY') {
+    return {
+      adaptiveStream: true,
+      dynacast: true,
+      audioCaptureDefaults: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      publishDefaults: {
+        simulcast: false,
+        audioPreset: AudioPresets.speech,
+        dtx: true,
+        red: true,
+      },
+    };
+  }
+
+  // AUTO or BALANCED (Simulcast + Dynacast)
+  return {
+    adaptiveStream: true,
+    dynacast: true,
+    audioCaptureDefaults: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+    videoCaptureDefaults: {
+      resolution: VideoPresets.h720.resolution,
+    },
+    publishDefaults: {
+      simulcast: true,
+      videoEncoding: { maxBitrate: 1_200_000, maxFramerate: 24 },
+      videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h180],
+      audioPreset: AudioPresets.speech,
+      dtx: true,
+      red: true,
+      degradationPreference: 'maintain-framerate',
+    },
+  };
+}
+
+function getInitials(name?: string) {
+  if (!name) return 'U';
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+function AdaptiveCallStage({
+  callTitle,
+  mode,
+  networkProfile,
+  onSelectNetworkProfile,
+  isOnHold,
+  activeCalls = [],
+  currentSessionId,
+  onSwitchCall,
+  onToggleHold,
+  onMinimize,
+  onLeaveDevice,
+  onEndForAll,
+}: {
+  callTitle: string;
+  mode: CallMode;
+  networkProfile: CallNetworkProfile;
+  onSelectNetworkProfile: (profile: CallNetworkProfile) => void;
+  isOnHold: boolean;
+  activeCalls?: ActiveWebCallEntry[];
+  currentSessionId?: string;
+  onSwitchCall?: (sessionId: string) => void;
+  onToggleHold?: () => void;
+  onMinimize?: () => void;
+  onLeaveDevice: () => void;
+  onEndForAll?: () => void;
+}) {
+  const room = useRoomContext();
+  const participants = useParticipants();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
+    useLocalParticipant();
+
+  const tracks = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: false },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false },
+  );
+
+  const [quality, setQuality] = useState<ConnectionQuality>(ConnectionQuality.Excellent);
+  const [swapped, setSwapped] = useState(false);
+  const [forceGrid, setForceGrid] = useState(false);
+
+  // Reflect hold state into local mic/cam hardware immediately
+  useEffect(() => {
+    if (!localParticipant) return;
+    if (isOnHold) {
+      void localParticipant.setMicrophoneEnabled(false).catch(() => null);
+      void localParticipant.setCameraEnabled(false).catch(() => null);
+    }
+  }, [isOnHold, localParticipant]);
+
+  // Monitor real-time connection quality
+  useEffect(() => {
+    const onQualityChanged = (q: ConnectionQuality, participant: { identity: string }) => {
+      if (participant.identity === localParticipant.identity) {
+        setQuality(q);
+      }
+    };
+    room.on(RoomEvent.ConnectionQualityChanged, onQualityChanged);
+    return () => {
+      room.off(RoomEvent.ConnectionQualityChanged, onQualityChanged);
+    };
+  }, [room, localParticipant.identity]);
+
+  const remoteTracks = tracks.filter(
+    (t) => isTrackReference(t) && t.participant.identity !== localParticipant.identity,
+  );
+  const localVideoTrack = tracks.find(
+    (t) =>
+      isTrackReference(t) &&
+      t.participant.identity === localParticipant.identity &&
+      t.source === Track.Source.Camera,
+  );
+  const primaryRemoteTrack =
+    remoteTracks.find((t) => t.source === Track.Source.ScreenShare) || remoteTracks[0];
+  const remoteParticipant = participants.find(
+    (p) => p.identity !== localParticipant.identity,
+  );
+
+  const isCinemaOneOnOne =
+    mode === 'DIRECT_ONE_TO_ONE' && !forceGrid && participants.length <= 2;
+
+  const mainTrack = swapped ? localVideoTrack : primaryRemoteTrack;
+  const pipTrack = swapped ? primaryRemoteTrack : localVideoTrack;
+
+  const qualityBadge =
+    quality === ConnectionQuality.Excellent
+      ? { label: 'HD Signal', color: 'text-emerald-400', bg: 'bg-emerald-500/15' }
+      : quality === ConnectionQuality.Good
+        ? { label: 'Good Signal', color: 'text-sky-400', bg: 'bg-sky-500/15' }
+        : { label: 'Weak Network', color: 'text-amber-300', bg: 'bg-amber-500/20' };
+
+  return (
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-slate-950 text-white">
+      {/* Top Adaptive Telemetry & Multi-Call Switcher Bar */}
+      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-900/90 px-3 py-2 backdrop-blur-md sm:px-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span className="max-w-44 truncate text-xs font-bold sm:text-sm">
+              {callTitle}
+            </span>
+          </div>
+
+          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
+            {mode === 'DIRECT_ONE_TO_ONE' ? '1-on-1 Cinema' : `Group (${participants.length})`}
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold ${qualityBadge.bg} ${qualityBadge.color}`}
+          >
+            <Signal className="h-3 w-3" />
+            <span>{qualityBadge.label}</span>
+          </span>
+
+          {quality === ConnectionQuality.Poor &&
+            networkProfile !== 'LOW_BANDWIDTH' &&
+            networkProfile !== 'AUDIO_ONLY' && (
+              <button
+                type="button"
+                onClick={() => onSelectNetworkProfile('LOW_BANDWIDTH')}
+                className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/30"
+              >
+                <Wifi className="h-3 w-3" />
+                <span>Switch to Low Data Mode</span>
+              </button>
+            )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Simultaneous multi-call tabs */}
+          {activeCalls.length > 1 && onSwitchCall && (
+            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5">
+              {activeCalls.map((call) => {
+                const active = call.sessionId === currentSessionId;
+                return (
+                  <button
+                    key={call.sessionId}
+                    type="button"
+                    onClick={() => onSwitchCall(call.sessionId)}
+                    className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                      active
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {call.title} {call.isOnHold && !active ? '(Hold)' : ''}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Bandwidth Quality Selector */}
+          <label className="sr-only" htmlFor="circle-call-network-profile">
+            Call Network Quality
+          </label>
+          <select
+            id="circle-call-network-profile"
+            value={networkProfile}
+            onChange={(e) => onSelectNetworkProfile(e.target.value as CallNetworkProfile)}
+            className="rounded-lg border border-white/15 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-100 outline-none focus:border-indigo-400"
+          >
+            {NETWORK_PROFILE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
+
+          {mode === 'DIRECT_ONE_TO_ONE' && (
+            <button
+              type="button"
+              onClick={() => setForceGrid((v) => !v)}
+              className="rounded-lg border border-white/15 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+            >
+              {forceGrid ? 'Cinema' : 'Grid'}
+            </button>
+          )}
+
+          {onToggleHold && (
+            <button
+              type="button"
+              onClick={onToggleHold}
+              title={isOnHold ? 'Resume call' : 'Put call on hold'}
+              aria-label={isOnHold ? 'Resume call' : 'Put call on hold'}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                isOnHold
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'border border-white/15 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              {isOnHold ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+              <span className="hidden sm:inline">{isOnHold ? 'Resume' : 'Hold'}</span>
+            </button>
+          )}
+
+          {onMinimize && (
+            <button
+              type="button"
+              onClick={onMinimize}
+              title="Minimize to corner"
+              aria-label="Minimize call"
+              className="rounded-lg border border-white/15 p-1.5 text-slate-200 hover:bg-white/10"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onLeaveDevice}
+            title="Leave call on this device"
+            className="rounded-lg bg-rose-600/90 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-600"
+          >
+            Leave
+          </button>
+
+          {onEndForAll && (
+            <button
+              type="button"
+              onClick={onEndForAll}
+              title="End call for everyone"
+              className="rounded-lg border border-rose-400/40 bg-rose-950/60 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-900"
+            >
+              End All
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* On-Hold Overlay Banner */}
+      {isOnHold && (
+        <div className="z-20 flex items-center justify-between bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950">
+          <span>This call is currently on hold (microphone &amp; camera paused).</span>
+          {onToggleHold && (
+            <button
+              type="button"
+              onClick={onToggleHold}
+              className="rounded-md bg-slate-950 px-2.5 py-0.5 text-[11px] text-white"
+            >
+              Resume Call
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Stage Area: 1-on-1 Cinema vs Group VideoConference */}
+      {isCinemaOneOnOne ? (
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center bg-slate-950 p-3 sm:p-5">
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-slate-900 via-indigo-950/50 to-slate-950">
+            {mainTrack && isTrackReference(mainTrack) ? (
+              <VideoTrack
+                trackRef={mainTrack}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-3 text-center">
+                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-3xl font-bold shadow-xl ring-4 ring-white/10">
+                  {getInitials(
+                    swapped
+                      ? localParticipant.name || 'You'
+                      : remoteParticipant?.name || callTitle,
+                  )}
+                </div>
+                <p className="text-sm font-semibold text-white">
+                  {swapped
+                    ? 'Your camera is off'
+                    : remoteParticipant
+                      ? `${remoteParticipant.name || callTitle} · Audio active`
+                      : `Waiting for ${callTitle} to join…`}
+                </p>
+              </div>
+            )}
+
+            {/* Draggable / Swappable Self PiP Window */}
+            <button
+              type="button"
+              onClick={() => setSwapped((v) => !v)}
+              title="Swap main and PiP view"
+              aria-label="Swap 1-on-1 video view"
+              className="group absolute bottom-4 right-4 z-10 h-28 w-40 overflow-hidden rounded-2xl border-2 border-white/40 bg-slate-900 shadow-2xl transition hover:scale-[1.03] hover:border-indigo-400 sm:h-36 sm:w-52"
+            >
+              {pipTrack && isTrackReference(pipTrack) ? (
+                <VideoTrack
+                  trackRef={pipTrack}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-800 text-[11px] font-medium text-slate-300">
+                  <span>{swapped ? remoteParticipant?.name || 'Peer' : 'You'}</span>
+                  <span className="text-[10px] text-slate-400">Camera off</span>
+                </div>
+              )}
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/70 px-2 py-1 text-[10px]">
+                <span>{swapped ? remoteParticipant?.name || 'Peer' : 'You'}</span>
+                <ArrowLeftRight className="h-3 w-3 text-indigo-300" />
+              </div>
+            </button>
+          </div>
+
+          {/* 1-on-1 Dock */}
+          <div className="mt-3 flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+              aria-label={isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+                isMicrophoneEnabled
+                  ? 'bg-slate-800 text-white hover:bg-slate-700'
+                  : 'bg-rose-600 text-white hover:bg-rose-500'
+              }`}
+            >
+              {isMicrophoneEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}
+              aria-label={isCameraEnabled ? 'Turn off camera' : 'Turn on camera'}
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+                isCameraEnabled
+                  ? 'bg-slate-800 text-white hover:bg-slate-700'
+                  : 'bg-rose-600 text-white hover:bg-rose-500'
+              }`}
+            >
+              {isCameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
+              aria-label={isScreenShareEnabled ? 'Stop screen share' : 'Share screen'}
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+                isScreenShareEnabled
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-800 text-white hover:bg-slate-700'
+              }`}
+            >
+              <Monitor className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onLeaveDevice}
+              aria-label="Leave call"
+              className="flex h-11 items-center gap-2 rounded-2xl bg-rose-600 px-5 text-xs font-semibold text-white hover:bg-rose-500"
+            >
+              <PhoneOff className="h-4 w-4" />
+              <span>End</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <VideoConference />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function LiveKitVideoCall({
   roomName,
+  channelId,
+  sessionId,
+  callTitle = 'Campus Call',
+  mode = 'GROUP_CALL',
+  isVideo = true,
+  initialNetworkProfile = 'AUTO',
+  isOnHold = false,
+  activeCalls = [],
   currentUser,
+  onSwitchCall,
+  onToggleHold,
+  onChangeNetworkProfile,
+  onTransferHere,
+  onMinimize,
+  onLeaveDevice,
+  onEndForAll,
   onDisconnect,
 }: LiveKitVideoCallProps) {
   const [token, setToken] = useState<string>('');
+  const [serverUrl, setServerUrl] = useState<string>(
+    process.env.NEXT_PUBLIC_LIVEKIT_URL ||
+      'wss://northstar-workspace-1d4bpd9g.livekit.cloud',
+  );
   const [tokenError, setTokenError] = useState(false);
   const [canEnableVideo, setCanEnableVideo] = useState(false);
   const [isMediaReady, setIsMediaReady] = useState(false);
+  const [networkProfile, setNetworkProfile] = useState<CallNetworkProfile>(
+    initialNetworkProfile,
+  );
+  const [retryNonce, setRetryNonce] = useState(0);
 
-  const liveKitUrl =
-    process.env.NEXT_PUBLIC_LIVEKIT_URL ||
-    'wss://northstar-workspace-1d4bpd9g.livekit.cloud';
+  const deviceKey = useMemo(() => getOrCreateWebDeviceKey(), []);
+  const roomOptions = useMemo(
+    () => buildAdaptiveRoomOptions(networkProfile),
+    [networkProfile],
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -37,22 +616,21 @@ export function LiveKitVideoCall({
       setToken('');
       setIsMediaReady(false);
 
-      // 1. Probe camera access to prevent the Windows "Device in use" hardware crash
+      // Probe camera access only if video is requested and not in AUDIO_ONLY mode
       let cameraAvailable = false;
-      try {
-        const testStream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-        });
-        // Release the test stream immediately so LiveKit can capture the sensor
-        testStream.getTracks().forEach((track) => track.stop());
-        cameraAvailable = true;
-      } catch (err: unknown) {
-        const error = err as Error;
-        console.warn(
-          '[LiveKit] Camera busy or unavailable, falling back to audio-only mode:',
-          error.name || error.message
-        );
-        cameraAvailable = false;
+      if (isVideo && networkProfile !== 'AUDIO_ONLY') {
+        try {
+          const testStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          testStream.getTracks().forEach((track) => track.stop());
+          cameraAvailable = true;
+        } catch (err: unknown) {
+          const error = err as Error;
+          console.warn(
+            '[LiveKit] Camera unavailable, entering with audio-only publishing:',
+            error.name || error.message,
+          );
+          cameraAvailable = false;
+        }
       }
 
       if (isMounted) {
@@ -60,8 +638,27 @@ export function LiveKitVideoCall({
         setIsMediaReady(true);
       }
 
-      // 2. Pass actual user ID and name so video tiles don't default to "Campus Peer"
-      const userId = currentUser?.id || `user_${Math.random().toString(36).substring(2, 8)}`;
+      try {
+        // Prefer Circle Phase 2 adaptive cross-device call token endpoint
+        if (channelId) {
+          const res = await circleApi.getCallToken(channelId, {
+            deviceKey,
+            platform: 'WEB',
+            networkProfile,
+          });
+          if (isMounted && res?.token) {
+            if (res.serverUrl) setServerUrl(res.serverUrl);
+            setToken(res.token);
+            return;
+          }
+        }
+      } catch {
+        // Fall through cleanly to legacy token endpoint if needed
+      }
+
+      const fallbackIdentity = currentUser?.id
+        ? `${currentUser.id}::${deviceKey}`
+        : deviceKey;
       const username =
         currentUser?.fullName ||
         currentUser?.email?.split('@')[0] ||
@@ -73,7 +670,8 @@ export function LiveKitVideoCall({
           {
             params: {
               room: roomName,
-              userId,
+              userId: currentUser?.id || fallbackIdentity,
+              deviceKey,
               username,
             },
           },
@@ -97,7 +695,22 @@ export function LiveKitVideoCall({
     return () => {
       isMounted = false;
     };
-  }, [roomName, currentUser?.id, currentUser?.fullName, currentUser?.email]);
+  }, [
+    roomName,
+    channelId,
+    deviceKey,
+    isVideo,
+    networkProfile,
+    currentUser?.id,
+    currentUser?.fullName,
+    currentUser?.email,
+    retryNonce,
+  ]);
+
+  const handleSelectProfile = (next: CallNetworkProfile) => {
+    setNetworkProfile(next);
+    onChangeNetworkProfile?.(next);
+  };
 
   if (tokenError) {
     return (
@@ -106,23 +719,29 @@ export function LiveKitVideoCall({
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
             <span className="text-2xl font-bold">!</span>
           </div>
-          <h3 className="font-semibold text-slate-900">
-            Unable to connect to the call
-          </h3>
+          <h3 className="font-semibold text-slate-900">Unable to connect to the call</h3>
           <p className="mt-2 text-sm text-slate-500">
-            We couldn’t obtain the media connection token. Please try joining
-            the call again.
+            We couldn’t obtain the media connection token. Please try joining the call again.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setTokenError(false);
-              setToken('');
-            }}
-            className="mt-5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 cursor-pointer"
-          >
-            Try again
-          </button>
+          <div className="mt-5 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRetryNonce((n) => n + 1)}
+              className="cursor-pointer rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Try again
+            </button>
+            {onTransferHere && (
+              <button
+                type="button"
+                onClick={onTransferHere}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Transfer here</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -134,50 +753,30 @@ export function LiveKitVideoCall({
         <div className="text-center">
           <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/20">
             <span className="absolute inset-0 animate-ping rounded-2xl bg-indigo-400/20" />
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="relative h-7 w-7"
-              aria-hidden="true"
-            >
-              <rect x="3" y="5" width="18" height="14" rx="3" />
-              <path d="m10 9 5 3-5 3z" />
-            </svg>
+            <Video className="relative h-7 w-7" />
           </div>
 
-          <h3 className="font-semibold text-slate-800">
-            Connecting to your call
-          </h3>
+          <h3 className="font-semibold text-slate-800">Connecting {callTitle}</h3>
           <p className="mt-2 text-xs text-slate-500">
-            Preparing the secure media connection…
+            Negotiating adaptive LiveKit profile ({networkProfile})…
           </p>
-          <div className="mx-auto mt-4 h-1 w-32 overflow-hidden rounded-full bg-indigo-100">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-linear-to-r from-indigo-500 to-fuchsia-500" />
-          </div>
         </div>
       </div>
     );
   }
 
+  const leaveHandler = onLeaveDevice || onDisconnect;
+
   return (
     <div className="relative h-full min-h-64 w-full overflow-hidden rounded-3xl border border-white/70 bg-slate-950 shadow-xl shadow-indigo-950/10">
       <LiveKitRoom
-        video={canEnableVideo}
-        audio={true}
+        video={canEnableVideo && networkProfile !== 'AUDIO_ONLY' && !isOnHold}
+        audio={!isOnHold}
         token={token}
-        serverUrl={liveKitUrl}
+        serverUrl={serverUrl}
         connect={true}
-        options={{
-          adaptiveStream: true,
-          dynacast: true,
-          publishDefaults: {
-            simulcast: false, // Prevents "Element not part of the array" error & reduces latency
-          },
-        }}
+        options={roomOptions}
         onError={(err) => {
-          // Gracefully ignore device locks, permission denials, and user disconnects
           if (
             err.name === 'NotReadableError' ||
             err.name === 'NotAllowedError' ||
@@ -186,7 +785,9 @@ export function LiveKitVideoCall({
             err.message?.includes('Permission denied') ||
             err.message?.includes('Client initiated disconnect')
           ) {
-            console.warn('[LiveKit] Media permission denied or hardware busy. Entering room without auto-publishing.');
+            console.warn(
+              '[LiveKit] Media permission denied or hardware busy. Entering room without auto-publishing.',
+            );
             return;
           }
           console.error('[LiveKit Room Error]', err);
@@ -200,7 +801,20 @@ export function LiveKitVideoCall({
         data-lk-theme="default"
         style={{ height: '100%' }}
       >
-        <VideoConference />
+        <AdaptiveCallStage
+          callTitle={callTitle}
+          mode={mode}
+          networkProfile={networkProfile}
+          onSelectNetworkProfile={handleSelectProfile}
+          isOnHold={isOnHold}
+          activeCalls={activeCalls}
+          currentSessionId={sessionId}
+          onSwitchCall={onSwitchCall}
+          onToggleHold={onToggleHold}
+          onMinimize={onMinimize}
+          onLeaveDevice={leaveHandler}
+          onEndForAll={onEndForAll}
+        />
         <RoomAudioRenderer />
       </LiveKitRoom>
     </div>
