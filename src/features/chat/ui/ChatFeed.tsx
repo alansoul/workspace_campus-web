@@ -29,8 +29,20 @@ import {
   Forward,
   Ban,
   ChevronUp,
+  Clock,
+  Lock,
+  MessageSquare,
 } from 'lucide-react';
-import { Channel, ChatMessage, TypingUser } from '../types/chat.types';
+import {
+  Channel,
+  ChatMessage,
+  ChatThread,
+  EffectiveChannelPermissions,
+  TypingUser,
+} from '../types/chat.types';
+import { circleApi } from '../services/circle.api';
+import { ChannelTypeIcon } from './CommunityWorkbench';
+import { ForumChannelView, ThreadDrawer } from './CommunityThreadForum';
 import {
   isAudioAttachment,
   parseReplyPayload,
@@ -141,6 +153,13 @@ export function ChatFeed({
   const [recordingSec, setRecordingSec] = useState(0);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editInput, setEditInput] = useState('');
+  const [activeThread, setActiveThread] = useState<ChatThread | null>(null);
+  const [threadsPanelOpen, setThreadsPanelOpen] = useState(false);
+  const [channelThreads, setChannelThreads] = useState<ChatThread[]>([]);
+  const [effectivePerms, setEffectivePerms] =
+    useState<EffectiveChannelPermissions | null>(null);
+  const [slowCooldownUntil, setSlowCooldownUntil] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -191,6 +210,84 @@ export function ChatFeed({
       mediaRecorderRef.current?.stream.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  useEffect(() => {
+    const channelId = currentChannel?.id;
+    const isCommunityRoom = Boolean(currentChannel?.communityId);
+    if (!channelId || !isCommunityRoom || typeof circleApi.getEffectiveChannelPermissions !== 'function') {
+      return;
+    }
+    let active = true;
+    circleApi
+      .getEffectiveChannelPermissions(channelId)
+      .then((perms) => {
+        if (active) setEffectivePerms(perms);
+      })
+      .catch(() => {
+        if (active) setEffectivePerms(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentChannel?.id, currentChannel?.communityId]);
+
+  useEffect(() => {
+    if (slowCooldownUntil <= nowMs) return;
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 500);
+    return () => clearInterval(timer);
+  }, [slowCooldownUntil, nowMs]);
+
+  const slowRemainingSec =
+    slowCooldownUntil > nowMs ? Math.ceil((slowCooldownUntil - nowMs) / 1000) : 0;
+
+  const isChannelReadOnly = Boolean(
+    currentChannel &&
+      !isDirect &&
+      ((currentChannel.communityId && effectivePerms && !effectivePerms.canSend) ||
+        (currentChannel.isLocked &&
+          !effectivePerms?.isOwner &&
+          !effectivePerms?.isAdmin &&
+          !effectivePerms?.canManageMessages &&
+          !effectivePerms?.canModerateThreads)),
+  );
+
+  const visibleThread =
+    activeThread && currentChannel && activeThread.channelId === currentChannel.id
+      ? activeThread
+      : null;
+
+  const handleOpenMessageThread = async (msg: ChatMessage) => {
+    if (!currentChannel || typeof circleApi.createThread !== 'function') return;
+    const snippet =
+      parseReplyPayload(msg.content).body.slice(0, 48) ||
+      `${msg.senderName}'s thread`;
+    try {
+      const thread = await circleApi.createThread(currentChannel.id, {
+        title: snippet,
+        parentMessageId: msg.id,
+      });
+      setActiveThread(thread);
+      setThreadsPanelOpen(false);
+    } catch {
+      // Fallback: ignored if permissions forbid thread creation
+    }
+  };
+
+  const handleToggleThreadsList = async () => {
+    if (!currentChannel) return;
+    const nextOpen = !threadsPanelOpen;
+    setThreadsPanelOpen(nextOpen);
+    if (nextOpen && typeof circleApi.listChannelThreads === 'function') {
+      try {
+        const list = await circleApi.listChannelThreads(currentChannel.id);
+        setChannelThreads(list);
+      } catch {
+        setChannelThreads([]);
+      }
+    }
+  };
 
   const visibleMessages = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -299,9 +396,22 @@ export function ChatFeed({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if ((!inputText.trim() && !pendingFile) || isUploading) return;
+    if ((!inputText.trim() && !pendingFile) || isUploading || isChannelReadOnly || slowRemainingSec > 0) {
+      return;
+    }
 
     onSendMessage(inputText.trim(), pendingFile || undefined, replyingTo?.id);
+    if (
+      currentChannel?.slowModeSeconds &&
+      currentChannel.slowModeSeconds > 0 &&
+      !effectivePerms?.isOwner &&
+      !effectivePerms?.isAdmin &&
+      !effectivePerms?.canManageMessages
+    ) {
+      const now = Date.now();
+      setNowMs(now);
+      setSlowCooldownUntil(now + currentChannel.slowModeSeconds * 1000);
+    }
     setDraftOverrides((prev) => ({ ...prev, [channelKey]: '' }));
     onDraftChange?.('', null);
     onTyping?.(false);
@@ -367,24 +477,60 @@ export function ChatFeed({
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-500 text-white shadow-md shadow-indigo-500/20 sm:h-10 sm:w-10">
             {isDirect ? (
               <User className="h-4 w-4 sm:h-5 sm:w-5" />
+            ) : currentChannel?.type ? (
+              <ChannelTypeIcon type={currentChannel.type} className="h-4 w-4 sm:h-5 sm:w-5" />
             ) : (
               <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
             )}
           </div>
 
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-              {isDirect ? friendName : `#${currentChannel?.name || 'hub'}`}
-            </h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                {isDirect ? friendName : `#${currentChannel?.name || 'hub'}`}
+              </h2>
+              {!isDirect && currentChannel?.type && currentChannel.type !== 'TEXT' && (
+                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  {currentChannel.type}
+                </span>
+              )}
+              {currentChannel?.isLocked && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
+                  <Lock className="h-2.5 w-2.5" />
+                  Locked
+                </span>
+              )}
+              {Boolean(currentChannel?.slowModeSeconds && currentChannel.slowModeSeconds > 0) && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  <Clock className="h-2.5 w-2.5" />
+                  {currentChannel?.slowModeSeconds}s
+                </span>
+              )}
+            </div>
             <p className={`mt-0.5 truncate text-[11px] ${mutedText}`}>
               {isDirect
                 ? friendEmail || 'Direct message'
-                : currentChannel?.description || 'Campus discussion'}
+                : currentChannel?.topic || currentChannel?.description || 'Campus discussion'}
             </p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {!isDirect && currentChannel && (
+            <button
+              type="button"
+              onClick={() => void handleToggleThreadsList()}
+              title="Channel threads"
+              aria-label="Channel threads"
+              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                threadsPanelOpen
+                  ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              <MessageSquare className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -523,7 +669,65 @@ export function ChatFeed({
         </div>
       )}
 
-      {/* Messages */}
+      {/* Active channel threads bar */}
+      {threadsPanelOpen && currentChannel && (
+        <div className="border-b border-indigo-200/80 bg-indigo-50/80 px-4 py-2.5 text-xs dark:border-indigo-500/20 dark:bg-indigo-950/30">
+          <div className="mb-1.5 flex items-center justify-between font-bold text-indigo-800 dark:text-indigo-200">
+            <span className="flex items-center gap-1.5">
+              <MessageSquare className="h-3.5 w-3.5" /> Active Threads ({channelThreads.length})
+            </span>
+            <button type="button" onClick={() => setThreadsPanelOpen(false)}>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {channelThreads.length === 0 ? (
+            <p className="text-[11px] text-slate-500">
+              No threads started yet. Hover any message and click Reply in thread.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {channelThreads.map((thr) => (
+                <button
+                  key={thr.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveThread(thr);
+                    setThreadsPanelOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300"
+                >
+                  {thr.isLocked && <Lock className="h-3 w-3 text-rose-500" />}
+                  <span className="truncate max-w-44">{thr.title}</span>
+                  <span className="text-[10px] text-slate-400">({thr.messageCount})</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {currentChannel?.type === 'FORUM' ? (
+            <ForumChannelView
+              channel={currentChannel}
+              currentUserId={currentUserId}
+              onOpenThread={(threadId, fallbackTitle) => {
+                setActiveThread({
+                  id: threadId,
+                  channelId: currentChannel.id,
+                  title: fallbackTitle,
+                  createdById: currentUserId || '',
+                  isArchived: false,
+                  isLocked: false,
+                  messageCount: 0,
+                  createdAt: new Date().toISOString(),
+                });
+              }}
+            />
+          ) : (
+            <>
+              {/* Messages */}
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-5 pt-10 sm:px-5 sm:pb-6 sm:pt-11">
         {hasMoreMessages && !searchTerm && (
           <div className="flex justify-center">
@@ -736,6 +940,17 @@ export function ChatFeed({
                         >
                           <CornerUpLeft className="h-3.5 w-3.5" />
                         </button>
+                        {!isDirect && !msg.isDeleted && (
+                          <button
+                            type="button"
+                            title="Reply in thread"
+                            aria-label="Reply in thread"
+                            onClick={() => void handleOpenMessageThread(msg)}
+                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           title={isPinned ? 'Unpin' : 'Pin message'}
@@ -1160,6 +1375,27 @@ export function ChatFeed({
 
       {/* Message composer */}
       <div className="shrink-0 border-t border-slate-200/80 bg-white/85 p-3 backdrop-blur-xl sm:p-4 dark:border-slate-800 dark:bg-slate-900/90">
+        {(isChannelReadOnly || slowRemainingSec > 0) && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+            {isChannelReadOnly ? (
+              <>
+                <Lock className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                <span>
+                  {currentChannel?.isLocked
+                    ? 'Channel is locked — only moderators can post.'
+                    : currentChannel?.type === 'ANNOUNCEMENT'
+                      ? 'Announcement channel — read-only for members.'
+                      : 'You do not have permission to post in this channel.'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span>Slow mode active — next message available in {slowRemainingSec}s</span>
+              </>
+            )}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit}
           className="relative flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/10 sm:gap-2 sm:px-3 dark:border-slate-700 dark:bg-slate-800"
@@ -1167,7 +1403,7 @@ export function ChatFeed({
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            disabled={isUploading || !currentChannel}
+            disabled={isUploading || !currentChannel || isChannelReadOnly}
             aria-label="Attach a file"
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
               menuOpen ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400'
@@ -1181,24 +1417,28 @@ export function ChatFeed({
             value={inputText}
             onChange={(event) => updateInputText(event.target.value)}
             placeholder={
-              isRecordingVoice
-                ? `Recording voice note (${recordingSec}s)... click stop to send`
-                : !currentChannel
-                  ? 'Select a conversation first...'
-                  : pendingFile
-                    ? 'Add a caption...'
-                    : isDirect
-                      ? `Message ${friendName}...`
-                      : `Message #${currentChannel.name || 'general'}`
+              isChannelReadOnly
+                ? 'Channel is read-only for your role'
+                : slowRemainingSec > 0
+                  ? `Slow mode: wait ${slowRemainingSec}s...`
+                  : isRecordingVoice
+                    ? `Recording voice note (${recordingSec}s)... click stop to send`
+                    : !currentChannel
+                      ? 'Select a conversation first...'
+                      : pendingFile
+                        ? 'Add a caption...'
+                        : isDirect
+                          ? `Message ${friendName}...`
+                          : `Message #${currentChannel.name || 'general'}`
             }
-            disabled={!currentChannel || isUploading || isRecordingVoice}
+            disabled={!currentChannel || isUploading || isRecordingVoice || isChannelReadOnly}
             className="min-w-0 flex-1 bg-transparent py-2 text-xs text-slate-800 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-white"
           />
 
           <button
             type="button"
             onClick={() => setEmojiMenuOpen((v) => !v)}
-            disabled={!currentChannel}
+            disabled={!currentChannel || isChannelReadOnly}
             aria-label="Insert emoji"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
           >
@@ -1208,7 +1448,7 @@ export function ChatFeed({
           <button
             type="button"
             onClick={toggleVoiceRecording}
-            disabled={!currentChannel || isUploading}
+            disabled={!currentChannel || isUploading || isChannelReadOnly}
             aria-label={isRecordingVoice ? 'Stop voice note' : 'Record voice note'}
             title={isRecordingVoice ? 'Stop & send voice note' : 'Record voice note'}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
@@ -1222,13 +1462,34 @@ export function ChatFeed({
 
           <button
             type="submit"
-            disabled={!currentChannel || (!inputText.trim() && !pendingFile) || isUploading}
+            disabled={
+              !currentChannel ||
+              (!inputText.trim() && !pendingFile) ||
+              isUploading ||
+              isChannelReadOnly ||
+              slowRemainingSec > 0
+            }
             aria-label="Send message"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Send className="h-4 w-4" />
           </button>
         </form>
+      </div>
+            </>
+          )}
+        </div>
+        {visibleThread && (
+          <ThreadDrawer
+            thread={visibleThread}
+            canModerate={Boolean(
+              effectivePerms?.isOwner ||
+                effectivePerms?.isAdmin ||
+                effectivePerms?.canModerateThreads,
+            )}
+            onClose={() => setActiveThread(null)}
+          />
+        )}
       </div>
     </main>
   );

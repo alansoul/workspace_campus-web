@@ -6,6 +6,16 @@ import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
 import { CirclePanels } from '../../src/features/chat/ui/CirclePanels';
 import { ChatSidebar } from '../../src/features/chat/ui/ChatSidebar';
 import { ChatFeed } from '../../src/features/chat/ui/ChatFeed';
+import { CommunityWorkbench } from '../../src/features/chat/ui/CommunityWorkbench';
+
+vi.mock('@/lib/socket', () => ({
+  getSocket: () => ({
+    on: vi.fn(),
+    off: vi.fn(),
+    emit: vi.fn(),
+    connected: true,
+  }),
+}));
 import type {
   ActiveCallSession,
   ActiveWebCallEntry,
@@ -62,6 +72,180 @@ vi.mock('../../src/features/chat/services/circle.api', () => ({
       },
     ]),
     unsaveMessage: vi.fn().mockResolvedValue({ removed: true }),
+    listCommunities: vi.fn().mockResolvedValue([
+      {
+        id: 'comm-1',
+        name: 'AI Builders',
+        slug: 'ai-builders-abc123',
+        description: 'Campus ML club',
+        visibility: 'CAMPUS_ONLY',
+        ownerId: 'user-1',
+        isMember: true,
+        memberCount: 14,
+        channelCount: 3,
+        createdAt: '2026-12-02T10:00:00.000Z',
+      },
+    ]),
+    getCommunityDetail: vi.fn().mockResolvedValue({
+      id: 'comm-1',
+      name: 'AI Builders',
+      slug: 'ai-builders-abc123',
+      description: 'Campus ML club',
+      visibility: 'CAMPUS_ONLY',
+      ownerId: 'user-1',
+      isMember: true,
+      memberCount: 14,
+      channelCount: 3,
+      createdAt: '2026-12-02T10:00:00.000Z',
+      myPermissions: {
+        isOwner: true,
+        isAdmin: true,
+        isBanned: false,
+        basePermissions: ['ADMINISTRATOR'],
+        permissions: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'MANAGE_CHANNELS', 'MANAGE_ROLES', 'MANAGE_INVITES', 'ADMINISTRATOR'],
+        appliedOverrideRoleIds: [],
+        canView: true,
+        canSend: true,
+        canCreateThread: true,
+        canSendInThread: true,
+        canManageMessages: true,
+        canManageChannels: true,
+        canManageRoles: true,
+        canModerateMembers: true,
+        canModerateThreads: true,
+      },
+      categories: [{ id: 'cat-1', communityId: 'comm-1', name: 'General', position: 0 }],
+      roles: [
+        { id: 'role-everyone', communityId: 'comm-1', name: '@everyone', color: '#64748B', position: 0, isDefault: true, permissions: ['VIEW_CHANNEL', 'SEND_MESSAGES'] },
+        { id: 'role-mod', communityId: 'comm-1', name: 'Moderator', color: '#059669', position: 50, isDefault: false, permissions: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'MANAGE_MESSAGES'] },
+      ],
+      channels: [
+        { id: 'ch-c1', name: 'general', type: 'TEXT', categoryId: 'cat-1', communityId: 'comm-1', slowModeSeconds: 15, isLocked: false, roleOverrides: [] },
+        { id: 'ch-c2', name: 'papers', type: 'FORUM', categoryId: 'cat-1', communityId: 'comm-1', slowModeSeconds: 0, isLocked: false, roleOverrides: [] },
+      ],
+      members: [
+        { id: 'mem-1', communityId: 'comm-1', userId: 'user-1', displayName: 'Ananya Verma', joinedAt: '2026-12-02T10:00:00.000Z', roleIds: [] },
+      ],
+    }),
+    listInvites: vi.fn().mockResolvedValue([
+      {
+        id: 'inv-1',
+        communityId: 'comm-1',
+        code: 'NSAI2026',
+        createdById: 'user-1',
+        useCount: 2,
+        maxUses: 25,
+        isRevoked: false,
+        createdAt: '2026-12-02T10:00:00.000Z',
+      },
+    ]),
+    createInvite: vi.fn().mockResolvedValue({
+      id: 'inv-2',
+      communityId: 'comm-1',
+      code: 'NEWCODE9',
+      createdById: 'user-1',
+      useCount: 0,
+      maxUses: 25,
+      isRevoked: false,
+      createdAt: '2026-12-02T10:00:00.000Z',
+    }),
+    getEffectiveChannelPermissions: vi.fn().mockResolvedValue({
+      isOwner: false,
+      isAdmin: false,
+      isBanned: false,
+      basePermissions: ['VIEW_CHANNEL', 'SEND_MESSAGES'],
+      permissions: ['VIEW_CHANNEL', 'SEND_MESSAGES'],
+      appliedOverrideRoleIds: ['role-mod'],
+      canView: true,
+      canSend: true,
+      canCreateThread: true,
+      canSendInThread: true,
+      canManageMessages: false,
+      canManageChannels: false,
+      canManageRoles: false,
+      canModerateMembers: false,
+      canModerateThreads: false,
+    }),
+    upsertChannelOverride: vi.fn().mockResolvedValue({
+      channelId: 'ch-c1',
+      roleId: 'role-everyone',
+      allow: ['VIEW_CHANNEL'],
+      deny: [],
+    }),
+    listForumPosts: vi.fn().mockResolvedValue([
+      {
+        id: 'fp-1',
+        channelId: 'ch-forum',
+        authorId: 'peer-2',
+        authorName: 'Aarav Rao',
+        title: 'Benchmarks for distributed KV',
+        content: 'Share latency results here.',
+        tags: ['systems', 'kv'],
+        isPinned: true,
+        isLocked: false,
+        threadId: 'thr-forum-1',
+        replyCount: 1,
+        createdAt: '2026-12-02T10:00:00.000Z',
+      },
+    ]),
+    createForumPost: vi.fn().mockResolvedValue({
+      id: 'fp-2',
+      channelId: 'ch-forum',
+      authorId: 'user-1',
+      authorName: 'Ananya Verma',
+      title: 'Raft log compaction notes',
+      content: 'Testing snapshot streaming.',
+      tags: ['raft'],
+      isPinned: false,
+      isLocked: false,
+      threadId: 'thr-forum-2',
+      replyCount: 0,
+      createdAt: '2026-12-02T11:00:00.000Z',
+    }),
+    createThread: vi.fn().mockResolvedValue({
+      id: 'thr-msg-1',
+      channelId: 'ch-1',
+      parentMessageId: 'm1',
+      title: 'Exam prep notes ready!',
+      createdById: 'user-1',
+      isArchived: false,
+      isLocked: false,
+      messageCount: 1,
+      createdAt: '2026-12-02T10:00:00.000Z',
+    }),
+    getThreadMessages: vi.fn().mockResolvedValue({
+      thread: {
+        id: 'thr-forum-1',
+        channelId: 'ch-forum',
+        title: 'Benchmarks for distributed KV',
+        createdById: 'peer-2',
+        isArchived: false,
+        isLocked: false,
+        messageCount: 1,
+        createdAt: '2026-12-02T10:00:00.000Z',
+      },
+      messages: [
+        {
+          id: 'tm-1',
+          channelId: 'ch-forum',
+          threadId: 'thr-forum-1',
+          senderId: 'peer-2',
+          senderName: 'Aarav Rao',
+          content: 'p99 latency dropped to 4ms.',
+          createdAt: '2026-12-02T10:05:00.000Z',
+        },
+      ],
+    }),
+    sendThreadMessage: vi.fn().mockResolvedValue({
+      id: 'tm-2',
+      channelId: 'ch-forum',
+      threadId: 'thr-forum-1',
+      senderId: 'user-1',
+      senderName: 'Ananya Verma',
+      content: 'Reproduced cleanly on staging!',
+      createdAt: '2026-12-02T10:06:00.000Z',
+    }),
+    listChannelThreads: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -500,5 +684,98 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     await waitFor(() => {
       expect(onForwardMessage).toHaveBeenCalledWith('m1', 'ch-2');
     });
+  });
+
+  it('renders Phase 3 CommunityWorkbench with roles matrix, channel overrides, and invites QR', async () => {
+    const onOpenChannel = vi.fn();
+    render(
+      <CommunityWorkbench
+        channels={[{ id: 'ch-1', name: 'general' }]}
+        currentUserId="user-1"
+        onOpenChannel={onOpenChannel}
+        onOpenCreateChannel={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'AI Builders' })).toBeInTheDocument();
+      expect(screen.getByText('15s')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Roles & Overrides' }));
+    await waitFor(() => {
+      expect(screen.getByText('Channel Override & Conflict Matrix')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Override' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Effective on channel: View Yes/)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invites & QR' }));
+    await waitFor(() => {
+      expect(screen.getByText('NSAI2026')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'QR preview for invite NORTHSTAR:NSAI2026' })).toBeInTheDocument();
+    });
+  });
+
+  it('renders ChatFeed FORUM view with topic creation and slide-over ThreadDrawer', async () => {
+    const forumChannel: Channel = {
+      id: 'ch-forum',
+      name: 'papers',
+      type: 'FORUM',
+      communityId: 'comm-1',
+    };
+
+    const { rerender } = render(
+      <ChatFeed
+        currentChannel={forumChannel}
+        messages={[]}
+        isLoadingMessages={false}
+        currentUserId="user-1"
+        currentUserName="Ananya Verma"
+        onSendMessage={vi.fn()}
+        onUploadFile={vi.fn()}
+        onStartCall={vi.fn()}
+        getInitials={(n) => (n ? n[0] : 'U')}
+        theme="light"
+        onToggleTheme={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Benchmarks for distributed KV')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Discussion' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Thread drawer')).toBeInTheDocument();
+      expect(screen.getByText('p99 latency dropped to 4ms.')).toBeInTheDocument();
+    });
+
+    const lockedChannel: Channel = {
+      id: 'ch-locked',
+      name: 'announcements',
+      type: 'ANNOUNCEMENT',
+      isLocked: true,
+      slowModeSeconds: 15,
+    };
+    rerender(
+      <ChatFeed
+        currentChannel={lockedChannel}
+        messages={[]}
+        isLoadingMessages={false}
+        currentUserId="user-1"
+        currentUserName="Ananya Verma"
+        onSendMessage={vi.fn()}
+        onUploadFile={vi.fn()}
+        onStartCall={vi.fn()}
+        getInitials={(n) => (n ? n[0] : 'U')}
+        theme="light"
+        onToggleTheme={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Locked')).toBeInTheDocument();
+    expect(screen.getByText('Channel is locked — only moderators can post.')).toBeInTheDocument();
   });
 });
