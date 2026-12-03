@@ -44,6 +44,7 @@ import type {
   SavedMessageRecord,
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
+import { CommunityWorkbench } from './CommunityWorkbench';
 
 interface OnlineMember {
   userId: string;
@@ -467,60 +468,12 @@ export function CirclePanels({
 
         {/* COMMUNITIES */}
         {section === 'communities' && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-bold">Campus Communities &amp; Channels</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  All public campus rooms, club hubs, and course channels you belong to.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenCreateChannel}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Create Channel</span>
-              </button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {channels.map((ch) => (
-                <div
-                  key={ch.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 font-semibold">
-                        <Hash className="h-4 w-4 text-indigo-500" />
-                        <span>{ch.name}</span>
-                      </div>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {ch.type || 'TEXT'}
-                      </span>
-                    </div>
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                      {ch.topic || ch.description || 'Active campus communication channel'}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                    <span className="text-xs text-slate-500">
-                      {ch.memberCount !== undefined ? `${ch.memberCount} members` : 'Open room'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onOpenChannel(ch)}
-                      className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                    >
-                      Join conversation →
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <CommunityWorkbench
+            channels={channels}
+            currentUserId={circleMe?.user.id}
+            onOpenChannel={onOpenChannel}
+            onOpenCreateChannel={onOpenCreateChannel}
+          />
         )}
 
         {/* CALLS */}
