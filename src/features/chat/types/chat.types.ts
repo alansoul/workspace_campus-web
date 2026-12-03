@@ -30,15 +30,67 @@ export interface FriendProfile {
   email: string;
 }
 
+export type CircleChannelType =
+  | 'TEXT'
+  | 'ANNOUNCEMENT'
+  | 'FORUM'
+  | 'MEDIA'
+  | 'VOICE'
+  | 'STAGE'
+  | 'EVENT'
+  | 'RESOURCE';
+
+export type CommunityVisibility = 'PUBLIC' | 'CAMPUS_ONLY' | 'PRIVATE';
+
+export type CirclePermission =
+  | 'VIEW_CHANNEL'
+  | 'SEND_MESSAGES'
+  | 'CREATE_THREADS'
+  | 'SEND_IN_THREADS'
+  | 'MANAGE_MESSAGES'
+  | 'MANAGE_CHANNELS'
+  | 'MANAGE_ROLES'
+  | 'KICK_MEMBERS'
+  | 'BAN_MEMBERS'
+  | 'MUTE_MEMBERS'
+  | 'MANAGE_INVITES'
+  | 'MODERATE_THREADS'
+  | 'START_CALLS'
+  | 'SPEAK_IN_STAGE'
+  | 'ADMINISTRATOR';
+
+export interface EffectiveChannelPermissions {
+  isOwner: boolean;
+  isAdmin: boolean;
+  isBanned: boolean;
+  basePermissions: CirclePermission[];
+  permissions: CirclePermission[];
+  appliedOverrideRoleIds: string[];
+  canView: boolean;
+  canSend: boolean;
+  canCreateThread: boolean;
+  canSendInThread: boolean;
+  canManageMessages: boolean;
+  canManageChannels: boolean;
+  canManageRoles: boolean;
+  canModerateMembers: boolean;
+  canModerateThreads: boolean;
+}
+
 export interface Channel {
   id: string;
   name: string;
   description?: string | null;
-  type?: string;
+  type?: CircleChannelType | string;
   topic?: string | null;
   isDirect?: boolean;
   isPrivate?: boolean;
+  isLocked?: boolean;
   slowModeSeconds?: number;
+  communityId?: string | null;
+  categoryId?: string | null;
+  position?: number;
+  effectivePermissions?: EffectiveChannelPermissions | null;
   memberCount?: number;
   isBlocked?: boolean;
   friend?: FriendProfile;
@@ -73,6 +125,7 @@ export interface ChatMessage {
   forwardedFromId?: string | null;
   replyToId?: string | null;
   replyTo?: HydratedReplyTo | null;
+  threadId?: string | null;
   status?: string;
   fileUrl?: string | null;
   fileType?: 'IMAGE' | 'PDF' | 'DOCUMENT' | 'AUDIO' | 'VIDEO' | string | null;
@@ -326,4 +379,111 @@ export interface CampusEventItem {
   category?: string | null;
   eventDate?: string | null;
   createdAt?: string;
+}
+
+export interface CommunityRole {
+  id: string;
+  communityId: string;
+  name: string;
+  color: string;
+  position: number;
+  isDefault: boolean;
+  permissions: CirclePermission[];
+  permissionsJson?: string | null;
+}
+
+export interface CommunityCategory {
+  id: string;
+  communityId: string;
+  name: string;
+  position: number;
+}
+
+export interface ChannelRoleOverride {
+  id?: string;
+  channelId: string;
+  roleId: string;
+  allowJson?: string | null;
+  denyJson?: string | null;
+  allow?: CirclePermission[];
+  deny?: CirclePermission[];
+}
+
+export interface CommunityChannel extends Channel {
+  roleOverrides?: ChannelRoleOverride[];
+}
+
+export interface CommunityMemberItem {
+  id: string;
+  communityId: string;
+  userId: string;
+  nickname?: string | null;
+  mutedUntil?: string | null;
+  joinedAt: string;
+  displayName?: string;
+  email?: string;
+  roleIds: string[];
+}
+
+export interface CommunitySummary {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  iconUrl?: string | null;
+  visibility: CommunityVisibility;
+  universityId?: string | null;
+  ownerId: string;
+  isMember: boolean;
+  memberCount: number;
+  channelCount: number;
+  createdAt: string;
+}
+
+export interface CommunityDetail extends CommunitySummary {
+  myPermissions: EffectiveChannelPermissions | null;
+  categories: CommunityCategory[];
+  roles: CommunityRole[];
+  channels: CommunityChannel[];
+  members: CommunityMemberItem[];
+}
+
+export interface CommunityInvite {
+  id: string;
+  communityId: string;
+  code: string;
+  createdById: string;
+  expiresAt?: string | null;
+  maxUses?: number | null;
+  useCount: number;
+  isRevoked: boolean;
+  createdAt: string;
+}
+
+export interface ChatThread {
+  id: string;
+  channelId: string;
+  parentMessageId?: string | null;
+  title: string;
+  createdById: string;
+  isArchived: boolean;
+  isLocked: boolean;
+  messageCount: number;
+  lastMessageAt?: string | null;
+  createdAt: string;
+}
+
+export interface ForumPost {
+  id: string;
+  channelId: string;
+  authorId: string;
+  authorName: string;
+  title: string;
+  content: string;
+  tags: string[];
+  isPinned: boolean;
+  isLocked: boolean;
+  threadId?: string | null;
+  replyCount: number;
+  createdAt: string;
 }

@@ -7,16 +7,29 @@ import type {
   CallNetworkProfile,
   CallParticipantSummary,
   CampusEventItem,
+  Channel,
+  ChannelRoleOverride,
   ChatMessage,
+  ChatThread,
+  CircleChannelType,
   CircleConversationsResponse,
   CircleCursorMessagesResponse,
   CircleDevice,
   CircleMeResponse,
+  CirclePermission,
   CirclePreferences,
   CirclePresenceStatus,
   CirclePublicProfile,
   CircleSearchMessageHit,
   CircleSearchUser,
+  CommunityCategory,
+  CommunityDetail,
+  CommunityInvite,
+  CommunityRole,
+  CommunitySummary,
+  CommunityVisibility,
+  EffectiveChannelPermissions,
+  ForumPost,
   MessageDraftRecord,
   ReactionSummary,
   SavedMessageRecord,
@@ -420,5 +433,307 @@ export const circleApi = {
     } catch {
       return [];
     }
+  },
+
+  // ---------------------------------------------------------------------------
+  // Phase 3: Communities, Categories, Roles, Overrides, Invites, Moderation, Threads & Forums
+  // ---------------------------------------------------------------------------
+
+  async listCommunities(): Promise<CommunitySummary[]> {
+    const { data } = await axiosInstance.get<CommunitySummary[]>('/circle/communities');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async createCommunity(payload: {
+    name: string;
+    description?: string;
+    visibility?: CommunityVisibility;
+    iconUrl?: string;
+  }): Promise<CommunityDetail> {
+    const { data } = await axiosInstance.post<CommunityDetail>('/circle/communities', payload);
+    return data;
+  },
+
+  async getCommunityDetail(communityId: string): Promise<CommunityDetail> {
+    const { data } = await axiosInstance.get<CommunityDetail>(
+      `/circle/communities/${communityId}`,
+    );
+    return data;
+  },
+
+  async joinCommunity(communityId: string): Promise<CommunityDetail> {
+    const { data } = await axiosInstance.post<CommunityDetail>(
+      `/circle/communities/${communityId}/join`,
+    );
+    return data;
+  },
+
+  async joinByInviteCode(code: string): Promise<CommunityDetail> {
+    const { data } = await axiosInstance.post<CommunityDetail>(
+      `/circle/communities/invites/${encodeURIComponent(code.trim().toUpperCase())}/join`,
+    );
+    return data;
+  },
+
+  async leaveCommunity(communityId: string): Promise<{ left: boolean }> {
+    const { data } = await axiosInstance.post<{ left: boolean }>(
+      `/circle/communities/${communityId}/leave`,
+    );
+    return data;
+  },
+
+  async createCategory(
+    communityId: string,
+    payload: { name: string; position?: number },
+  ): Promise<CommunityCategory> {
+    const { data } = await axiosInstance.post<CommunityCategory>(
+      `/circle/communities/${communityId}/categories`,
+      payload,
+    );
+    return data;
+  },
+
+  async createCommunityChannel(
+    communityId: string,
+    payload: {
+      name: string;
+      description?: string;
+      topic?: string;
+      type?: CircleChannelType;
+      categoryId?: string;
+      isPrivate?: boolean;
+      slowModeSeconds?: number;
+    },
+  ): Promise<Channel> {
+    const { data } = await axiosInstance.post<Channel>(
+      `/circle/communities/${communityId}/channels`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateChannelSettings(
+    channelId: string,
+    payload: {
+      name?: string;
+      topic?: string;
+      type?: CircleChannelType;
+      isPrivate?: boolean;
+      isLocked?: boolean;
+      slowModeSeconds?: number;
+    },
+  ): Promise<Channel> {
+    const { data } = await axiosInstance.patch<Channel>(
+      `/circle/channels/${channelId}/settings`,
+      payload,
+    );
+    return data;
+  },
+
+  async createRole(
+    communityId: string,
+    payload: {
+      name: string;
+      color?: string;
+      position?: number;
+      permissions: CirclePermission[];
+    },
+  ): Promise<CommunityRole> {
+    const { data } = await axiosInstance.post<CommunityRole>(
+      `/circle/communities/${communityId}/roles`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateRole(
+    communityId: string,
+    roleId: string,
+    payload: {
+      name?: string;
+      color?: string;
+      position?: number;
+      permissions?: CirclePermission[];
+    },
+  ): Promise<CommunityRole> {
+    const { data } = await axiosInstance.patch<CommunityRole>(
+      `/circle/communities/${communityId}/roles/${roleId}`,
+      payload,
+    );
+    return data;
+  },
+
+  async assignMemberRoles(
+    communityId: string,
+    targetUserId: string,
+    roleIds: string[],
+  ): Promise<{ memberId: string; targetUserId: string; roleIds: string[] }> {
+    const { data } = await axiosInstance.put<{
+      memberId: string;
+      targetUserId: string;
+      roleIds: string[];
+    }>(`/circle/communities/${communityId}/members/${targetUserId}/roles`, { roleIds });
+    return data;
+  },
+
+  async upsertChannelOverride(
+    channelId: string,
+    roleId: string,
+    payload: { allow: CirclePermission[]; deny: CirclePermission[] },
+  ): Promise<ChannelRoleOverride> {
+    const { data } = await axiosInstance.put<ChannelRoleOverride>(
+      `/circle/channels/${channelId}/overrides/${roleId}`,
+      payload,
+    );
+    return data;
+  },
+
+  async getEffectiveChannelPermissions(
+    channelId: string,
+  ): Promise<EffectiveChannelPermissions> {
+    const { data } = await axiosInstance.get<EffectiveChannelPermissions>(
+      `/circle/channels/${channelId}/effective-permissions`,
+    );
+    return data;
+  },
+
+  async listInvites(communityId: string): Promise<CommunityInvite[]> {
+    const { data } = await axiosInstance.get<CommunityInvite[]>(
+      `/circle/communities/${communityId}/invites`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async createInvite(
+    communityId: string,
+    payload?: { maxUses?: number; expiresInHours?: number },
+  ): Promise<CommunityInvite> {
+    const { data } = await axiosInstance.post<CommunityInvite>(
+      `/circle/communities/${communityId}/invites`,
+      payload || {},
+    );
+    return data;
+  },
+
+  async revokeInvite(
+    communityId: string,
+    inviteId: string,
+  ): Promise<{ revoked: boolean }> {
+    const { data } = await axiosInstance.delete<{ revoked: boolean }>(
+      `/circle/communities/${communityId}/invites/${inviteId}`,
+    );
+    return data;
+  },
+
+  async kickMember(
+    communityId: string,
+    payload: { targetUserId: string; reason?: string },
+  ): Promise<{ kicked: boolean; targetUserId: string }> {
+    const { data } = await axiosInstance.post<{ kicked: boolean; targetUserId: string }>(
+      `/circle/communities/${communityId}/moderate/kick`,
+      payload,
+    );
+    return data;
+  },
+
+  async banMember(
+    communityId: string,
+    payload: { targetUserId: string; reason?: string },
+  ): Promise<unknown> {
+    const { data } = await axiosInstance.post(
+      `/circle/communities/${communityId}/moderate/ban`,
+      payload,
+    );
+    return data;
+  },
+
+  async muteMember(
+    communityId: string,
+    payload: { targetUserId: string; durationMinutes: number },
+  ): Promise<unknown> {
+    const { data } = await axiosInstance.post(
+      `/circle/communities/${communityId}/moderate/mute`,
+      payload,
+    );
+    return data;
+  },
+
+  async listChannelThreads(channelId: string): Promise<ChatThread[]> {
+    const { data } = await axiosInstance.get<ChatThread[]>(
+      `/circle/channels/${channelId}/threads`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async createThread(
+    channelId: string,
+    payload: { title: string; parentMessageId?: string; initialMessage?: string },
+  ): Promise<ChatThread> {
+    const { data } = await axiosInstance.post<ChatThread>(
+      `/circle/channels/${channelId}/threads`,
+      payload,
+    );
+    return data;
+  },
+
+  async getThreadMessages(
+    threadId: string,
+  ): Promise<{ thread: ChatThread; messages: ChatMessage[] }> {
+    const { data } = await axiosInstance.get<{
+      thread: ChatThread;
+      messages: ChatMessage[];
+    }>(`/circle/threads/${threadId}/messages`);
+    return data;
+  },
+
+  async sendThreadMessage(
+    threadId: string,
+    payload: { content: string; clientMessageId?: string },
+  ): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/threads/${threadId}/messages`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateThread(
+    threadId: string,
+    payload: { isLocked?: boolean; isArchived?: boolean },
+  ): Promise<ChatThread> {
+    const { data } = await axiosInstance.patch<ChatThread>(
+      `/circle/threads/${threadId}`,
+      payload,
+    );
+    return data;
+  },
+
+  async listForumPosts(channelId: string): Promise<ForumPost[]> {
+    const { data } = await axiosInstance.get<ForumPost[]>(
+      `/circle/channels/${channelId}/forum-posts`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async createForumPost(
+    channelId: string,
+    payload: { title: string; content: string; tags?: string[] },
+  ): Promise<ForumPost> {
+    const { data } = await axiosInstance.post<ForumPost>(
+      `/circle/channels/${channelId}/forum-posts`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateForumPost(
+    postId: string,
+    payload: { isPinned?: boolean; isLocked?: boolean },
+  ): Promise<ForumPost> {
+    const { data } = await axiosInstance.patch<ForumPost>(
+      `/circle/forum-posts/${postId}`,
+      payload,
+    );
+    return data;
   },
 };

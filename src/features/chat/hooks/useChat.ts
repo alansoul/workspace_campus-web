@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { toast } from 'sonner';
 import { getSocket } from '@/lib/socket';
 import { axiosInstance } from '@/lib/api';
 import { circleApi, generateClientMessageId } from '../services/circle.api';
@@ -178,7 +179,7 @@ export function useChat(activeUser?: {
     socket.emit('joinChannel', channelId);
 
     const onNewMessage = (msg: ChatMessage) => {
-      if (msg.channelId !== channelId) return;
+      if (msg.channelId !== channelId || msg.threadId) return;
       setMessages((prev) => {
         if (
           prev.some(
@@ -411,13 +412,21 @@ export function useChat(activeUser?: {
       socket.emit('circle:typing:stop', { channelId });
 
       if (socket.connected) {
-        socket.emit('circle:message:send', {
-          channelId,
-          content: content.trim(),
-          clientMessageId,
-          ...(replyToId ? { replyToId } : {}),
-          ...attachment,
-        });
+        socket.emit(
+          'circle:message:send',
+          {
+            channelId,
+            content: content.trim(),
+            clientMessageId,
+            ...(replyToId ? { replyToId } : {}),
+            ...attachment,
+          },
+          (ack?: { error?: string }) => {
+            if (ack?.error) {
+              toast.error(ack.error);
+            }
+          },
+        );
       } else {
         try {
           const created = await circleApi.sendMessage(channelId, {
@@ -427,8 +436,16 @@ export function useChat(activeUser?: {
             ...attachment,
           });
           setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
-        } catch (err) {
-          console.error('Failed to send message via REST fallback:', err);
+        } catch (err: unknown) {
+          const apiMsg =
+            typeof err === 'object' &&
+            err !== null &&
+            'response' in err &&
+            typeof (err as { response?: { data?: { message?: string } } }).response?.data
+              ?.message === 'string'
+              ? (err as { response: { data: { message: string } } }).response.data.message
+              : 'Unable to send message right now.';
+          toast.error(apiMsg);
         }
       }
     },
