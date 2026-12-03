@@ -85,18 +85,18 @@ export const PRESENCE_META: Record<
   },
   IN_CALL: {
     label: 'In a Call',
-    dotClass: 'bg-indigo-500',
-    badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   },
   IN_MEETING: {
     label: 'In a Meeting',
-    dotClass: 'bg-sky-500',
-    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    dotClass: 'bg-teal-500',
+    badgeClass: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
   },
   FOCUS: {
     label: 'Focus Mode',
-    dotClass: 'bg-violet-500',
-    badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    dotClass: 'bg-teal-500',
+    badgeClass: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
   },
 };
 
@@ -344,7 +344,7 @@ export function CirclePanels({
           <div className="space-y-6">
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
               <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                <div className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                   <span className={`h-2.5 w-2.5 rounded-full ${statusMeta.dotClass}`} />
                   <span>Northstar Circle · {isConnected ? 'Connected' : 'Connecting…'}</span>
                 </div>
@@ -361,7 +361,7 @@ export function CirclePanels({
                 <button
                   type="button"
                   onClick={() => onNavigate('messages')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
                 >
                   <MessageSquare className="h-4 w-4" />
                   <span>Open Messages</span>
@@ -386,7 +386,7 @@ export function CirclePanels({
                   <button
                     type="button"
                     onClick={onOpenCreateChannel}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>New</span>
@@ -426,7 +426,7 @@ export function CirclePanels({
                   <button
                     type="button"
                     onClick={() => onNavigate('discover')}
-                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                    className="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                   >
                     Browse People
                   </button>
@@ -440,7 +440,7 @@ export function CirclePanels({
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-900"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
                           {(dm.friend?.name || 'P')[0]?.toUpperCase()}
                         </div>
                         <div className="min-w-0">
@@ -489,7 +489,7 @@ export function CirclePanels({
               <div className="flex flex-wrap items-center gap-2">
                 {onChangeDefaultNetworkProfile && (
                   <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-900">
-                    <Wifi className="h-3.5 w-3.5 text-indigo-500" />
+                    <Wifi className="h-3.5 w-3.5 text-emerald-500" />
                     <span>Default Quality</span>
                     <select
                       aria-label="Default Call Network Quality"
@@ -497,7 +497,7 @@ export function CirclePanels({
                       onChange={(e) =>
                         onChangeDefaultNetworkProfile(e.target.value as CallNetworkProfile)
                       }
-                      className="bg-transparent font-semibold text-indigo-600 outline-none dark:text-indigo-300"
+                      className="bg-transparent font-semibold text-emerald-600 outline-none dark:text-emerald-300"
                     >
                       <option value="AUTO">Auto Adaptive</option>
                       <option value="HIGH_HD">High HD (1080p)</option>
@@ -521,8 +521,8 @@ export function CirclePanels({
 
             {/* Active Multi-Calls on This Device */}
             {activeCalls.length > 0 && (
-              <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-500/30 dark:bg-indigo-950/20">
-                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   Active &amp; Held Calls on This Device ({activeCalls.length})
                 </h2>
                 <div className="space-y-2">
@@ -553,7 +553,7 @@ export function CirclePanels({
                           <button
                             type="button"
                             onClick={() => onSwitchCall(call.sessionId)}
-                            className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                            className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                           >
                             Focus
                           </button>
@@ -613,7 +613,7 @@ export function CirclePanels({
                           <button
                             type="button"
                             onClick={() => void onJoinRemoteCall(session)}
-                            className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200"
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
                           >
                             Join Alongside
                           </button>
@@ -662,7 +662,7 @@ export function CirclePanels({
                       type="button"
                       onClick={() => onStartCall(room.id, true, room.friend?.id)}
                       aria-label={`Start video call in ${room.name}`}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
                     >
                       <Video className="h-3.5 w-3.5" />
                       <span>Video</span>
@@ -705,7 +705,7 @@ export function CirclePanels({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-300">
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-300">
                           {item.message.senderName}
                         </span>
                         <span>· {new Date(item.savedAt).toLocaleDateString()}</span>
@@ -721,7 +721,7 @@ export function CirclePanels({
                       <button
                         type="button"
                         onClick={() => onOpenChannelId(item.channelId)}
-                        className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-300"
+                        className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-500/20 dark:text-emerald-300"
                       >
                         Jump to chat
                       </button>
@@ -815,7 +815,7 @@ export function CirclePanels({
                   onChange={(e) => setDiscoverQuery(e.target.value)}
                   placeholder="Search name, @username, email…"
                   aria-label="Search campus peers"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
             </div>
@@ -855,7 +855,7 @@ export function CirclePanels({
                           )}
                         </div>
                         {peer.university?.shortCode && (
-                          <span className="shrink-0 rounded-md bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                          <span className="shrink-0 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
                             {peer.university.shortCode}
                           </span>
                         )}
@@ -871,7 +871,7 @@ export function CirclePanels({
                         <button
                           type="button"
                           onClick={() => onStartDirectByEmail(peer.email)}
-                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                         >
                           Message
                         </button>
@@ -913,7 +913,7 @@ export function CirclePanels({
                 {mediaMessages.map((fileMsg) => (
                   <div key={fileMsg.id} className="flex items-center justify-between gap-3 p-4">
                     <div className="flex min-w-0 items-center gap-3">
-                      <FileText className="h-5 w-5 shrink-0 text-indigo-500" />
+                      <FileText className="h-5 w-5 shrink-0 text-emerald-500" />
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">
                           {fileMsg.fileName || 'Shared Attachment'}
@@ -970,7 +970,7 @@ export function CirclePanels({
                   }
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     preferences?.privateNotificationPreview
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-emerald-600 text-white'
                       : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
@@ -1001,7 +1001,7 @@ export function CirclePanels({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search messages or people…"
                 aria-label="Global Circle search"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
 
@@ -1026,7 +1026,7 @@ export function CirclePanels({
                       className="block w-full rounded-xl border border-slate-200 p-3 text-left transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
                     >
                       <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
                           {hit.channel?.isDirect ? 'Direct Message' : `#${hit.channel?.name || 'channel'}`}
                         </span>
                         <span>{hit.senderName}</span>
@@ -1055,7 +1055,7 @@ export function CirclePanels({
                       <button
                         type="button"
                         onClick={() => onStartDirectByEmail(usr.email)}
-                        className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                        className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         Message
                       </button>
@@ -1084,7 +1084,7 @@ export function CirclePanels({
                   Manage how peers see your availability, active devices, and optional AI tools.
                 </p>
               </div>
-              {circleLoading && <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />}
+              {circleLoading && <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />}
             </div>
 
             {/* Presence & Profile Form */}
@@ -1112,7 +1112,7 @@ export function CirclePanels({
                           onClick={() => onUpdateProfile({ status: st })}
                           className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
                             active
-                              ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                              ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                               : 'border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
                           }`}
                         >
@@ -1138,7 +1138,7 @@ export function CirclePanels({
                     type="text"
                     value={fullNameDraft}
                     onChange={(e) => setFullNameEdit(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
                 <div>
@@ -1154,7 +1154,7 @@ export function CirclePanels({
                     placeholder="e.g. Studying in library"
                     value={customStatusDraft}
                     onChange={(e) => setCustomStatusEdit(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
               </div>
@@ -1171,7 +1171,7 @@ export function CirclePanels({
                   rows={2}
                   value={bioDraft}
                   onChange={(e) => setBioEdit(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
 
@@ -1179,7 +1179,7 @@ export function CirclePanels({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>Save Profile</span>
@@ -1190,7 +1190,7 @@ export function CirclePanels({
             {/* Privacy & AI Consent */}
             <div className="space-y-4 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <Shield className="h-4 w-4 text-indigo-500" />
+                <Shield className="h-4 w-4 text-emerald-500" />
                 <span>Privacy &amp; Explicit AI Consent</span>
               </div>
 
@@ -1254,7 +1254,7 @@ export function CirclePanels({
                   className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
                 >
                   <span>Send Read Receipts</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {preferences?.readReceiptsEnabled !== false ? 'On' : 'Off'}
                   </span>
                 </button>
@@ -1269,7 +1269,7 @@ export function CirclePanels({
                   className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
                 >
                   <span>Share Typing Indicators</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {preferences?.typingIndicatorsEnabled !== false ? 'On' : 'Off'}
                   </span>
                 </button>
@@ -1281,10 +1281,10 @@ export function CirclePanels({
                   className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-violet-500" />
+                    <Sparkles className="h-3.5 w-3.5 text-teal-500" />
                     <span>Opt-in AI Assist</span>
                   </span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {preferences?.aiAssistEnabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </button>
@@ -1299,7 +1299,7 @@ export function CirclePanels({
                   className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-xs font-medium dark:border-slate-700"
                 >
                   <span>Voice Note Transcription (Opt-in)</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {preferences?.voiceTranscriptionEnabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </button>
@@ -1310,7 +1310,7 @@ export function CirclePanels({
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="space-y-3 rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
                 <div className="flex items-center gap-2 text-sm font-semibold">
-                  <Laptop className="h-4 w-4 text-indigo-500" />
+                  <Laptop className="h-4 w-4 text-emerald-500" />
                   <span>Connected Devices ({devices.length})</span>
                 </div>
                 <div className="space-y-2">

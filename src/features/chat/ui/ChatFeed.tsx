@@ -47,13 +47,13 @@ import {
   isAudioAttachment,
   parseReplyPayload,
 } from '../utils/messageFormat';
+import { EmojiPickerPopover } from './EmojiPickerPopover';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   'https://workspace-campus-api.onrender.com';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👏'];
-const COMPOSER_EMOJIS = ['😀', '🙌', '🔥', '🚀', '❤️', '💡', '🎉', '👍', '📚', '💻'];
 
 type ChatTheme = 'light' | 'dark';
 
@@ -101,6 +101,8 @@ interface ChatFeedProps {
   theme: ChatTheme;
   onToggleTheme: () => void;
   onOpenMobileSidebar?: () => void;
+  onOpenAddFriend?: () => void;
+  onOpenCreateChannel?: () => void;
 }
 
 export function ChatFeed({
@@ -132,10 +134,13 @@ export function ChatFeed({
   theme,
   onToggleTheme,
   onOpenMobileSidebar,
+  onOpenAddFriend,
+  onOpenCreateChannel,
 }: ChatFeedProps) {
   const [draftOverrides, setDraftOverrides] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
+  const [reactionPickerMessageId, setReactionPickerMessageId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [pinnedOpen, setPinnedOpen] = useState(false);
@@ -447,10 +452,10 @@ export function ChatFeed({
   };
 
   const isDark = theme === 'dark';
-  const mutedText = 'text-slate-500 dark:text-slate-400';
+  const mutedText = 'text-[#54656F] dark:text-[#8696A0]';
 
   return (
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-linear-to-br from-blue-50 via-white to-violet-50 text-slate-800 transition-colors duration-200 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 dark:text-slate-100">
+    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#EFEAE2] text-[#111B21] transition-colors duration-200 dark:bg-[#0B141A] dark:text-[#E9EDEF]">
       <input
         type="file"
         ref={fileInputRef}
@@ -461,20 +466,20 @@ export function ChatFeed({
       />
 
       {/* Conversation header */}
-      <header className="relative z-10 flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/85 px-3 backdrop-blur-xl sm:px-5 dark:border-slate-800 dark:bg-slate-900/85">
+      <header className="relative z-10 flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-[#DFDBD2] bg-[#F0F2F5] px-3 sm:px-5 dark:border-[#2A3942] dark:bg-[#202C33]">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           {onOpenMobileSidebar && (
             <button
               type="button"
               onClick={onOpenMobileSidebar}
               aria-label="Open channels sidebar"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 md:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DFDBD2] bg-white text-[#54656F] md:hidden dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#AEBAC1]"
             >
               <Menu className="h-4 w-4" />
             </button>
           )}
 
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-500 text-white shadow-md shadow-indigo-500/20 sm:h-10 sm:w-10">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008069] text-white shadow-2xs dark:bg-[#00A884] dark:text-[#0B141A]">
             {isDirect ? (
               <User className="h-4 w-4 sm:h-5 sm:w-5" />
             ) : currentChannel?.type ? (
@@ -486,11 +491,11 @@ export function ChatFeed({
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h2 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="truncate text-sm font-bold tracking-tight text-[#111B21] dark:text-[#E9EDEF]">
                 {isDirect ? friendName : `#${currentChannel?.name || 'hub'}`}
               </h2>
               {!isDirect && currentChannel?.type && currentChannel.type !== 'TEXT' && (
-                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <span className="rounded-md bg-[#D9FDD3] px-1.5 py-0.5 text-[10px] font-semibold text-[#008069] dark:bg-[#005C4B] dark:text-[#D9FDD3]">
                   {currentChannel.type}
                 </span>
               )}
@@ -522,10 +527,10 @@ export function ChatFeed({
               onClick={() => void handleToggleThreadsList()}
               title="Channel threads"
               aria-label="Channel threads"
-              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition ${
                 threadsPanelOpen
-                  ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  ? 'border-[#008069] bg-[#D9FDD3] text-[#008069] dark:border-[#00A884] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                  : 'border-transparent bg-white/80 text-[#54656F] hover:bg-white hover:text-[#008069] dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#111B21]'
               }`}
             >
               <MessageSquare className="h-4 w-4" />
@@ -539,10 +544,10 @@ export function ChatFeed({
             }}
             title="Search in conversation"
             aria-label="Search in conversation"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition ${
               searchOpen
-                ? 'border-indigo-500 bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                ? 'border-[#008069] bg-[#D9FDD3] text-[#008069] dark:border-[#00A884] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                : 'border-transparent bg-white/80 text-[#54656F] hover:bg-white hover:text-[#008069] dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#111B21]'
             }`}
           >
             <Search className="h-4 w-4" />
@@ -553,10 +558,10 @@ export function ChatFeed({
             onClick={() => setPinnedOpen((v) => !v)}
             title="Pinned messages"
             aria-label="Pinned messages"
-            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+            className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition ${
               pinnedOpen
                 ? 'border-amber-400 bg-amber-50 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                : 'border-transparent bg-white/80 text-[#54656F] hover:bg-white hover:text-[#008069] dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#111B21]'
             }`}
           >
             <Pin className="h-4 w-4" />
@@ -572,7 +577,7 @@ export function ChatFeed({
             onClick={onToggleTheme}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/80 text-[#54656F] transition hover:bg-white hover:text-[#008069] dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#111B21]"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -583,7 +588,7 @@ export function ChatFeed({
             title="Audio call"
             aria-label="Start audio call"
             disabled={!currentChannel}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/80 text-[#54656F] transition hover:bg-[#D9FDD3] hover:text-[#008069] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#005C4B] dark:hover:text-[#D9FDD3]"
           >
             <Volume2 className="h-4 w-4" />
           </button>
@@ -594,7 +599,7 @@ export function ChatFeed({
             title="Video call"
             aria-label="Start video call"
             disabled={!currentChannel}
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-3 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3.5"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#008069] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#017561] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#00A884] dark:text-[#0B141A]"
           >
             <Video className="h-4 w-4" />
             <span className="hidden sm:inline">Call</span>
@@ -647,10 +652,10 @@ export function ChatFeed({
               {channelPins.map((pin) => (
                 <div
                   key={pin.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-1.5 dark:bg-slate-900/70"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-1.5 dark:bg-[#202C33]"
                 >
                   <div className="min-w-0 truncate">
-                    <span className="font-semibold text-indigo-600 dark:text-indigo-300">
+                    <span className="font-semibold text-[#008069] dark:text-[#00A884]">
                       {pin.senderName}:{' '}
                     </span>
                     <span>{parseReplyPayload(pin.content).body}</span>
@@ -671,8 +676,8 @@ export function ChatFeed({
 
       {/* Active channel threads bar */}
       {threadsPanelOpen && currentChannel && (
-        <div className="border-b border-indigo-200/80 bg-indigo-50/80 px-4 py-2.5 text-xs dark:border-indigo-500/20 dark:bg-indigo-950/30">
-          <div className="mb-1.5 flex items-center justify-between font-bold text-indigo-800 dark:text-indigo-200">
+        <div className="border-b border-[#D9E8DE] bg-[#F4FBF7] px-4 py-2.5 text-xs dark:border-[#2A3942] dark:bg-[#182229]">
+          <div className="mb-1.5 flex items-center justify-between font-bold text-[#008069] dark:text-[#00A884]">
             <span className="flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5" /> Active Threads ({channelThreads.length})
             </span>
@@ -681,7 +686,7 @@ export function ChatFeed({
             </button>
           </div>
           {channelThreads.length === 0 ? (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#54656F] dark:text-[#8696A0]">
               No threads started yet. Hover any message and click Reply in thread.
             </p>
           ) : (
@@ -694,11 +699,11 @@ export function ChatFeed({
                     setActiveThread(thr);
                     setThreadsPanelOpen(false);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#C5EFC0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#008069] hover:bg-[#E7FCEB] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]"
                 >
                   {thr.isLocked && <Lock className="h-3 w-3 text-rose-500" />}
-                  <span className="truncate max-w-44">{thr.title}</span>
-                  <span className="text-[10px] text-slate-400">({thr.messageCount})</span>
+                  <span className="max-w-44 truncate">{thr.title}</span>
+                  <span className="text-[10px] text-[#667781]">({thr.messageCount})</span>
                 </button>
               ))}
             </div>
@@ -728,14 +733,14 @@ export function ChatFeed({
           ) : (
             <>
               {/* Messages */}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-5 pt-10 sm:px-5 sm:pb-6 sm:pt-11">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-5 pt-6 sm:px-5 sm:pb-6">
         {hasMoreMessages && !searchTerm && (
           <div className="flex justify-center">
             <button
               type="button"
               onClick={onLoadOlder}
               disabled={isLoadingOlder}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDBD2] bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-[#3B4A54] shadow-2xs transition hover:border-[#008069] hover:text-[#008069] disabled:opacity-50 dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]"
             >
               {isLoadingOlder ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -749,29 +754,52 @@ export function ChatFeed({
 
         {isLoadingMessages ? (
           <div className="flex flex-1 items-center justify-center">
-            <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-xs text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#DFDBD2] bg-white/90 px-4 py-3 text-xs text-[#54656F] shadow-sm dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#AEBAC1]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#008069]" />
               Loading messages...
             </div>
           </div>
         ) : !currentChannel ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-linear-to-br from-indigo-100 to-violet-100 text-indigo-600 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-300">
-              <Sparkles className="h-7 w-7" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
-              Your campus conversations
+            <h3 className="text-lg font-bold text-[#111B21] dark:text-[#E9EDEF]">
+              Welcome to Northstar Circle
             </h3>
-            <p className={`mt-1 max-w-xs text-xs leading-5 ${mutedText}`}>
-              Select a channel or direct message to start chatting.
+            <p className={`mt-1 max-w-sm text-xs leading-5 ${mutedText}`}>
+              Select a conversation on the left or jump straight into an action below.
             </p>
+            <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {onOpenAddFriend && (
+                <button
+                  type="button"
+                  onClick={onOpenAddFriend}
+                  className="group flex cursor-pointer flex-col items-center gap-2 text-xs font-medium text-[#3B4A54] dark:text-[#D1D7DB]"
+                >
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DFDBD2] bg-white text-[#008069] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]">
+                    <User className="h-5 w-5" />
+                  </span>
+                  <span>Add contact</span>
+                </button>
+              )}
+              {onOpenCreateChannel && (
+                <button
+                  type="button"
+                  onClick={onOpenCreateChannel}
+                  className="group flex cursor-pointer flex-col items-center gap-2 text-xs font-medium text-[#3B4A54] dark:text-[#D1D7DB]"
+                >
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DFDBD2] bg-white text-[#008069] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]">
+                    <Hash className="h-5 w-5" />
+                  </span>
+                  <span>New channel</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : visibleMessages.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-linear-to-br from-indigo-100 to-violet-100 text-indigo-600 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-300">
-              {isDirect ? <User className="h-7 w-7" /> : <Hash className="h-7 w-7" />}
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#D9FDD3] text-[#008069] dark:bg-[#005C4B] dark:text-[#D9FDD3]">
+              {isDirect ? <User className="h-6 w-6" /> : <Hash className="h-6 w-6" />}
             </div>
-            <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="mt-4 text-base font-bold text-[#111B21] dark:text-[#E9EDEF]">
               {searchTerm
                 ? 'No matching messages found'
                 : isDirect
@@ -781,8 +809,45 @@ export function ChatFeed({
             <p className={`mt-1 max-w-xs text-xs leading-5 ${mutedText}`}>
               {searchTerm
                 ? 'Try another search keyword.'
-                : 'Send a message, record a voice note, react, or share files.'}
+                : 'Send a document, add a contact, create a channel, or start a call.'}
             </p>
+            {!searchTerm && (
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => openFilePicker('.pdf,.doc,.docx,.txt,application/pdf')}
+                  disabled={isChannelReadOnly}
+                  className="group flex cursor-pointer flex-col items-center gap-2 text-xs font-medium text-[#3B4A54] disabled:opacity-40 dark:text-[#D1D7DB]"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DFDBD2] bg-white text-[#008069] shadow-2xs transition group-hover:-translate-y-0.5 group-hover:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]">
+                    <FileText className="h-5 w-5" />
+                  </span>
+                  <span>Send document</span>
+                </button>
+                {onOpenAddFriend && (
+                  <button
+                    type="button"
+                    onClick={onOpenAddFriend}
+                    className="group flex cursor-pointer flex-col items-center gap-2 text-xs font-medium text-[#3B4A54] dark:text-[#D1D7DB]"
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DFDBD2] bg-white text-[#008069] shadow-2xs transition group-hover:-translate-y-0.5 group-hover:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]">
+                      <User className="h-5 w-5" />
+                    </span>
+                    <span>Add contact</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onStartCall(true)}
+                  className="group flex cursor-pointer flex-col items-center gap-2 text-xs font-medium text-[#3B4A54] dark:text-[#D1D7DB]"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DFDBD2] bg-white text-[#008069] shadow-2xs transition group-hover:-translate-y-0.5 group-hover:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]">
+                    <Video className="h-5 w-5" />
+                  </span>
+                  <span>Video call</span>
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           visibleMessages.map((msg, msgIndex) => {
@@ -842,7 +907,7 @@ export function ChatFeed({
                   }`}
                 >
                 {!isMe && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-violet-600 text-[11px] font-bold uppercase text-white shadow-sm">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#008069] text-[11px] font-bold uppercase text-white shadow-2xs dark:bg-[#00A884] dark:text-[#0B141A]">
                     {getInitials(msg.senderName)}
                   </div>
                 )}
@@ -854,17 +919,17 @@ export function ChatFeed({
                 >
                   {!isMe && (
                     <div className="mb-1 flex items-baseline gap-2 px-1">
-                      <span className="max-w-50 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <span className="max-w-50 truncate text-xs font-semibold text-[#008069] dark:text-[#00A884]">
                         {msg.senderName}
                       </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                      <span className="text-[10px] text-[#667781] dark:text-[#8696A0]">
                         {new Date(msg.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
                       {msg.isEdited && (
-                        <span className="text-[9px] italic text-slate-400 dark:text-slate-500">
+                        <span className="text-[9px] italic text-[#667781] dark:text-[#8696A0]">
                           (edited)
                         </span>
                       )}
@@ -872,7 +937,7 @@ export function ChatFeed({
                   )}
 
                   {msg.isDeleted ? (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/80 px-3 py-1 text-[11px] italic text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDBD2] bg-white/80 px-3 py-1 text-[11px] italic text-[#667781] dark:border-[#2A3942] dark:bg-[#202C33]/80 dark:text-[#8696A0]">
                       <Ban className="h-3 w-3 shrink-0" />
                       <span>This message was deleted</span>
                     </div>
@@ -885,26 +950,26 @@ export function ChatFeed({
                         }
                         setEditingMessageId(null);
                       }}
-                      className="flex w-full flex-col gap-1.5 rounded-2xl border border-indigo-400 bg-white p-2 shadow-md dark:border-indigo-500 dark:bg-slate-900"
+                      className="flex w-full flex-col gap-1.5 rounded-2xl border border-[#008069] bg-white p-2 shadow-md dark:border-[#00A884] dark:bg-[#202C33]"
                     >
                       <input
                         type="text"
                         value={editInput}
                         onChange={(e) => setEditInput(e.target.value)}
-                        className="w-full bg-transparent px-2 py-1 text-xs text-slate-800 outline-none dark:text-white"
+                        className="w-full bg-transparent px-2 py-1 text-xs text-[#111B21] outline-none dark:text-[#E9EDEF]"
                         autoFocus
                       />
                       <div className="flex items-center justify-end gap-1.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => setEditingMessageId(null)}
-                          className="px-2 py-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                          className="px-2 py-0.5 text-[#667781] hover:text-[#111B21] dark:hover:text-[#E9EDEF]"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="rounded-lg bg-indigo-600 px-3 py-1 font-semibold text-white hover:bg-indigo-700"
+                          className="rounded-lg bg-[#008069] px-3 py-1 font-semibold text-white hover:bg-[#017561]"
                         >
                           Save
                         </button>
@@ -918,25 +983,38 @@ export function ChatFeed({
                           isMe ? 'right-0' : 'left-0'
                         }`}
                       >
-                        <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 px-1.5 py-0.5 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+                        <div className="flex items-center gap-0.5 rounded-full border border-[#DFDBD2] bg-white/95 px-2 py-0.5 shadow-lg backdrop-blur-md dark:border-[#2A3942] dark:bg-[#202C33]/95">
                         {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
                           <button
                             key={emoji}
                             type="button"
                             onClick={() => onToggleReaction?.(msg.id, emoji)}
                             aria-label={`React with ${emoji}`}
-                            className="rounded-md px-1 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="cursor-pointer rounded-full px-1 py-0.5 text-xs transition hover:scale-110 hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
                           >
                             {emoji}
                           </button>
                         ))}
-                        <div className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+                        <button
+                          type="button"
+                          title="More reactions"
+                          aria-label="More reactions"
+                          onClick={() =>
+                            setReactionPickerMessageId((prev) =>
+                              prev === msg.id ? null : msg.id,
+                            )
+                          }
+                          className="cursor-pointer rounded-full p-1 text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
+                        >
+                          <Smile className="h-3.5 w-3.5" />
+                        </button>
+                        <div className="mx-0.5 h-3.5 w-px bg-[#DFDBD2] dark:bg-[#2A3942]" />
                         <button
                           type="button"
                           title="Reply"
                           aria-label="Reply to message"
                           onClick={() => setReplyingTo(msg)}
-                          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                          className="cursor-pointer rounded-full p-1 text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                         >
                           <CornerUpLeft className="h-3.5 w-3.5" />
                         </button>
@@ -946,7 +1024,7 @@ export function ChatFeed({
                             title="Reply in thread"
                             aria-label="Reply in thread"
                             onClick={() => void handleOpenMessageThread(msg)}
-                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                            className="cursor-pointer rounded-full p-1 text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
                           </button>
@@ -956,8 +1034,8 @@ export function ChatFeed({
                           title={isPinned ? 'Unpin' : 'Pin message'}
                           aria-label={isPinned ? 'Unpin message' : 'Pin message'}
                           onClick={() => onTogglePin?.(msg.id, isPinned)}
-                          className={`rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
-                            isPinned ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                          className={`cursor-pointer rounded-full p-1 hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942] ${
+                            isPinned ? 'text-amber-500' : 'text-[#54656F] hover:text-amber-500 dark:text-[#AEBAC1]'
                           }`}
                         >
                           <Pin className="h-3.5 w-3.5" />
@@ -967,8 +1045,8 @@ export function ChatFeed({
                           title={isSaved ? 'Remove bookmark' : 'Save bookmark'}
                           aria-label={isSaved ? 'Remove bookmark' : 'Save bookmark'}
                           onClick={() => onToggleSave?.(msg.id, isSaved)}
-                          className={`rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800 ${
-                            isSaved ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'
+                          className={`cursor-pointer rounded-full p-1 hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942] ${
+                            isSaved ? 'text-[#008069] dark:text-[#00A884]' : 'text-[#54656F] hover:text-[#008069] dark:text-[#AEBAC1]'
                           }`}
                         >
                           <Bookmark className="h-3.5 w-3.5" />
@@ -979,7 +1057,7 @@ export function ChatFeed({
                             title="Forward message"
                             aria-label="Forward message"
                             onClick={() => setForwardingMessage(msg)}
-                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                            className="cursor-pointer rounded-full p-1 text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                           >
                             <Forward className="h-3.5 w-3.5" />
                           </button>
@@ -989,7 +1067,7 @@ export function ChatFeed({
                           title="Copy text"
                           aria-label="Copy message text"
                           onClick={() => void navigator.clipboard?.writeText(parsed.body)}
-                          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                          className="cursor-pointer rounded-full p-1 text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#111B21] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
@@ -1002,7 +1080,7 @@ export function ChatFeed({
                               setEditingMessageId(msg.id);
                               setEditInput(parsed.body);
                             }}
-                            className="rounded-md p-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                            className="cursor-pointer rounded-full px-1.5 py-0.5 text-xs text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                           >
                             Edit
                           </button>
@@ -1021,7 +1099,7 @@ export function ChatFeed({
                                   onDeleteMessage?.(msg.id, 'SOFT');
                                 }
                               }}
-                              className="rounded-md p-1 text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-slate-800"
+                              className="cursor-pointer rounded-full px-1.5 py-0.5 text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-[#2A3942]"
                             >
                               Del
                             </button>
@@ -1029,17 +1107,35 @@ export function ChatFeed({
                         </div>
                       </div>
 
+                      {reactionPickerMessageId === msg.id && (
+                        <div
+                          className={`absolute bottom-full z-50 mb-9 ${
+                            isMe ? 'right-0' : 'left-0'
+                          }`}
+                        >
+                          <EmojiPickerPopover
+                            title="React to message"
+                            align={isMe ? 'right' : 'left'}
+                            onClose={() => setReactionPickerMessageId(null)}
+                            onSelect={(emoji) => {
+                              onToggleReaction?.(msg.id, emoji);
+                              setReactionPickerMessageId(null);
+                            }}
+                          />
+                        </div>
+                      )}
+
                       <div
-                        className={`min-w-0 rounded-2xl p-3 text-xs leading-relaxed shadow-sm sm:p-3.5 ${
+                        className={`min-w-0 rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs sm:px-4 ${
                           isMe
-                            ? 'rounded-br-md bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-indigo-500/10'
-                            : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                            ? 'rounded-tr-sm border border-[#C2F0BC] bg-[#D9FDD3] text-[#111B21] dark:border-[#00483B] dark:bg-[#005C4B] dark:text-[#E9EDEF]'
+                            : 'rounded-tl-sm border border-[#E7E3DC] bg-white text-[#111B21] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]'
                         }`}
                       >
                         {msg.forwardedFromId && (
                           <div
                             className={`mb-1 flex items-center gap-1 text-[10px] font-medium italic ${
-                              isMe ? 'text-indigo-100/80' : 'text-slate-400 dark:text-slate-400'
+                              isMe ? 'text-[#54656F] dark:text-[#AEBAC1]' : 'text-[#667781] dark:text-[#8696A0]'
                             }`}
                           >
                             <Forward className="h-3 w-3" />
@@ -1050,13 +1146,13 @@ export function ChatFeed({
                         {/* DB-Backed Quoted Reply OR Legacy Prefix Reply */}
                         {(msg.replyTo || parsed.replySender) && (
                           <div
-                            className={`mb-2 rounded-xl border-l-3 px-2.5 py-1.5 text-[11px] ${
+                            className={`mb-2 rounded-xl border-l-4 px-2.5 py-1.5 text-[11px] ${
                               isMe
-                                ? 'border-white/70 bg-black/15 text-indigo-50'
-                                : 'border-indigo-500 bg-indigo-50/70 text-slate-600 dark:bg-slate-900/60 dark:text-slate-300'
+                                ? 'border-[#008069] bg-[#C9F2C2] text-[#3B4A54] dark:border-[#00A884] dark:bg-[#025144] dark:text-[#D1D7DB]'
+                                : 'border-[#00A884] bg-[#F5F6F6] text-[#3B4A54] dark:bg-[#182229] dark:text-[#D1D7DB]'
                             }`}
                           >
-                            <div className="font-bold">
+                            <div className="font-bold text-[#008069] dark:text-[#00A884]">
                               {msg.replyTo?.senderName || parsed.replySender}
                             </div>
                             <div className="truncate opacity-85">
@@ -1104,7 +1200,7 @@ export function ChatFeed({
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <div
                                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${
-                                    msg.fileType === 'PDF' ? 'bg-rose-500' : 'bg-indigo-500'
+                                    msg.fileType === 'PDF' ? 'bg-rose-500' : 'bg-[#008069]'
                                   }`}
                                 >
                                   <FileText className="h-5 w-5" />
@@ -1115,7 +1211,7 @@ export function ChatFeed({
                                   </p>
                                   <p
                                     className={`mt-1 text-[10px] ${
-                                      isMe ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                                      isMe ? 'text-[#54656F] dark:text-[#AEBAC1]' : 'text-[#667781] dark:text-[#8696A0]'
                                     }`}
                                   >
                                     {formatFileSize(msg.fileSize)}
@@ -1131,8 +1227,8 @@ export function ChatFeed({
                                 download={msg.fileName || 'document'}
                                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
                                   isMe
-                                    ? 'bg-white/15 hover:bg-white/25'
-                                    : 'bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                                    ? 'bg-[#C5EFC0] text-[#008069] hover:bg-[#B2E8AC] dark:bg-[#025144] dark:text-[#D9FDD3]'
+                                    : 'bg-[#F0F2F5] text-[#54656F] hover:bg-[#D9FDD3] hover:text-[#008069] dark:bg-[#111B21] dark:text-[#AEBAC1]'
                                 }`}
                                 title="Download attachment"
                               >
@@ -1145,12 +1241,12 @@ export function ChatFeed({
 
                         {(isMe || isPinned || isSaved) && (
                           <div
-                            className={`mt-1.5 flex items-center justify-end gap-1.5 text-[9px] ${
-                              isMe ? 'text-indigo-100/85' : 'text-slate-400 dark:text-slate-500'
+                            className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                              isMe ? 'text-[#54656F] dark:text-[#AEBAC1]' : 'text-[#667781] dark:text-[#8696A0]'
                             }`}
                           >
-                            {isPinned && <Pin className="h-2.5 w-2.5 text-amber-400" />}
-                            {isSaved && <Bookmark className="h-2.5 w-2.5 text-amber-300" />}
+                            {isPinned && <Pin className="h-2.5 w-2.5 text-amber-500" />}
+                            {isSaved && <Bookmark className="h-2.5 w-2.5 text-[#008069] dark:text-[#00A884]" />}
                             {isMe && msg.isEdited && <span className="italic">(edited)</span>}
                             {isMe && (
                               <span>
@@ -1163,7 +1259,9 @@ export function ChatFeed({
                             {isMe && (
                               <CheckCheck
                                 className={`h-3.5 w-3.5 ${
-                                  hasRead ? 'text-sky-200' : 'text-indigo-200/50'
+                                  hasRead
+                                    ? 'text-[#00A884] dark:text-[#34B7F1]'
+                                    : 'text-[#667781]/70 dark:text-[#8696A0]/70'
                                 }`}
                               />
                             )}
@@ -1181,10 +1279,10 @@ export function ChatFeed({
                           key={r.emoji}
                           type="button"
                           onClick={() => onToggleReaction?.(msg.id, r.emoji)}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-2xs transition ${
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-2xs transition ${
                             r.reactedByMe
-                              ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-200'
-                              : 'border-slate-200 bg-white text-slate-600 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'border-[#008069] bg-[#D9FDD3] text-[#008069] dark:border-[#00A884] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                              : 'border-[#DFDBD2] bg-white text-[#3B4A54] hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#D1D7DB]'
                           }`}
                         >
                           <span>{r.emoji}</span>
@@ -1205,8 +1303,8 @@ export function ChatFeed({
 
       {/* Typing Indicator Strip */}
       {typingUsers.length > 0 && (
-        <div className="mx-3 mb-1 flex items-center gap-2 px-2 text-[11px] font-medium text-indigo-600 sm:mx-5 dark:text-indigo-300">
-          <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
+        <div className="mx-3 mb-1 flex items-center gap-2 px-2 text-[11px] font-medium text-[#008069] sm:mx-5 dark:text-[#00A884]">
+          <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-[#00A884]" />
           <span>
             {typingUsers.length === 1
               ? `${typingUsers[0].name} is typing…`
@@ -1217,19 +1315,19 @@ export function ChatFeed({
 
       {/* Reply Preview */}
       {replyingTo && (
-        <div className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-2xl border-l-4 border-indigo-600 bg-white px-3.5 py-2 text-xs shadow-sm sm:mx-5 dark:bg-slate-900">
+        <div className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-2xl border-l-4 border-[#008069] bg-white px-3.5 py-2 text-xs shadow-sm sm:mx-5 dark:border-[#00A884] dark:bg-[#202C33]">
           <div className="min-w-0">
-            <p className="font-bold text-indigo-600 dark:text-indigo-300">
+            <p className="font-bold text-[#008069] dark:text-[#00A884]">
               Replying to {replyingTo.senderName}
             </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="truncate text-[11px] text-[#54656F] dark:text-[#8696A0]">
               {parseReplyPayload(replyingTo.content).body || replyingTo.fileName || 'Attachment'}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setReplyingTo(null)}
-            className="text-slate-400 hover:text-slate-700"
+            className="text-[#54656F] hover:text-[#111B21] dark:text-[#8696A0] dark:hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1238,9 +1336,9 @@ export function ChatFeed({
 
       {/* Pending attachment preview */}
       {pendingFile && (
-        <div className="mx-3 mb-2 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 p-3 shadow-sm sm:mx-5 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+        <div className="mx-3 mb-2 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-[#C5EFC0] bg-[#ECF9F1] p-3 shadow-sm sm:mx-5 dark:border-[#005C4B] dark:bg-[#182229]">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#008069] text-white">
               {pendingFile.fileType === 'IMAGE' ? (
                 <ImageIcon className="h-4 w-4" />
               ) : (
@@ -1248,10 +1346,10 @@ export function ChatFeed({
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-800 dark:text-white">
+              <p className="truncate text-xs font-semibold text-[#111B21] dark:text-[#E9EDEF]">
                 {pendingFile.fileName}
               </p>
-              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-[10px] text-[#54656F] dark:text-[#8696A0]">
                 {formatFileSize(pendingFile.fileSize)} · Ready to send
               </p>
             </div>
@@ -1260,7 +1358,7 @@ export function ChatFeed({
             type="button"
             onClick={() => setPendingFile(null)}
             aria-label="Remove attachment"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-rose-600"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#54656F] transition hover:bg-white hover:text-rose-600"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1276,78 +1374,70 @@ export function ChatFeed({
             className="absolute inset-0 z-20 cursor-default"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="absolute bottom-21 left-3 z-30 flex w-56 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10 sm:left-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="absolute bottom-21 left-3 z-30 flex w-56 flex-col gap-1 rounded-2xl border border-[#DFDBD2] bg-white p-2 shadow-xl shadow-black/10 sm:left-5 dark:border-[#2A3942] dark:bg-[#202C33]">
             <button
               type="button"
               onClick={() => openFilePicker('.pdf,.doc,.docx,.txt,application/pdf')}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:bg-indigo-50 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#111B21] transition hover:bg-[#F0F2F5] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-violet-500 to-indigo-600 text-white">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#008069] text-white">
                 <FileText className="h-4 w-4" />
               </span>
               <span>
                 <span className="block font-semibold">Document</span>
-                <span className="mt-0.5 block text-[10px] text-slate-500">PDF, DOC, DOCX, TXT</span>
+                <span className="mt-0.5 block text-[10px] text-[#667781]">PDF, DOC, DOCX, TXT</span>
               </span>
             </button>
             <button
               type="button"
               onClick={() => openFilePicker('image/*')}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:bg-emerald-50 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#111B21] transition hover:bg-[#F0F2F5] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00A884] text-white">
                 <ImageIcon className="h-4 w-4" />
               </span>
               <span>
                 <span className="block font-semibold">Photos &amp; images</span>
-                <span className="mt-0.5 block text-[10px] text-slate-500">Select an image to upload</span>
+                <span className="mt-0.5 block text-[10px] text-[#667781]">Select an image to upload</span>
               </span>
             </button>
           </div>
         </>
       )}
 
-      {/* Quick Emoji Picker Popover */}
+      {/* Searchable WhatsApp-style Emoji Picker */}
       {emojiMenuOpen && (
-        <div className="absolute bottom-20 right-14 z-30 flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          {COMPOSER_EMOJIS.map((em) => (
-            <button
-              key={em}
-              type="button"
-              onClick={() => {
-                updateInputText(inputText + em);
-                setEmojiMenuOpen(false);
-              }}
-              className="rounded-lg p-1.5 text-base hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {em}
-            </button>
-          ))}
+        <div className="absolute bottom-20 right-4 z-40 sm:right-14">
+          <EmojiPickerPopover
+            title="Emoji"
+            onClose={() => setEmojiMenuOpen(false)}
+            onSelect={(em) => updateInputText(inputText + em)}
+          />
         </div>
       )}
 
       {/* Forward Message Modal */}
       {forwardingMessage && (
         <div
-          className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setForwardingMessage(null);
           }}
         >
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <div className="w-full max-w-sm rounded-3xl border border-[#DFDBD2] bg-white p-5 text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold">Forward message to…</h3>
               <button
                 type="button"
                 onClick={() => setForwardingMessage(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-[#667781] hover:text-[#111B21]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="max-h-64 space-y-1.5 overflow-y-auto">
               {forwardTargets.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-500">
+                <p className="py-4 text-center text-xs text-[#667781]">
                   No other destinations available.
                 </p>
               ) : (
@@ -1357,12 +1447,12 @@ export function ChatFeed({
                     type="button"
                     disabled={forwardingBusyId === target.id}
                     onClick={() => handleForwardConfirm(target.id)}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-left text-xs font-medium hover:bg-indigo-50 disabled:opacity-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                    className="flex w-full items-center justify-between rounded-xl border border-[#DFDBD2] px-3 py-2 text-left text-xs font-medium hover:bg-[#ECF9F1] disabled:opacity-50 dark:border-[#2A3942] dark:hover:bg-[#2A3942]"
                   >
                     <span className="truncate">
                       {target.isDirect ? target.friend?.name || 'Direct Chat' : `#${target.name}`}
                     </span>
-                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                    <span className="text-[11px] font-semibold text-[#008069] dark:text-[#00A884]">
                       {forwardingBusyId === target.id ? 'Sending…' : 'Forward'}
                     </span>
                   </button>
@@ -1374,7 +1464,7 @@ export function ChatFeed({
       )}
 
       {/* Message composer */}
-      <div className="shrink-0 border-t border-slate-200/80 bg-white/85 p-3 backdrop-blur-xl sm:p-4 dark:border-slate-800 dark:bg-slate-900/90">
+      <div className="shrink-0 border-t border-[#DFDBD2] bg-[#F0F2F5] p-2.5 sm:px-4 sm:py-3 dark:border-[#2A3942] dark:bg-[#202C33]">
         {(isChannelReadOnly || slowRemainingSec > 0) && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
             {isChannelReadOnly ? (
@@ -1398,15 +1488,17 @@ export function ChatFeed({
         )}
         <form
           onSubmit={handleSubmit}
-          className="relative flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/10 sm:gap-2 sm:px-3 dark:border-slate-700 dark:bg-slate-800"
+          className="relative flex items-center gap-1.5 rounded-full border border-[#DFDBD2] bg-white px-2.5 py-1.5 shadow-2xs transition focus-within:border-[#008069] focus-within:ring-2 focus-within:ring-[#008069]/15 sm:gap-2 sm:px-3 dark:border-[#2A3942] dark:bg-[#2A3942]"
         >
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             disabled={isUploading || !currentChannel || isChannelReadOnly}
             aria-label="Attach a file"
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
-              menuOpen ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400'
+            className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition disabled:opacity-40 ${
+              menuOpen
+                ? 'bg-[#008069] text-white'
+                : 'text-[#54656F] hover:bg-[#F0F2F5] dark:text-[#AEBAC1] dark:hover:bg-[#374248]'
             }`}
           >
             {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
@@ -1432,7 +1524,7 @@ export function ChatFeed({
                           : `Message #${currentChannel.name || 'general'}`
             }
             disabled={!currentChannel || isUploading || isRecordingVoice || isChannelReadOnly}
-            className="min-w-0 flex-1 bg-transparent py-2 text-xs text-slate-800 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-white"
+            className="min-w-0 flex-1 bg-transparent py-2 text-xs text-[#111B21] outline-none placeholder:text-[#667781] disabled:cursor-not-allowed dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
           />
 
           <button
@@ -1440,7 +1532,11 @@ export function ChatFeed({
             onClick={() => setEmojiMenuOpen((v) => !v)}
             disabled={!currentChannel || isChannelReadOnly}
             aria-label="Insert emoji"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
+            className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition ${
+              emojiMenuOpen
+                ? 'bg-[#D9FDD3] text-[#008069] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                : 'text-[#54656F] hover:bg-[#F0F2F5] dark:text-[#AEBAC1] dark:hover:bg-[#374248]'
+            }`}
           >
             <Smile className="h-4 w-4" />
           </button>
@@ -1451,10 +1547,10 @@ export function ChatFeed({
             disabled={!currentChannel || isUploading || isChannelReadOnly}
             aria-label={isRecordingVoice ? 'Stop voice note' : 'Record voice note'}
             title={isRecordingVoice ? 'Stop & send voice note' : 'Record voice note'}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
+            className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition disabled:opacity-40 ${
               isRecordingVoice
                 ? 'animate-pulse bg-rose-500 text-white'
-                : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'
+                : 'text-[#54656F] hover:bg-[#F0F2F5] dark:text-[#AEBAC1] dark:hover:bg-[#374248]'
             }`}
           >
             {isRecordingVoice ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
@@ -1470,7 +1566,7 @@ export function ChatFeed({
               slowRemainingSec > 0
             }
             aria-label="Send message"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#008069] text-white shadow-xs transition hover:bg-[#017561] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#00A884] dark:text-[#0B141A]"
           >
             <Send className="h-4 w-4" />
           </button>

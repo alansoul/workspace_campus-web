@@ -27,18 +27,15 @@ export function IncomingCallModal({
       aria-modal="true"
       aria-label="Incoming call"
     >
-      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/80 bg-linear-to-br from-white via-indigo-50/95 to-fuchsia-50/90 p-7 text-center shadow-2xl shadow-indigo-950/20">
-        <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-purple-300/30 blur-3xl" />
-        <div className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-sky-300/30 blur-3xl" />
-
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-[#DFDBD2] bg-[#FAF9F6] p-7 text-center text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
         <div className="relative">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white/80 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 shadow-sm">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#C5EFC0] bg-[#ECF9F1] px-3 py-1.5 text-[11px] font-semibold text-[#008069] shadow-2xs dark:border-[#005C4B] dark:bg-[#111B21] dark:text-[#00A884]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#00A884]" />
             Incoming call
           </div>
 
-          <div className="relative mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-2xl font-bold text-white shadow-xl shadow-indigo-500/20 ring-4 ring-white">
-            <span className="absolute -inset-2 animate-pulse rounded-full border border-indigo-300/60" />
+          <div className="relative mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-[#008069] text-2xl font-bold text-white shadow-xl ring-4 ring-[#D9FDD3] dark:bg-[#00A884] dark:text-[#0B141A] dark:ring-[#005C4B]">
+            <span className="absolute -inset-2 animate-pulse rounded-full border border-[#00A884]/50" />
             <span className="relative">{getInitials(incomingCall.callerName)}</span>
           </div>
 
@@ -48,7 +45,7 @@ export function IncomingCallModal({
 
           <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600">
             {isVideo ? (
-              <Video className="h-4 w-4 text-indigo-500" />
+              <Video className="h-4 w-4 text-[#008069] dark:text-[#00A884]" />
             ) : (
               <Phone className="h-4 w-4 text-emerald-500" />
             )}

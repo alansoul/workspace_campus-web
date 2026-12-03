@@ -392,7 +392,7 @@ export function ChatApp() {
                       <button
                         type="button"
                         onClick={() => void joinRemoteSession(primaryRemote)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-slate-900 dark:text-indigo-300"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#C5EFC0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]"
                       >
                         <Phone className="h-3 w-3" />
                         <span>Join</span>
@@ -454,6 +454,8 @@ export function ChatApp() {
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                onOpenAddFriend={openAddFriend}
+                onOpenCreateChannel={openCreateChannel}
               />
             </div>
 
@@ -527,7 +529,7 @@ export function ChatApp() {
         >
           <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
             <div className="mb-2 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#008069] text-white shadow-sm dark:bg-[#00A884] dark:text-[#0B141A]">
                 <Mail className="h-5 w-5" />
               </div>
 
@@ -563,7 +565,7 @@ export function ChatApp() {
                 }}
                 required
                 disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                className="w-full rounded-xl border border-[#DFDBD2] bg-[#FAF9F6] px-3.5 py-3 text-sm text-[#111B21] outline-none transition placeholder:text-[#667781] focus:border-[#008069] focus:ring-4 focus:ring-[#008069]/15 disabled:opacity-60 dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
               />
 
               {friendError && (
@@ -581,7 +583,7 @@ export function ChatApp() {
                   type="button"
                   onClick={closeAddFriend}
                   disabled={isSubmitting}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-[#54656F] transition hover:bg-[#F0F2F5] disabled:opacity-50 dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                 >
                   Cancel
                 </button>
@@ -589,7 +591,7 @@ export function ChatApp() {
                 <button
                   type="submit"
                   disabled={isSubmitting || !friendEmailInput.trim()}
-                  className="flex items-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex items-center gap-2 rounded-xl bg-[#008069] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#017561] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{isSubmitting ? 'Starting…' : 'Start chat'}</span>
@@ -641,14 +643,14 @@ export function ChatApp() {
                   }}
                   required
                   disabled={isCreatingChannel}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                  className="mt-1 w-full rounded-xl border border-[#DFDBD2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#111B21] outline-none transition placeholder:text-[#667781] focus:border-[#008069] focus:ring-4 focus:ring-[#008069]/15 disabled:opacity-60 dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="channel-description"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  className="block text-xs font-semibold text-[#3B4A54] dark:text-[#D1D7DB]"
                 >
                   Topic (optional)
                 </label>
@@ -659,7 +661,7 @@ export function ChatApp() {
                   value={channelDescInput}
                   onChange={(e) => setChannelDescInput(e.target.value)}
                   disabled={isCreatingChannel}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                  className="mt-1 w-full rounded-xl border border-[#DFDBD2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#111B21] outline-none transition placeholder:text-[#667781] focus:border-[#008069] focus:ring-4 focus:ring-[#008069]/15 disabled:opacity-60 dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
                 />
               </div>
 

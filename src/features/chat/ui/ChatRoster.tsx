@@ -41,13 +41,13 @@ export function ChatRoster({
   }, [isCalling, localStream, localStreamRef]);
 
   return (
-    <aside className="hidden w-72 shrink-0 flex-col gap-5 border-l border-slate-200/80 bg-white/75 p-4 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/80 lg:flex">
+    <aside className="hidden w-72 shrink-0 flex-col gap-5 border-l border-[#E7E3DC] bg-[#FAF9F6] p-4 dark:border-[#2A3942] dark:bg-[#111B21] lg:flex">
       {isCalling && (
-        <section className="rounded-2xl border border-indigo-100 bg-linear-to-br from-indigo-50 via-white to-purple-50 p-3.5 shadow-sm dark:border-indigo-500/30 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/40">
+        <section className="rounded-2xl border border-[#C5EFC0] bg-[#ECF9F1] p-3.5 shadow-sm dark:border-[#005C4B] dark:bg-[#182229]">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-              <h3 className="text-xs font-bold text-slate-800 dark:text-white">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#00A884]" />
+              <h3 className="text-xs font-bold text-[#111B21] dark:text-[#E9EDEF]">
                 Active Room Call
               </h3>
             </div>
@@ -63,7 +63,7 @@ export function ChatRoster({
             </button>
           </div>
 
-          <div className="relative aspect-video overflow-hidden rounded-xl border border-white bg-slate-900 shadow-sm dark:border-slate-700">
+          <div className="relative aspect-video overflow-hidden rounded-xl border border-white bg-[#111B21] shadow-sm dark:border-[#2A3942]">
             <video
               ref={videoRef}
               autoPlay
@@ -73,12 +73,12 @@ export function ChatRoster({
             />
 
             <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
-              <Mic className="h-3 w-3 text-emerald-400" />
+              <Mic className="h-3 w-3 text-[#00A884]" />
               You
             </div>
           </div>
 
-          <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-[11px] text-[#54656F] dark:text-[#8696A0]">
             Your call is in progress.
           </p>
         </section>
@@ -87,23 +87,23 @@ export function ChatRoster({
       <section className="min-h-0 flex-1 overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-indigo-500" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              Online
+            <Users className="h-4 w-4 text-[#008069] dark:text-[#00A884]" />
+            <h3 className="text-xs font-semibold text-[#54656F] dark:text-[#AEBAC1]">
+              Online peers
             </h3>
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+            <span className="rounded-full bg-[#D9FDD3] px-2 py-0.5 text-[10px] font-bold text-[#008069] dark:bg-[#005C4B] dark:text-[#D9FDD3]">
               {onlineMembers.length}
             </span>
           </div>
         </div>
 
         {onlineMembers.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-5 text-center dark:border-slate-800 dark:bg-slate-800/40">
-            <Radio className="mx-auto mb-2 h-5 w-5 text-slate-400" />
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          <div className="rounded-2xl border border-dashed border-[#DFDBD2] bg-white px-3 py-5 text-center dark:border-[#2A3942] dark:bg-[#202C33]/60">
+            <Radio className="mx-auto mb-2 h-5 w-5 text-[#667781]" />
+            <p className="text-xs font-medium text-[#3B4A54] dark:text-[#D1D7DB]">
               No other peers online.
             </p>
-            <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="mt-1 text-[11px] text-[#667781] dark:text-[#8696A0]">
               Members will appear here when available.
             </p>
           </div>
@@ -112,21 +112,21 @@ export function ChatRoster({
             {onlineMembers.map((member) => (
               <div
                 key={member.userId}
-                className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-indigo-50/70 dark:hover:bg-slate-800/80"
+                className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#F0F2F5] dark:hover:bg-[#202C33]"
               >
                 <div className="relative shrink-0">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-indigo-400 via-violet-500 to-fuchsia-400 text-xs font-bold text-white shadow-sm ring-2 ring-white dark:ring-slate-900">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#008069] text-xs font-bold text-white shadow-2xs ring-2 ring-white dark:bg-[#00A884] dark:text-[#0B141A] dark:ring-[#111B21]">
                     {getInitials(member.name)}
                   </div>
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900" />
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[#00A884] dark:border-[#111B21]" />
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <p className="truncate text-xs font-semibold text-[#111B21] dark:text-[#E9EDEF]">
                     {member.name}
                   </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#008069] dark:text-[#00A884]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#00A884]" />
                     Online
                   </p>
                 </div>
