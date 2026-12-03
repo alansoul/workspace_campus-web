@@ -175,27 +175,27 @@ export function HeroSection() {
 
 
           {/* ---------------- LOWER ANCHORED DOC CARDS ---------------- */}
-          <div className="absolute -bottom-10 sm:-bottom-12 left-4 sm:left-8 z-30 flex items-center gap-2.5 sm:gap-3 pointer-events-none">
+          <div className="absolute -bottom-10 sm:-bottom-12 left-2 right-14 sm:left-8 sm:right-auto z-30 flex items-center gap-2 sm:gap-3 pointer-events-none">
             {/* Notes Doc Preview */}
-            <div className="bg-white/95 backdrop-blur-md border border-[#E0E2E7] rounded-xl p-2.5 shadow-xl flex items-center gap-2.5 hover:-translate-y-0.5 transition-transform pointer-events-auto">
-              <div className="w-7.5 h-7.5 rounded-lg bg-[#E8F0FE] flex items-center justify-center text-[#1A73E8]">
+            <div className="min-w-0 bg-white/95 sm:backdrop-blur-md border border-[#E0E2E7] rounded-xl p-2 sm:p-2.5 shadow-xl flex items-center gap-2 sm:gap-2.5 hover:-translate-y-0.5 transition-transform pointer-events-auto">
+              <div className="w-7.5 h-7.5 shrink-0 rounded-lg bg-[#E8F0FE] flex items-center justify-center text-[#1A73E8]">
                 <FileText className="w-4 h-4" />
               </div>
-              <div className="pr-1.5">
-                <p className="text-[11px] font-semibold text-[#1F1F1F] leading-tight">Consensus-Unit4.docx</p>
-                <p className="text-[9.5px] text-[#5F6368]">Synced with Gemini</p>
+              <div className="min-w-0 pr-1">
+                <p className="truncate text-[10.5px] sm:text-[11px] font-semibold text-[#1F1F1F] leading-tight">Consensus-Unit4.docx</p>
+                <p className="truncate text-[9px] sm:text-[9.5px] text-[#5F6368]">Synced with Gemini</p>
               </div>
             </div>
 
 
             {/* Escrow Sheet Preview */}
-            <div className="bg-white/95 backdrop-blur-md border border-[#E0E2E7] rounded-xl p-2.5 shadow-xl flex items-center gap-2.5 hover:-translate-y-0.5 transition-transform pointer-events-auto">
-              <div className="w-7.5 h-7.5 rounded-lg bg-[#E6F4EA] flex items-center justify-center text-[#137333]">
+            <div className="hidden min-[380px]:flex min-w-0 bg-white/95 sm:backdrop-blur-md border border-[#E0E2E7] rounded-xl p-2 sm:p-2.5 shadow-xl items-center gap-2 sm:gap-2.5 hover:-translate-y-0.5 transition-transform pointer-events-auto">
+              <div className="w-7.5 h-7.5 shrink-0 rounded-lg bg-[#E6F4EA] flex items-center justify-center text-[#137333]">
                 <Table2 className="w-4 h-4" />
               </div>
-              <div className="pr-1.5">
-                <p className="text-[11px] font-semibold text-[#1F1F1F] leading-tight">Milestone-Escrow.sheet</p>
-                <p className="text-[9.5px] text-[#5F6368]">₹8,500 locked</p>
+              <div className="min-w-0 pr-1">
+                <p className="truncate text-[10.5px] sm:text-[11px] font-semibold text-[#1F1F1F] leading-tight">Milestone-Escrow.sheet</p>
+                <p className="truncate text-[9px] sm:text-[9.5px] text-[#5F6368]">₹8,500 locked</p>
               </div>
             </div>
           </div>

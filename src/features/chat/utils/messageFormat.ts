@@ -38,3 +38,30 @@ export function isAudioAttachment(fileType?: string | null, fileName?: string | 
   if (!fileName) return false;
   return /\.(webm|ogg|mp3|wav|m4a)$/i.test(fileName);
 }
+
+/**
+ * Normalizes chat upload URLs so protected `/api/chat/files/<name>` assets always
+ * route through the same-origin Next.js `/api` rewrite (carrying the HttpOnly
+ * auth cookie across Vercel <-> Render) regardless of stored backend host.
+ */
+export function resolveChatAssetUrl(
+  fileUrl?: string | null,
+  apiBaseUrl?: string,
+): string {
+  const raw = fileUrl?.trim();
+  if (!raw) return '';
+  if (/^(blob:|data:)/i.test(raw)) return raw;
+
+  const protectedMatch = raw.match(/(?:^|https?:\/\/[^/]+)(\/api)?(\/chat\/files\/[^?#]+(?:\?[^#]*)?)/i);
+  if (protectedMatch) {
+    return `/api${protectedMatch[2]}`;
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    return raw;
+  }
+
+  const base = (apiBaseUrl || '').replace(/\/+$/, '');
+  const cleanPath = raw.replace(/^\/+/, '');
+  return base ? `${base}/${cleanPath}` : `/${cleanPath}`;
+}

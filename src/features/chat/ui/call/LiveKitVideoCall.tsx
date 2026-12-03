@@ -612,6 +612,7 @@ export function LiveKitVideoCall({
       'wss://northstar-workspace-1d4bpd9g.livekit.cloud',
   );
   const [tokenError, setTokenError] = useState(false);
+  const [mediaPermissionBlocked, setMediaPermissionBlocked] = useState(false);
   const [localNetworkProfile, setLocalNetworkProfile] = useState<CallNetworkProfile>(
     initialNetworkProfile,
   );
@@ -626,7 +627,7 @@ export function LiveKitVideoCall({
     () => buildAdaptiveRoomOptions(networkProfile),
     [networkProfile],
   );
-  const canEnableVideo = isVideo && networkProfile !== 'AUDIO_ONLY';
+  const canEnableVideo = isVideo && networkProfile !== 'AUDIO_ONLY' && !mediaPermissionBlocked;
 
   useEffect(() => {
     let isMounted = true;
@@ -766,9 +767,26 @@ export function LiveKitVideoCall({
 
   return (
     <div className="relative h-full min-h-64 w-full overflow-hidden rounded-3xl border border-[#2A3942] bg-[#0B141A] shadow-xl">
+      {mediaPermissionBlocked && (
+        <div className="absolute inset-x-3 top-14 z-30 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-950/90 px-3 py-2 text-xs text-amber-100 shadow-lg">
+          <span>
+            Mic/camera access blocked — connected in listen-only mode. Allow permissions in your browser and tap Retry.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setMediaPermissionBlocked(false);
+              setRetryNonce((n) => n + 1);
+            }}
+            className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-amber-400"
+          >
+            Retry Mic/Cam
+          </button>
+        </div>
+      )}
       <LiveKitRoom
         video={canEnableVideo && !isOnHold}
-        audio={!isOnHold}
+        audio={!isOnHold && !mediaPermissionBlocked}
         token={token}
         serverUrl={serverUrl}
         connect={true}
@@ -778,13 +796,17 @@ export function LiveKitVideoCall({
             err.name === 'NotReadableError' ||
             err.name === 'NotAllowedError' ||
             err.name === 'PermissionDeniedError' ||
+            err.name === 'NotFoundError' ||
+            err.name === 'OverconstrainedError' ||
             err.message?.includes('Device in use') ||
             err.message?.includes('Permission denied') ||
+            err.message?.includes('NotAllowedError') ||
             err.message?.includes('Client initiated disconnect')
           ) {
             console.warn(
-              '[LiveKit] Media permission denied or hardware busy. Entering room without auto-publishing.',
+              '[LiveKit] Media permission denied or hardware busy. Connected in listen-only mode.',
             );
+            setMediaPermissionBlocked(true);
             return;
           }
           console.error('[LiveKit Room Error]', err);

@@ -1,0 +1,128 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { resolveChatAssetUrl } from '../../src/features/chat/utils/messageFormat';
+import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
+import { FloatingSegmentBar } from '../../src/features/marketing/ui/FloatingSegmentBar';
+import { axiosInstance } from '../../src/lib/api';
+import { authService } from '../../src/features/auth/services/auth.service';
+
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+describe('Mobile stability, throttler recovery, Dashboard back nav, and chat image URLs', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('resolveChatAssetUrl proxies protected chat media through same-origin /api/chat/files', () => {
+    expect(
+      resolveChatAssetUrl(
+        'https://workspace-campus-api.onrender.com/api/chat/files/1758715868518425970.jpg',
+      ),
+    ).toBe('/api/chat/files/1758715868518425970.jpg');
+
+    expect(
+      resolveChatAssetUrl('http://localhost:4000/api/chat/files/photo-1.png'),
+    ).toBe('/api/chat/files/photo-1.png');
+
+    expect(resolveChatAssetUrl('/chat/files/clip.webp')).toBe(
+      '/api/chat/files/clip.webp',
+    );
+
+    expect(resolveChatAssetUrl('blob:https://app.example/abc')).toBe(
+      'blob:https://app.example/abc',
+    );
+    expect(resolveChatAssetUrl('data:image/png;base64,AAAA')).toBe(
+      'data:image/png;base64,AAAA',
+    );
+  });
+
+  it('authService.getCurrentSession deduplicates concurrent calls and retries once on 429', async () => {
+    const getMock = vi.spyOn(axiosInstance, 'get');
+    getMock
+      .mockRejectedValueOnce({ status: 429, message: 'ThrottlerException: Too Many Requests' })
+      .mockResolvedValueOnce({
+        data: {
+          user: {
+            id: 'u-1',
+            email: 'alan@iiitnr.edu.in',
+            role: 'STUDENT',
+          },
+        },
+      });
+
+    const [a, b] = await Promise.all([
+      authService.getCurrentSession(),
+      authService.getCurrentSession(),
+    ]);
+
+    expect(getMock).toHaveBeenCalledTimes(2);
+    expect(a.user.id).toBe('u-1');
+    expect(b.user.id).toBe('u-1');
+  });
+
+  it('FloatingSegmentBar ignores vertical-only mobile viewport resize churn without triggering smooth scroll loops', () => {
+    const resizeCallbacks: Array<() => void> = [];
+    class MockResizeObserver {
+      constructor(cb: () => void) {
+        resizeCallbacks.push(cb);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    });
+
+    const scrollToSpy = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollToSpy;
+
+    render(<FloatingSegmentBar activeTab="included" onSelect={vi.fn()} />);
+
+    scrollToSpy.mockClear();
+
+    act(() => {
+      for (const cb of resizeCallbacks) cb();
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(scrollToSpy).not.toHaveBeenCalled();
+  });
+
+  it('CircleAppShell renders Back to Dashboard links for both desktop rail and mobile sections', () => {
+    render(
+      <CircleAppShell
+        activeSection="profile"
+        onSelectSection={vi.fn()}
+        presenceStatus="ONLINE"
+        userInitials="RS"
+      >
+        <div>Body</div>
+      </CircleAppShell>,
+    );
+
+    const dashboardLinks = screen.getAllByRole('link', { name: /back to dashboard/i });
+    expect(dashboardLinks.length).toBeGreaterThanOrEqual(1);
+    for (const link of dashboardLinks) {
+      expect(link).toHaveAttribute('href', '/dashboard');
+    }
+  });
+});

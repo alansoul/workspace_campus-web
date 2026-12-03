@@ -129,7 +129,7 @@ function DashboardContent() {
 
   useEffect(() => {
     let active = true;
-    if (!isIndividual) {
+    if (user && !isIndividual) {
       void academicsService.getNotices().then((items) => {
         if (active) setNotices(items.slice(0, 3));
       });
@@ -137,7 +137,7 @@ function DashboardContent() {
     return () => {
       active = false;
     };
-  }, [isIndividual]);
+  }, [user, isIndividual]);
 
   useEffect(() => {
     const onActivityUpdate = (ev: Event) => {

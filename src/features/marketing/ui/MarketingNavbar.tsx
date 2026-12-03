@@ -193,7 +193,7 @@ export function MarketingNavbar({ onScrollTo }: NavbarProps) {
   return (
     <div
       ref={navRef}
-      className="sticky top-0 z-50 border-b border-[#E8EAED] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="sticky top-0 z-50 border-b border-[#E8EAED] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)] transform-gpu"
     >
       {/* Hide the sticky section bar at the CSS level while the search portal is open.
           This avoids mobile browser compositor layers painting it over the modal. */}

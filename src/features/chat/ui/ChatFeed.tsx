@@ -41,17 +41,129 @@ import {
   TypingUser,
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
+import { axiosInstance } from '@/lib/api';
 import { ChannelTypeIcon } from './CommunityWorkbench';
 import { ForumChannelView, ThreadDrawer } from './CommunityThreadForum';
 import {
   isAudioAttachment,
   parseReplyPayload,
+  resolveChatAssetUrl,
 } from '../utils/messageFormat';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   'https://workspace-campus-api.onrender.com';
+
+function ResilientChatImage({
+  src,
+  alt,
+}: {
+  src: string;
+  alt: string;
+}) {
+  const [fallbackState, setFallbackState] = useState<{
+    forSrc: string;
+    blobSrc: string | null;
+    attemptedBlob: boolean;
+    failed: boolean;
+  }>({
+    forSrc: src,
+    blobSrc: null,
+    attemptedBlob: false,
+    failed: false,
+  });
+
+  const active =
+    fallbackState.forSrc === src
+      ? fallbackState
+      : { forSrc: src, blobSrc: null, attemptedBlob: false, failed: false };
+  const resolvedSrc = active.blobSrc ?? src;
+
+  useEffect(() => {
+    const blobToRevoke = active.blobSrc;
+    return () => {
+      if (blobToRevoke && blobToRevoke.startsWith('blob:')) {
+        URL.revokeObjectURL(blobToRevoke);
+      }
+    };
+  }, [active.blobSrc]);
+
+  const handleImageError = async () => {
+    if (!active.attemptedBlob && src) {
+      setFallbackState({
+        forSrc: src,
+        blobSrc: null,
+        attemptedBlob: true,
+        failed: false,
+      });
+      try {
+        const res = await axiosInstance.get<Blob>(src, {
+          responseType: 'blob',
+        });
+        if (res.data && res.data.size > 0) {
+          const objectUrl = URL.createObjectURL(res.data);
+          setFallbackState({
+            forSrc: src,
+            blobSrc: objectUrl,
+            attemptedBlob: true,
+            failed: false,
+          });
+          return;
+        }
+      } catch {
+        // Fall through to clean fallback UI
+      }
+    }
+    setFallbackState({
+      forSrc: src,
+      blobSrc: null,
+      attemptedBlob: true,
+      failed: true,
+    });
+  };
+
+  if (active.failed) {
+    return (
+      <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-black/10 bg-white/80 px-3 py-2.5 text-xs text-[#3B4A54] dark:border-white/10 dark:bg-slate-900/80 dark:text-[#D1D7DB]">
+        <div className="flex min-w-0 items-center gap-2">
+          <ImageIcon className="h-4 w-4 shrink-0 text-[#008069] dark:text-[#00A884]" />
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{alt}</p>
+            <p className="text-[10px] opacity-75">Image preview unavailable</p>
+          </div>
+        </div>
+        {src && (
+          <a
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#008069] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#017561]"
+          >
+            <Download className="h-3 w-3" />
+            Open
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-2 max-w-full overflow-hidden rounded-xl border border-black/5 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={resolvedSrc}
+        alt={alt}
+        loading="lazy"
+        className="max-h-80 max-w-full cursor-pointer object-contain transition hover:opacity-95"
+        onError={() => {
+          void handleImageError();
+        }}
+        onClick={() => window.open(resolvedSrc, '_blank', 'noopener,noreferrer')}
+      />
+    </div>
+  );
+}
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👏'];
 
@@ -445,11 +557,8 @@ export function ChatFeed({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const getFileUrl = (fileUrl?: string | null): string => {
-    if (!fileUrl) return '';
-    if (/^https?:\/\//i.test(fileUrl)) return fileUrl;
-    return `${API_URL.replace(/\/$/, '')}/${fileUrl.replace(/^\//, '')}`;
-  };
+  const getFileUrl = (fileUrl?: string | null): string =>
+    resolveChatAssetUrl(fileUrl, API_URL);
 
   const isDark = theme === 'dark';
   const mutedText = 'text-[#54656F] dark:text-[#8696A0]';
@@ -1174,16 +1283,10 @@ export function ChatFeed({
 
                         {/* Image attachment */}
                         {!isAudio && msg.fileType === 'IMAGE' && msg.fileUrl && (
-                          <div className="mb-2 max-w-full overflow-hidden rounded-xl border border-black/5 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={fileFullUrl}
-                              alt={msg.fileName || 'Photo attachment'}
-                              loading="lazy"
-                              className="max-h-80 max-w-full cursor-pointer object-contain transition hover:opacity-95"
-                              onClick={() => window.open(fileFullUrl, '_blank', 'noopener,noreferrer')}
-                            />
-                          </div>
+                          <ResilientChatImage
+                            src={fileFullUrl}
+                            alt={msg.fileName || 'Photo attachment'}
+                          />
                         )}
 
                         {/* Document attachment */}

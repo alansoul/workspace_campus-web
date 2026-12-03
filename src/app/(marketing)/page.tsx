@@ -135,7 +135,7 @@ export default function MarketingPage() {
   );
 
   return (
-    <div className="marketing-page relative min-h-screen bg-[#f8f6ff] text-[#1F1F1F] selection:bg-[#E8F0FE] selection:text-[#0B57D0]">
+    <div className="marketing-page relative min-h-screen overflow-x-clip bg-[#f8f6ff] text-[#1F1F1F] selection:bg-[#E8F0FE] selection:text-[#0B57D0]">
       <MarketingNavbar onScrollTo={scrollToSection} />
 
       {/* Global Ambient Glow (Zero-blur radial gradients for 60fps compositing) */}

@@ -46,15 +46,48 @@ function WorkspaceLoader() {
 
 export default function SuiteLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, isLoading, isAuthenticated } = useAuthSession();
+  const { user, isLoading, isAuthenticated, sessionError, refreshSession } = useAuthSession();
 
   // 1. Smart Branded Loading Screen (Mounts/Unmounts cleanly)
   if (isLoading) {
     return <WorkspaceLoader />;
   }
 
-  // 2. Unauthenticated Visitor -> Render child page without app shell
+  // 2. Unauthenticated Visitor or Transient Session Sync Failure -> Preserve consistent top bar on sync error
   if (!isAuthenticated || !user) {
+    if (sessionError) {
+      return (
+        <div className="min-h-dvh bg-[#F8FAFD] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased overflow-x-clip">
+          <header className="h-14 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B101E]/95 sm:backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs transform-gpu">
+            <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
+              <NorthstarLogo size={34} mode="idle" interactive3d={false} />
+              <span className="text-sm sm:text-base font-bold tracking-tight truncate">
+                Northstar Workspace
+              </span>
+            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center shrink-0 transform-gpu">
+                <ObsidianMoonToggle size={58} className="w-[62px] sm:w-[73px]" />
+              </span>
+              <button
+                type="button"
+                onClick={() => void refreshSession()}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+              >
+                Retry Sync
+              </button>
+              <Link
+                href="/sign-in"
+                className="rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"
+              >
+                Sign in
+              </Link>
+            </div>
+          </header>
+          <main className="min-h-0 flex-1">{children}</main>
+        </div>
+      );
+    }
     return <>{children}</>;
   }
 
@@ -92,12 +125,9 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* 3D Obsidian Chrome Dark/Light Theme Switch (Tight pill crop avoids shrinking & title overlap) */}
-            <span className="inline-flex sm:hidden items-center">
-              <ObsidianMoonToggle size={54} />
-            </span>
-            <span className="hidden sm:inline-flex items-center">
-              <ObsidianMoonToggle size={62} />
+            {/* Single responsive 3D Obsidian Chrome Dark/Light Theme Switch (avoids double SVG blur compositor flicker on mobile) */}
+            <span className="inline-flex items-center shrink-0 transform-gpu">
+              <ObsidianMoonToggle size={58} className="w-[62px] sm:w-[73px]" />
             </span>
 
             {/* 9-Dot App Launcher */}
