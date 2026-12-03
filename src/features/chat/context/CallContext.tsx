@@ -10,7 +10,9 @@ import React, {
 } from 'react';
 import { Phone, Maximize2, Pause, Play, X } from 'lucide-react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
-import { getSocket } from '@/lib/socket';
+import * as socketModule from '@/lib/socket';
+
+const { getSocket } = socketModule;
 import { circleApi, getOrCreateWebDeviceKey } from '../services/circle.api';
 import { IncomingCallModal } from '../ui/call/IncomingCallModal';
 import { LiveKitVideoCall } from '../ui/call/LiveKitVideoCall';
@@ -95,12 +97,24 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (!activeUser?.id) return;
     const socket = getSocket();
 
+    if (
+      typeof (socketModule as { connectAuthenticatedSocket?: () => Promise<unknown> })
+        .connectAuthenticatedSocket === 'function'
+    ) {
+      void (
+        socketModule as { connectAuthenticatedSocket: () => Promise<unknown> }
+      )
+        .connectAuthenticatedSocket()
+        .catch(() => null);
+    }
+
     const register = () => {
       socket.emit('user:register', {
         userId: activeUser.id,
         email: activeUser.email,
         fullName: activeUser.fullName,
       });
+      void refreshRemoteCalls();
     };
 
     if (socket.connected) register();
@@ -109,9 +123,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const timer = window.setTimeout(() => {
       void refreshRemoteCalls();
     }, 0);
+    const pollTimer = window.setInterval(() => {
+      void refreshRemoteCalls();
+    }, 15000);
 
     return () => {
       window.clearTimeout(timer);
+      window.clearInterval(pollTimer);
       socket.off('connect', register);
     };
   }, [activeUser?.id, activeUser?.email, activeUser?.fullName, refreshRemoteCalls]);
@@ -189,9 +207,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const activeLiveKitRoom = focusedCall?.roomName || null;
 
-  // 3. Initiate or add concurrent call
+  // 3. Initiate or add concurrent call (awaiting real sessionId before mounting LiveKitRoom to prevent key-churn reconnects)
   const startCall = useCallback(
-    (
+    async (
       channelId: string,
       isVideo: boolean,
       targetUserId?: string,
@@ -202,42 +220,35 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       },
     ) => {
       const profile = options?.networkProfile || defaultNetworkProfile;
-      const tempSessionId = `campus-${channelId}`;
       const isDirect = Boolean(options?.isDirect ?? targetUserId);
+      const title = options?.title || (isDirect ? 'Direct Call' : 'Channel Call');
 
-      // Put any existing active call on hold cleanly when starting a parallel call
+      // If we are already connected to a call for this channel, focus & unhold it immediately
+      let existingMatch: ActiveWebCallEntry | undefined;
       setActiveCalls((prev) => {
-        const held = prev.map((c) => ({ ...c, isOnHold: true }));
-        const exists = held.find((c) => c.channelId === channelId);
-        if (exists) {
-          return held.map((c) =>
-            c.channelId === channelId
-              ? { ...c, isOnHold: false, isVideo, networkProfile: profile }
-              : c,
-          );
-        }
-        return [
-          ...held,
-          {
-            sessionId: tempSessionId,
-            channelId,
-            roomName: `campus-${channelId}`,
-            title: options?.title || (isDirect ? 'Direct Call' : 'Channel Call'),
-            mode: isDirect ? 'DIRECT_ONE_TO_ONE' : 'GROUP_CALL',
-            isVideo,
-            networkProfile: profile,
-            isOnHold: false,
-            isDirect,
-            targetUserId,
-          },
-        ];
+        existingMatch = prev.find((c) => c.channelId === channelId);
+        if (!existingMatch) return prev;
+        return prev.map((c) => {
+          const isTarget = c.channelId === channelId;
+          if (!isTarget && !c.isOnHold) {
+            void circleApi
+              .updateCallParticipant(c.sessionId, { deviceKey, isOnHold: true })
+              .catch(() => null);
+          }
+          return isTarget
+            ? { ...c, isOnHold: false, isVideo, networkProfile: profile }
+            : { ...c, isOnHold: true };
+        });
       });
-      setFocusedSessionId(tempSessionId);
-      setIsMinimized(false);
 
-      // Persist session in CircleCallsService + reconcile real session ID
-      void circleApi
-        .startOrJoinCall({
+      if (existingMatch) {
+        setFocusedSessionId(existingMatch.sessionId);
+        setIsMinimized(false);
+        return;
+      }
+
+      try {
+        const { session } = await circleApi.startOrJoinCall({
           channelId,
           targetUserId,
           mode: isDirect ? 'DIRECT_ONE_TO_ONE' : 'GROUP_CALL',
@@ -245,34 +256,81 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           qualityMode: profile,
           deviceKey,
           platform: 'WEB',
-        })
-        .then(({ session }) => {
-          setActiveCalls((prev) =>
-            prev.map((c) =>
-              c.channelId === channelId
+        });
+
+        setActiveCalls((prev) => {
+          const held = prev.map((c) => {
+            if (c.sessionId !== session.id && !c.isOnHold) {
+              void circleApi
+                .updateCallParticipant(c.sessionId, { deviceKey, isOnHold: true })
+                .catch(() => null);
+            }
+            return { ...c, isOnHold: true };
+          });
+          if (held.some((c) => c.sessionId === session.id || c.channelId === channelId)) {
+            return held.map((c) =>
+              c.sessionId === session.id || c.channelId === channelId
                 ? {
                     ...c,
                     sessionId: session.id,
                     roomName: session.roomName,
                     mode: session.mode,
+                    isOnHold: false,
+                    isVideo,
+                    networkProfile: profile,
                   }
                 : c,
-            ),
-          );
-          setFocusedSessionId(session.id);
-          void refreshRemoteCalls();
-        })
-        .catch(() => {
-          const socket = getSocket();
-          socket.emit('call:offer', {
-            channelId,
-            targetUserId,
-            callerName: userName,
-            callerId: activeUser?.id || 'anonymous',
-            roomName: `campus-${channelId}`,
-            isVideo,
-          });
+            );
+          }
+          return [
+            ...held,
+            {
+              sessionId: session.id,
+              channelId,
+              roomName: session.roomName,
+              title,
+              mode: session.mode,
+              isVideo,
+              networkProfile: profile,
+              isOnHold: false,
+              isDirect,
+              targetUserId,
+            },
+          ];
         });
+        setFocusedSessionId(session.id);
+        setIsMinimized(false);
+        void refreshRemoteCalls();
+      } catch {
+        const fallbackSessionId = `campus-${channelId}`;
+        setActiveCalls((prev) => [
+          ...prev.map((c) => ({ ...c, isOnHold: true })),
+          {
+            sessionId: fallbackSessionId,
+            channelId,
+            roomName: fallbackSessionId,
+            title,
+            mode: isDirect ? 'DIRECT_ONE_TO_ONE' : 'GROUP_CALL',
+            isVideo,
+            networkProfile: profile,
+            isOnHold: false,
+            isDirect,
+            targetUserId,
+          },
+        ]);
+        setFocusedSessionId(fallbackSessionId);
+        setIsMinimized(false);
+
+        const socket = getSocket();
+        socket.emit('call:offer', {
+          channelId,
+          targetUserId,
+          callerName: userName,
+          callerId: activeUser?.id || 'anonymous',
+          roomName: fallbackSessionId,
+          isVideo,
+        });
+      }
     },
     [activeUser?.id, defaultNetworkProfile, deviceKey, refreshRemoteCalls, userName],
   );
@@ -472,44 +530,55 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {/* Full LiveKit Video Conference Modal OR Minimized Floating Dock */}
-      {focusedCall && !isMinimized && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-6">
-          <div className="relative h-full w-full max-w-6xl overflow-hidden rounded-3xl border border-white/20 shadow-2xl">
-            <LiveKitVideoCall
-              key={`${focusedCall.sessionId}:${focusedCall.networkProfile}`}
-              roomName={focusedCall.roomName}
-              channelId={focusedCall.channelId}
-              sessionId={focusedCall.sessionId}
-              callTitle={focusedCall.title}
-              mode={focusedCall.mode}
-              isVideo={focusedCall.isVideo}
-              initialNetworkProfile={focusedCall.networkProfile}
-              isOnHold={focusedCall.isOnHold}
-              activeCalls={activeCalls}
-              currentUser={activeUser}
-              onSwitchCall={switchFocusedCall}
-              onToggleHold={() => toggleHoldCall(focusedCall.sessionId)}
-              onChangeNetworkProfile={(p) =>
-                setCallNetworkProfile(focusedCall.sessionId, p)
-              }
-              onMinimize={() => setIsMinimized(true)}
-              onLeaveDevice={() => endCall(focusedCall.sessionId, false)}
-              onEndForAll={() => endCall(focusedCall.sessionId, true)}
-              onDisconnect={() => endCall(focusedCall.sessionId, false)}
-            />
+      {/* Persistent Multi-Call LiveKit Rooms (held calls stay connected and muted instead of unmounting) */}
+      {activeCalls.map((call) => {
+        const isFocused = call.sessionId === (focusedCall?.sessionId || focusedSessionId);
+        const visible = isFocused && !isMinimized;
+        return (
+          <div
+            key={call.sessionId}
+            aria-hidden={!visible}
+            className={
+              visible
+                ? 'fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6'
+                : 'pointer-events-none fixed -left-[9999px] h-px w-px overflow-hidden opacity-0'
+            }
+          >
+            <div className="relative h-full w-full max-w-6xl overflow-hidden rounded-3xl border border-white/20 shadow-2xl">
+              <LiveKitVideoCall
+                roomName={call.roomName}
+                channelId={call.channelId}
+                sessionId={call.sessionId}
+                callTitle={call.title}
+                mode={call.mode}
+                isVideo={call.isVideo}
+                initialNetworkProfile={call.networkProfile}
+                isOnHold={call.isOnHold || !isFocused}
+                activeCalls={activeCalls}
+                currentUser={activeUser}
+                onSwitchCall={switchFocusedCall}
+                onToggleHold={() => toggleHoldCall(call.sessionId)}
+                onChangeNetworkProfile={(p) =>
+                  setCallNetworkProfile(call.sessionId, p)
+                }
+                onMinimize={() => setIsMinimized(true)}
+                onLeaveDevice={() => endCall(call.sessionId, false)}
+                onEndForAll={() => endCall(call.sessionId, true)}
+                onDisconnect={() => endCall(call.sessionId, false)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })}
 
       {focusedCall && isMinimized && (
-        <div className="fixed bottom-4 right-4 z-100 flex flex-col gap-2 rounded-2xl border border-white/20 bg-slate-900 p-3 text-white shadow-2xl">
+        <div className="fixed bottom-4 right-4 z-100 flex flex-col gap-2 rounded-2xl border border-white/20 bg-[#111B21] p-3 text-white shadow-2xl">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#00A884]" />
               <div className="text-xs font-semibold">{focusedCall.title}</div>
               {activeCalls.length > 1 && (
-                <span className="rounded-md bg-indigo-500/30 px-1.5 py-0.5 text-[10px]">
+                <span className="rounded-md bg-[#008069]/30 px-1.5 py-0.5 text-[10px] text-[#D9FDD3]">
                   +{activeCalls.length - 1} call
                 </span>
               )}
@@ -554,7 +623,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   onClick={() => switchFocusedCall(call.sessionId)}
                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium ${
                     call.sessionId === focusedCall.sessionId
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[#008069] text-white'
                       : 'bg-white/10 text-slate-300 hover:bg-white/20'
                   }`}
                 >

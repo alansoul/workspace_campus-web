@@ -29,21 +29,66 @@ function getSocketUrl(): string {
 const SOCKET_URL = getSocketUrl();
 
 let socket: Socket | null = null;
+let authRefreshPromise: Promise<string | null> | null = null;
+let lastAuthRefreshAt = 0;
+
+async function fetchSocketToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (authRefreshPromise) return authRefreshPromise;
+  authRefreshPromise = fetch('/api/auth/ws-token', {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const body = (await res.json()) as { token?: string };
+      return typeof body?.token === 'string' && body.token.trim()
+        ? body.token
+        : null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      lastAuthRefreshAt = Date.now();
+      authRefreshPromise = null;
+    });
+  return authRefreshPromise;
+}
 
 export const getSocket = (): Socket => {
   if (!socket) {
     socket = io(SOCKET_URL, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
-      autoConnect: true,
-      reconnectionAttempts: 15,
+      autoConnect: false,
+      reconnectionAttempts: 20,
       reconnectionDelay: 1500,
+      reconnectionDelayMax: 6000,
     });
 
-    socket.on('connect_error', (err) => {
-      console.warn('[Socket] Connection error:', err.message);
+    socket.on('connect_error', () => {
+      if (Date.now() - lastAuthRefreshAt < 4000) return;
+      void fetchSocketToken().then((token) => {
+        if (token && socket) {
+          socket.auth = { token };
+          if (!socket.connected) {
+            socket.connect();
+          }
+        }
+      });
     });
   }
-
   return socket;
+};
+
+export const connectAuthenticatedSocket = async (): Promise<Socket> => {
+  const instance = getSocket();
+  const token = await fetchSocketToken();
+  if (token) {
+    instance.auth = { token };
+  }
+  if (!instance.connected) {
+    instance.connect();
+  }
+  return instance;
 };

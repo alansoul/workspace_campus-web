@@ -778,4 +778,46 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     expect(screen.getByText('Locked')).toBeInTheDocument();
     expect(screen.getByText('Channel is locked — only moderators can post.')).toBeInTheDocument();
   });
+
+  it('opens searchable categorized WhatsApp-style EmojiPicker and wires empty-state quick actions', async () => {
+    const onSendMessage = vi.fn();
+    const onOpenAddFriend = vi.fn();
+    const onStartCall = vi.fn();
+    const channel: Channel = { id: 'ch-empty', name: 'study-room', type: 'TEXT' };
+
+    render(
+      <ChatFeed
+        currentChannel={channel}
+        messages={[]}
+        isLoadingMessages={false}
+        currentUserId="user-1"
+        currentUserName="Ananya Verma"
+        onSendMessage={onSendMessage}
+        onUploadFile={vi.fn()}
+        onStartCall={onStartCall}
+        getInitials={(n) => (n ? n[0] : 'U')}
+        theme="light"
+        onToggleTheme={vi.fn()}
+        onOpenAddFriend={onOpenAddFriend}
+      />,
+    );
+
+    // Quick-action empty state tiles
+    fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+    expect(onOpenAddFriend).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Video call' }));
+    expect(onStartCall).toHaveBeenCalledWith(true);
+
+    // Open searchable multi-category EmojiPicker
+    fireEvent.click(screen.getByRole('button', { name: 'Insert emoji' }));
+    expect(screen.getByRole('dialog', { name: 'Emoji picker' })).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Search emoji');
+    fireEvent.change(searchInput, { target: { value: 'rocket' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Emoji 🚀' }));
+
+    const msgInput = screen.getByPlaceholderText('Message #study-room') as HTMLInputElement;
+    expect(msgInput.value).toContain('🚀');
+  });
 });

@@ -129,7 +129,7 @@ export function ForumChannelView({
         <button
           type="button"
           onClick={() => setComposerOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>New Topic</span>
@@ -139,7 +139,7 @@ export function ForumChannelView({
       {composerOpen && (
         <form
           onSubmit={handleCreatePost}
-          className="rounded-2xl border border-indigo-200 bg-white p-4 space-y-3 shadow-xs dark:border-indigo-500/30 dark:bg-slate-900"
+          className="rounded-2xl border border-emerald-200 bg-white p-4 space-y-3 shadow-xs dark:border-emerald-500/30 dark:bg-slate-900"
         >
           <input
             type="text"
@@ -147,7 +147,7 @@ export function ForumChannelView({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Topic title"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
           />
           <textarea
             rows={3}
@@ -155,7 +155,7 @@ export function ForumChannelView({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Share context, question, or proposal..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
           />
           <input
             type="text"
@@ -174,7 +174,7 @@ export function ForumChannelView({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
             >
               Publish Topic
             </button>
@@ -189,7 +189,7 @@ export function ForumChannelView({
             onClick={() => setSelectedTag(null)}
             className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
               selectedTag === null
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-emerald-600 text-white'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
@@ -202,7 +202,7 @@ export function ForumChannelView({
               onClick={() => setSelectedTag(tag === selectedTag ? null : tag)}
               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                 selectedTag === tag
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-emerald-600 text-white'
                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
@@ -298,7 +298,7 @@ export function ForumChannelView({
                     <button
                       type="button"
                       onClick={() => onOpenThread(post.threadId!, post.title)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       <span>Open Discussion</span>
@@ -479,13 +479,13 @@ export function ThreadDrawer({
               onChange={(e) => setReplyText(e.target.value)}
               placeholder="Reply in thread..."
               aria-label="Reply in thread input"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
             />
             <button
               type="submit"
               disabled={!replyText.trim() || sending}
               aria-label="Send thread reply"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

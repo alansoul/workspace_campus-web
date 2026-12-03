@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
-import { getSocket } from '@/lib/socket';
+import * as socketModule from '@/lib/socket';
 import { axiosInstance } from '@/lib/api';
 import { circleApi, generateClientMessageId } from '../services/circle.api';
+
+const { getSocket } = socketModule;
 import type {
   Channel,
   ChatMessage,
@@ -85,7 +87,25 @@ export function useChat(activeUser?: {
     const socket = getSocket();
     socketRef.current = socket;
 
-    const onConnect = () => setIsConnected(true);
+    if (
+      activeUser?.id &&
+      typeof (socketModule as { connectAuthenticatedSocket?: () => Promise<unknown> })
+        .connectAuthenticatedSocket === 'function'
+    ) {
+      void (
+        socketModule as { connectAuthenticatedSocket: () => Promise<unknown> }
+      )
+        .connectAuthenticatedSocket()
+        .catch(() => null);
+    }
+
+    const onConnect = () => {
+      setIsConnected(true);
+      socket.emit('user:register');
+      if (currentChannelRef.current?.id) {
+        socket.emit('joinChannel', currentChannelRef.current.id);
+      }
+    };
     const onDisconnect = () => setIsConnected(false);
     const onPresenceSync = (users: OnlineMember[]) => setOnlineMembers(users);
     const onCallEnded = () => endCallRef.current();
@@ -411,23 +431,15 @@ export function useChat(activeUser?: {
       const socket = socketRef.current || getSocket();
       socket.emit('circle:typing:stop', { channelId });
 
-      if (socket.connected) {
-        socket.emit(
-          'circle:message:send',
-          {
-            channelId,
-            content: content.trim(),
-            clientMessageId,
-            ...(replyToId ? { replyToId } : {}),
-            ...attachment,
-          },
-          (ack?: { error?: string }) => {
-            if (ack?.error) {
-              toast.error(ack.error);
-            }
-          },
-        );
-      } else {
+      const messagePayload = {
+        channelId,
+        content: content.trim(),
+        clientMessageId,
+        ...(replyToId ? { replyToId } : {}),
+        ...attachment,
+      };
+
+      const sendViaRestFallback = async (): Promise<void> => {
         try {
           const created = await circleApi.sendMessage(channelId, {
             content: content.trim(),
@@ -435,7 +447,11 @@ export function useChat(activeUser?: {
             ...(replyToId ? { replyToId } : {}),
             ...attachment,
           });
-          setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+          setMessages((prev) =>
+            prev.some((m) => m.id === created.id || m.clientMessageId === clientMessageId)
+              ? prev
+              : [...prev, created],
+          );
         } catch (err: unknown) {
           const apiMsg =
             typeof err === 'object' &&
@@ -447,6 +463,31 @@ export function useChat(activeUser?: {
               : 'Unable to send message right now.';
           toast.error(apiMsg);
         }
+      };
+
+      if (socket.connected) {
+        let settled = false;
+        const ackTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            void sendViaRestFallback();
+          }
+        }, 3500);
+
+        socket.emit(
+          'circle:message:send',
+          messagePayload,
+          (ack?: { error?: string; id?: string }) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(ackTimer);
+            if (ack?.error) {
+              void sendViaRestFallback();
+            }
+          },
+        );
+      } else {
+        await sendViaRestFallback();
       }
     },
     [currentChannel],

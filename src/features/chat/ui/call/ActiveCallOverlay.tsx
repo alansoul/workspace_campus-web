@@ -133,27 +133,27 @@ export function ActiveCallOverlay({
     'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-600 shadow-sm transition hover:bg-rose-100';
 
   return (
-    <div className="fixed inset-0 z-50 flex select-none flex-col overflow-hidden bg-linear-to-br from-sky-50 via-indigo-50 to-fuchsia-100 text-slate-900">
+    <div className="fixed inset-0 z-50 flex select-none flex-col overflow-hidden bg-[#EFEAE2] text-[#111B21] dark:bg-[#0B141A] dark:text-[#E9EDEF]">
       {/* Persistent remote audio receiver */}
       <audio ref={remoteAudioRef} autoPlay playsInline />
 
       {/* Header */}
-      <header className="relative z-20 flex min-h-16 items-center justify-between gap-3 border-b border-white/70 bg-white/75 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-6">
+      <header className="relative z-20 flex min-h-16 items-center justify-between gap-3 border-b border-[#DFDBD2] bg-[#F0F2F5]/95 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-6 dark:border-[#2A3942] dark:bg-[#202C33]/95">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/20">
-            <span className="absolute -right-1 -top-1 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-emerald-500" />
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008069] text-white shadow-sm dark:bg-[#00A884] dark:text-[#0B141A]">
+            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-white bg-[#00A884]" />
             <VideoIcon className="h-5 w-5" />
           </div>
 
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+            <h2 className="truncate text-sm font-bold text-[#111B21] sm:text-base dark:text-[#E9EDEF]">
               {activeCall.peerName}
             </h2>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#54656F] dark:text-[#8696A0]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   callState === 'connected'
-                    ? 'bg-emerald-500'
+                    ? 'bg-[#00A884]'
                     : 'animate-pulse bg-amber-500'
                 }`}
               />
@@ -165,7 +165,7 @@ export function ActiveCallOverlay({
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white/80 text-slate-600 transition hover:bg-white hover:text-indigo-600"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#DFDBD2] bg-white text-[#54656F] transition hover:bg-[#D9FDD3] hover:text-[#008069] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#AEBAC1]"
           aria-label="Toggle fullscreen"
           title="Toggle fullscreen"
         >
@@ -175,7 +175,7 @@ export function ActiveCallOverlay({
 
       {/* Main video area */}
       <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-5">
-        <div className="relative flex h-full w-full max-w-6xl items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-white/45 p-2 shadow-xl shadow-indigo-900/5 backdrop-blur-sm sm:p-4">
+        <div className="relative flex h-full w-full max-w-6xl items-center justify-center overflow-hidden rounded-3xl border border-[#DFDBD2] bg-[#FAF9F6] p-2 shadow-xl sm:p-4 dark:border-[#2A3942] dark:bg-[#111B21]">
           {/* Main stage video */}
           <video
             ref={mainVideoRef}
@@ -194,14 +194,14 @@ export function ActiveCallOverlay({
           {/* Audio-only or camera-off fallback */}
           {!showMainVideo && (
             <div className="flex flex-col items-center justify-center px-4 text-center">
-              <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-3xl font-bold text-white shadow-xl shadow-indigo-500/20 ring-8 ring-white/60 sm:h-32 sm:w-32 sm:text-4xl">
-                <span className="absolute inset-0 animate-pulse rounded-full border border-indigo-300/60" />
+              <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-[#008069] text-3xl font-bold text-white shadow-xl ring-8 ring-[#D9FDD3]/70 sm:h-32 sm:w-32 sm:text-4xl dark:bg-[#00A884] dark:text-[#0B141A] dark:ring-[#005C4B]/50">
+                <span className="absolute inset-0 animate-pulse rounded-full border border-[#00A884]/50" />
                 <span className="relative">
                   {isMainLocal ? 'You' : getInitials(activeCall.peerName)}
                 </span>
               </div>
 
-              <p className="mt-5 text-base font-semibold text-slate-800">
+              <p className="mt-5 text-base font-semibold text-[#111B21] dark:text-[#E9EDEF]">
                 {isMainLocal
                   ? 'Your camera is off'
                   : callState === 'calling'
@@ -209,7 +209,7 @@ export function ActiveCallOverlay({
                     : `${activeCall.peerName} · Audio only`}
               </p>
 
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-[#54656F] dark:text-[#8696A0]">
                 {callState === 'connected'
                   ? 'Your audio connection is active.'
                   : 'Waiting for the other person to connect.'}
@@ -218,13 +218,13 @@ export function ActiveCallOverlay({
           )}
 
           {/* Main view label */}
-          <div className="absolute left-4 top-4 flex max-w-[65%] items-center gap-2 truncate rounded-xl border border-white/70 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-xl sm:left-6 sm:top-6">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+          <div className="absolute left-4 top-4 flex max-w-[65%] items-center gap-2 truncate rounded-full border border-[#DFDBD2] bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#111B21] shadow-sm backdrop-blur-xl sm:left-6 sm:top-6 dark:border-[#2A3942] dark:bg-[#202C33]/95 dark:text-[#E9EDEF]">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#00A884]" />
             <span className="truncate">
               {isMainLocal ? 'You · Main view' : activeCall.peerName}
             </span>
             {isMainLocal && isScreenSharing && (
-              <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">
+              <span className="shrink-0 rounded-full bg-[#D9FDD3] px-2 py-0.5 text-[10px] text-[#008069]">
                 Sharing
               </span>
             )}
@@ -236,7 +236,7 @@ export function ActiveCallOverlay({
             onClick={() => setIsSwapped((prev) => !prev)}
             title="Click to swap video views"
             aria-label="Swap main and picture-in-picture video"
-            className="group absolute bottom-3 right-3 z-10 h-24 w-32 overflow-hidden rounded-2xl border-2 border-white/80 bg-slate-900 shadow-xl transition hover:scale-[1.03] hover:border-indigo-400 active:scale-[0.98] sm:bottom-6 sm:right-6 sm:h-36 sm:w-48 md:h-44 md:w-60"
+            className="group absolute bottom-3 right-3 z-10 h-24 w-32 overflow-hidden rounded-2xl border-2 border-white/80 bg-[#111B21] shadow-xl transition hover:scale-[1.03] hover:border-[#00A884] active:scale-[0.98] sm:bottom-6 sm:right-6 sm:h-36 sm:w-48 md:h-44 md:w-60"
           >
             <video
               ref={pipVideoRef}
@@ -249,20 +249,20 @@ export function ActiveCallOverlay({
             />
 
             {!showPipVideo && (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-linear-to-br from-indigo-100 to-purple-100 text-xs font-semibold text-slate-600">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-500 text-white">
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#ECF9F1] text-xs font-semibold text-[#3B4A54] dark:bg-[#182229] dark:text-[#D1D7DB]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#008069] text-white dark:bg-[#00A884] dark:text-[#0B141A]">
                   {isPipLocal ? 'You' : getInitials(activeCall.peerName)}
                 </span>
                 {isPipLocal ? 'Camera off' : 'Audio only'}
               </div>
             )}
 
-            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-slate-950/65 px-2 py-2 text-left text-[10px] font-medium text-white backdrop-blur-sm sm:px-3">
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/65 px-2 py-2 text-left text-[10px] font-medium text-white backdrop-blur-sm sm:px-3">
               <span className="truncate">
                 {isPipLocal ? 'You' : activeCall.peerName}
                 {isPipLocal && isScreenSharing ? ' · Sharing' : ''}
               </span>
-              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-indigo-200 transition group-hover:text-white" />
+              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-[#00A884] transition group-hover:text-white" />
             </div>
           </button>
         </div>

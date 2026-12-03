@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import '@livekit/components-styles';
 import {
   LiveKitRoom,
@@ -248,15 +248,32 @@ function AdaptiveCallStage({
   const [quality, setQuality] = useState<ConnectionQuality>(ConnectionQuality.Excellent);
   const [swapped, setSwapped] = useState(false);
   const [forceGrid, setForceGrid] = useState(false);
+  const prevHoldRef = useRef(isOnHold);
 
-  // Reflect hold state into local mic/cam hardware immediately
+  // Reflect hold / resume state into local mic/cam hardware immediately without tearing down room
   useEffect(() => {
     if (!localParticipant) return;
+    const wasOnHold = prevHoldRef.current;
+    prevHoldRef.current = isOnHold;
+
     if (isOnHold) {
       void localParticipant.setMicrophoneEnabled(false).catch(() => null);
       void localParticipant.setCameraEnabled(false).catch(() => null);
+    } else if (wasOnHold && !isOnHold) {
+      void localParticipant.setMicrophoneEnabled(true).catch(() => null);
+      if (networkProfile !== 'AUDIO_ONLY') {
+        void localParticipant.setCameraEnabled(true).catch(() => null);
+      }
     }
-  }, [isOnHold, localParticipant]);
+  }, [isOnHold, localParticipant, networkProfile]);
+
+  // Apply AUDIO_ONLY camera cut smoothly without disconnecting room
+  useEffect(() => {
+    if (!localParticipant || isOnHold) return;
+    if (networkProfile === 'AUDIO_ONLY' && isCameraEnabled) {
+      void localParticipant.setCameraEnabled(false).catch(() => null);
+    }
+  }, [networkProfile, localParticipant, isOnHold, isCameraEnabled]);
 
   // Monitor real-time connection quality
   useEffect(() => {
@@ -296,7 +313,7 @@ function AdaptiveCallStage({
     quality === ConnectionQuality.Excellent
       ? { label: 'HD Signal', color: 'text-emerald-400', bg: 'bg-emerald-500/15' }
       : quality === ConnectionQuality.Good
-        ? { label: 'Good Signal', color: 'text-sky-400', bg: 'bg-sky-500/15' }
+        ? { label: 'Good Signal', color: 'text-teal-300', bg: 'bg-teal-500/15' }
         : { label: 'Weak Network', color: 'text-amber-300', bg: 'bg-amber-500/20' };
 
   return (
@@ -311,7 +328,7 @@ function AdaptiveCallStage({
             </span>
           </div>
 
-          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
+          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#D9FDD3]">
             {mode === 'DIRECT_ONE_TO_ONE' ? '1-on-1 Cinema' : `Group (${participants.length})`}
           </span>
 
@@ -349,7 +366,7 @@ function AdaptiveCallStage({
                     onClick={() => onSwitchCall(call.sessionId)}
                     className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
                       active
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-[#008069] text-white'
                         : 'text-slate-300 hover:bg-white/10'
                     }`}
                   >
@@ -368,7 +385,7 @@ function AdaptiveCallStage({
             id="circle-call-network-profile"
             value={networkProfile}
             onChange={(e) => onSelectNetworkProfile(e.target.value as CallNetworkProfile)}
-            className="rounded-lg border border-white/15 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-100 outline-none focus:border-indigo-400"
+            className="rounded-lg border border-white/15 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-100 outline-none focus:border-[#00A884]"
           >
             {NETWORK_PROFILE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -457,7 +474,7 @@ function AdaptiveCallStage({
       {/* Stage Area: 1-on-1 Cinema vs Group VideoConference */}
       {isCinemaOneOnOne ? (
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center bg-slate-950 p-3 sm:p-5">
-          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-slate-900 via-indigo-950/50 to-slate-950">
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-[#0B141A] via-[#111B21] to-[#0B141A]">
             {mainTrack && isTrackReference(mainTrack) ? (
               <VideoTrack
                 trackRef={mainTrack}
@@ -465,7 +482,7 @@ function AdaptiveCallStage({
               />
             ) : (
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-3xl font-bold shadow-xl ring-4 ring-white/10">
+                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#008069] text-3xl font-bold text-white shadow-xl ring-4 ring-white/10 dark:bg-[#00A884]">
                   {getInitials(
                     swapped
                       ? localParticipant.name || 'You'
@@ -488,7 +505,7 @@ function AdaptiveCallStage({
               onClick={() => setSwapped((v) => !v)}
               title="Swap main and PiP view"
               aria-label="Swap 1-on-1 video view"
-              className="group absolute bottom-4 right-4 z-10 h-28 w-40 overflow-hidden rounded-2xl border-2 border-white/40 bg-slate-900 shadow-2xl transition hover:scale-[1.03] hover:border-indigo-400 sm:h-36 sm:w-52"
+              className="group absolute bottom-4 right-4 z-10 h-28 w-40 overflow-hidden rounded-2xl border-2 border-white/40 bg-slate-900 shadow-2xl transition hover:scale-[1.03] hover:border-[#00A884] sm:h-36 sm:w-52"
             >
               {pipTrack && isTrackReference(pipTrack) ? (
                 <VideoTrack
@@ -503,7 +520,7 @@ function AdaptiveCallStage({
               )}
               <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/70 px-2 py-1 text-[10px]">
                 <span>{swapped ? remoteParticipant?.name || 'Peer' : 'You'}</span>
-                <ArrowLeftRight className="h-3 w-3 text-indigo-300" />
+                <ArrowLeftRight className="h-3 w-3 text-[#00A884]" />
               </div>
             </button>
           </div>
@@ -595,11 +612,13 @@ export function LiveKitVideoCall({
       'wss://northstar-workspace-1d4bpd9g.livekit.cloud',
   );
   const [tokenError, setTokenError] = useState(false);
-  const [canEnableVideo, setCanEnableVideo] = useState(false);
-  const [isMediaReady, setIsMediaReady] = useState(false);
-  const [networkProfile, setNetworkProfile] = useState<CallNetworkProfile>(
+  const [localNetworkProfile, setLocalNetworkProfile] = useState<CallNetworkProfile>(
     initialNetworkProfile,
   );
+  const networkProfile = onChangeNetworkProfile
+    ? initialNetworkProfile
+    : localNetworkProfile;
+  const initialProfileRef = useRef<CallNetworkProfile>(initialNetworkProfile);
   const [retryNonce, setRetryNonce] = useState(0);
 
   const deviceKey = useMemo(() => getOrCreateWebDeviceKey(), []);
@@ -607,6 +626,7 @@ export function LiveKitVideoCall({
     () => buildAdaptiveRoomOptions(networkProfile),
     [networkProfile],
   );
+  const canEnableVideo = isVideo && networkProfile !== 'AUDIO_ONLY';
 
   useEffect(() => {
     let isMounted = true;
@@ -614,37 +634,15 @@ export function LiveKitVideoCall({
     async function initCall() {
       setTokenError(false);
       setToken('');
-      setIsMediaReady(false);
 
-      // Probe camera access only if video is requested and not in AUDIO_ONLY mode
-      let cameraAvailable = false;
-      if (isVideo && networkProfile !== 'AUDIO_ONLY') {
-        try {
-          const testStream = await navigator.mediaDevices.getUserMedia({ video: true });
-          testStream.getTracks().forEach((track) => track.stop());
-          cameraAvailable = true;
-        } catch (err: unknown) {
-          const error = err as Error;
-          console.warn(
-            '[LiveKit] Camera unavailable, entering with audio-only publishing:',
-            error.name || error.message,
-          );
-          cameraAvailable = false;
-        }
-      }
-
-      if (isMounted) {
-        setCanEnableVideo(cameraAvailable);
-        setIsMediaReady(true);
-      }
-
+      const targetLookupId = channelId || sessionId;
       try {
         // Prefer Circle Phase 2 adaptive cross-device call token endpoint
-        if (channelId) {
-          const res = await circleApi.getCallToken(channelId, {
+        if (targetLookupId) {
+          const res = await circleApi.getCallToken(targetLookupId, {
             deviceKey,
             platform: 'WEB',
-            networkProfile,
+            networkProfile: initialProfileRef.current,
           });
           if (isMounted && res?.token) {
             if (res.serverUrl) setServerUrl(res.serverUrl);
@@ -698,9 +696,8 @@ export function LiveKitVideoCall({
   }, [
     roomName,
     channelId,
+    sessionId,
     deviceKey,
-    isVideo,
-    networkProfile,
     currentUser?.id,
     currentUser?.fullName,
     currentUser?.email,
@@ -708,26 +705,26 @@ export function LiveKitVideoCall({
   ]);
 
   const handleSelectProfile = (next: CallNetworkProfile) => {
-    setNetworkProfile(next);
+    setLocalNetworkProfile(next);
     onChangeNetworkProfile?.(next);
   };
 
   if (tokenError) {
     return (
-      <div className="flex h-full min-h-64 w-full items-center justify-center rounded-3xl border border-rose-100 bg-linear-to-br from-white via-rose-50 to-indigo-50 p-6">
+      <div className="flex h-full min-h-64 w-full items-center justify-center rounded-3xl border border-rose-100 bg-[#FAF9F6] p-6">
         <div className="max-w-sm text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
             <span className="text-2xl font-bold">!</span>
           </div>
-          <h3 className="font-semibold text-slate-900">Unable to connect to the call</h3>
-          <p className="mt-2 text-sm text-slate-500">
+          <h3 className="font-semibold text-[#111B21]">Unable to connect to the call</h3>
+          <p className="mt-2 text-sm text-[#54656F]">
             We couldn’t obtain the media connection token. Please try joining the call again.
           </p>
           <div className="mt-5 flex items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => setRetryNonce((n) => n + 1)}
-              className="cursor-pointer rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className="cursor-pointer rounded-xl bg-[#008069] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#017561]"
             >
               Try again
             </button>
@@ -735,7 +732,7 @@ export function LiveKitVideoCall({
               <button
                 type="button"
                 onClick={onTransferHere}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#DFDBD2] px-3 py-2 text-xs font-medium text-[#3B4A54] hover:bg-[#F0F2F5]"
               >
                 <Smartphone className="h-3.5 w-3.5" />
                 <span>Transfer here</span>
@@ -747,17 +744,17 @@ export function LiveKitVideoCall({
     );
   }
 
-  if (!token || !isMediaReady) {
+  if (!token) {
     return (
-      <div className="flex h-full min-h-64 w-full items-center justify-center overflow-hidden rounded-3xl border border-white/70 bg-linear-to-br from-sky-50 via-white to-violet-100 p-6">
+      <div className="flex h-full min-h-64 w-full items-center justify-center overflow-hidden rounded-3xl border border-[#DFDBD2] bg-[#FAF9F6] p-6 dark:border-[#2A3942] dark:bg-[#111B21]">
         <div className="text-center">
-          <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/20">
-            <span className="absolute inset-0 animate-ping rounded-2xl bg-indigo-400/20" />
+          <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#008069] text-white shadow-lg dark:bg-[#00A884] dark:text-[#0B141A]">
+            <span className="absolute inset-0 animate-ping rounded-2xl bg-[#00A884]/25" />
             <Video className="relative h-7 w-7" />
           </div>
 
-          <h3 className="font-semibold text-slate-800">Connecting {callTitle}</h3>
-          <p className="mt-2 text-xs text-slate-500">
+          <h3 className="font-semibold text-[#111B21] dark:text-[#E9EDEF]">Connecting {callTitle}</h3>
+          <p className="mt-2 text-xs text-[#54656F] dark:text-[#8696A0]">
             Negotiating adaptive LiveKit profile ({networkProfile})…
           </p>
         </div>
@@ -768,9 +765,9 @@ export function LiveKitVideoCall({
   const leaveHandler = onLeaveDevice || onDisconnect;
 
   return (
-    <div className="relative h-full min-h-64 w-full overflow-hidden rounded-3xl border border-white/70 bg-slate-950 shadow-xl shadow-indigo-950/10">
+    <div className="relative h-full min-h-64 w-full overflow-hidden rounded-3xl border border-[#2A3942] bg-[#0B141A] shadow-xl">
       <LiveKitRoom
-        video={canEnableVideo && networkProfile !== 'AUDIO_ONLY' && !isOnHold}
+        video={canEnableVideo && !isOnHold}
         audio={!isOnHold}
         token={token}
         serverUrl={serverUrl}
@@ -815,7 +812,7 @@ export function LiveKitVideoCall({
           onLeaveDevice={leaveHandler}
           onEndForAll={onEndForAll}
         />
-        <RoomAudioRenderer />
+        {!isOnHold && <RoomAudioRenderer />}
       </LiveKitRoom>
     </div>
   );
