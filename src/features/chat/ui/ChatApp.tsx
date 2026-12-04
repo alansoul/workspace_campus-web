@@ -440,6 +440,7 @@ export function ChatApp() {
   const handleUpdateProfile = async (payload: {
     fullName?: string;
     bio?: string;
+    avatarUrl?: string;
     status?: CirclePresenceStatus;
     customText?: string | null;
     customEmoji?: string | null;
@@ -773,6 +774,7 @@ export function ChatApp() {
               await toggleSave(messageId, true);
             }}
             onUpdateProfile={handleUpdateProfile}
+            onUploadFile={uploadFile}
             onUpdatePreferences={handleUpdatePreferences}
             onRevokeDevice={handleRevokeDevice}
             onBlockUser={handleBlockUser}

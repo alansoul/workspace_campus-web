@@ -13,6 +13,7 @@ export type CircleVisibility = 'EVERYONE' | 'CONTACTS' | 'NOBODY';
 export type CircleNavSection =
   | 'home'
   | 'messages'
+  | 'updates'
   | 'communities'
   | 'calls'
   | 'saved'
@@ -306,6 +307,82 @@ export interface ActiveCallSession {
   startedAt?: string;
 }
 
+export interface CallHistoryItem {
+  id: string;
+  channelId: string;
+  roomName: string;
+  title: string;
+  isDirect: boolean;
+  isVideo: boolean;
+  mode: string;
+  status: string;
+  direction: 'INCOMING' | 'OUTGOING';
+  missed: boolean;
+  durationSec: number;
+  participantCount: number;
+  peerUserId?: string | null;
+  peerUsername?: string | null;
+  peerAvatarUrl?: string | null;
+  startedAt: string;
+  endedAt?: string | null;
+}
+
+export interface CallLinkItem {
+  id: string;
+  code: string;
+  channelId?: string | null;
+  createdById: string;
+  creatorName?: string;
+  title: string;
+  isVideo: boolean;
+  scheduledFor?: string | null;
+  expiresAt?: string | null;
+  isRevoked: boolean;
+  joinPath: string;
+  createdAt: string;
+}
+
+export interface CircleStatusItem {
+  id: string;
+  userId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatarUrl?: string | null;
+  mediaType: 'TEXT' | 'IMAGE' | 'VIDEO' | string;
+  textContent?: string | null;
+  mediaUrl?: string | null;
+  bgColor: string;
+  privacy: 'EVERYONE' | 'CONTACTS' | 'ONLY_ME' | string;
+  createdAt: string;
+  expiresAt: string;
+  viewedByMe: boolean;
+  viewCount?: number;
+  viewers?: Array<{
+    userId: string;
+    fullName: string;
+    username: string;
+    viewedAt: string;
+  }>;
+}
+
+export interface CircleStatusAuthorGroup {
+  userId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatarUrl?: string | null;
+  latestAt: string;
+  unviewedCount: number;
+  isMuted: boolean;
+  items: CircleStatusItem[];
+}
+
+export interface CircleStatusFeedResponse {
+  myStatuses: CircleStatusItem[];
+  recent: CircleStatusAuthorGroup[];
+  viewed: CircleStatusAuthorGroup[];
+  muted: CircleStatusAuthorGroup[];
+}
+
 export interface ActiveWebCallEntry {
   sessionId: string;
   channelId: string;
@@ -333,6 +410,8 @@ export interface CirclePreferences {
   userId: string;
   lastSeenVisibility: CircleVisibility;
   onlineStatusVisibility: CircleVisibility;
+  profilePhotoVisibility?: CircleVisibility;
+  statusVisibility?: CircleVisibility;
   readReceiptsEnabled: boolean;
   typingIndicatorsEnabled: boolean;
   allowDmFromNonCampus: boolean;

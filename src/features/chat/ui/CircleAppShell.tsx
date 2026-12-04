@@ -7,6 +7,7 @@ import {
   Bell,
   Bookmark,
   Calendar,
+  CircleDot,
   Compass,
   FolderOpen,
   Home,
@@ -29,6 +30,7 @@ interface NavItem {
 const PRIMARY_RAIL_ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'messages', label: 'Messages', icon: MessageSquare },
+  { id: 'updates', label: 'Updates', icon: CircleDot },
   { id: 'communities', label: 'Spaces', icon: Users },
   { id: 'calls', label: 'Calls', icon: Phone },
   { id: 'saved', label: 'Saved', icon: Bookmark },

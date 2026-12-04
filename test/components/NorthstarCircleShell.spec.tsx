@@ -301,6 +301,98 @@ vi.mock('../../src/features/chat/services/circle.api', () => ({
       createdAt: '2026-12-03T10:05:00.000Z',
     }),
     deleteSticker: vi.fn().mockResolvedValue({ removed: true }),
+    listCallHistory: vi.fn().mockResolvedValue([
+      {
+        id: 'call-h1',
+        channelId: 'dm-1',
+        roomName: 'campus-dm-1',
+        title: 'Aarav Rao',
+        isDirect: true,
+        isVideo: true,
+        mode: 'DIRECT_ONE_TO_ONE',
+        status: 'ENDED',
+        direction: 'INCOMING',
+        missed: true,
+        durationSec: 0,
+        participantCount: 1,
+        peerUserId: 'peer-2',
+        startedAt: '2026-12-04T10:00:00.000Z',
+      },
+    ]),
+    listCallLinks: vi.fn().mockResolvedValue([
+      {
+        id: 'lnk-1',
+        code: 'NS-SPRINT',
+        createdById: 'user-1',
+        title: 'Weekly Standup',
+        isVideo: true,
+        isRevoked: false,
+        joinPath: '/chat?callCode=NS-SPRINT',
+        createdAt: '2026-12-04T09:00:00.000Z',
+      },
+    ]),
+    createCallLink: vi.fn().mockResolvedValue({
+      id: 'lnk-2',
+      code: 'NS-DEMO99',
+      createdById: 'user-1',
+      title: 'Demo Room',
+      isVideo: true,
+      isRevoked: false,
+      joinPath: '/chat?callCode=NS-DEMO99',
+      createdAt: '2026-12-04T10:00:00.000Z',
+    }),
+    revokeCallLink: vi.fn().mockResolvedValue({ revoked: true, id: 'lnk-1' }),
+    getStatusFeed: vi.fn().mockResolvedValue({
+      myStatuses: [
+        {
+          id: 'st-me-1',
+          userId: 'user-1',
+          authorName: 'Ananya Verma',
+          authorUsername: 'ananya',
+          mediaType: 'TEXT',
+          textContent: 'Building Phase 5!',
+          bgColor: '#008069',
+          privacy: 'EVERYONE',
+          createdAt: '2026-12-04T10:00:00.000Z',
+          expiresAt: '2026-12-05T10:00:00.000Z',
+          viewedByMe: true,
+          viewCount: 2,
+          viewers: [],
+        },
+      ],
+      recent: [
+        {
+          userId: 'peer-2',
+          authorName: 'Aarav Rao',
+          authorUsername: 'aarav',
+          latestAt: '2026-12-04T10:05:00.000Z',
+          unviewedCount: 1,
+          isMuted: false,
+          items: [
+            {
+              id: 'st-peer-1',
+              userId: 'peer-2',
+              authorName: 'Aarav Rao',
+              authorUsername: 'aarav',
+              mediaType: 'TEXT',
+              textContent: 'Lab demo at 4 PM',
+              bgColor: '#1D4ED8',
+              privacy: 'EVERYONE',
+              createdAt: '2026-12-04T10:05:00.000Z',
+              expiresAt: '2026-12-05T10:05:00.000Z',
+              viewedByMe: false,
+            },
+          ],
+        },
+      ],
+      viewed: [],
+      muted: [],
+    }),
+    createStatus: vi.fn().mockResolvedValue({ id: 'st-new' }),
+    markStatusViewed: vi.fn().mockResolvedValue({ viewed: true }),
+    deleteStatus: vi.fn().mockResolvedValue({ deleted: true }),
+    muteStatusAuthor: vi.fn().mockResolvedValue({ muted: true }),
+    unmuteStatusAuthor: vi.fn().mockResolvedValue({ muted: false }),
   },
 }));
 
@@ -1376,5 +1468,90 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
 
     fireEvent.click(screen.getByRole('button', { name: /Join Stage Audio/i }));
     expect(onStartCall).toHaveBeenCalledWith(false);
+  });
+
+  it('renders Phase 4 Call History filters & Call Links and Phase 5 24h Status Updates & DP privacy', async () => {
+    const { rerender } = render(
+      <CirclePanels
+        section="calls"
+        userName="Ananya Verma"
+        circleMe={sampleMe}
+        circleLoading={false}
+        channels={[{ id: 'ch-1', name: 'general', isDirect: false }]}
+        directChats={[]}
+        onlineMembers={[]}
+        activeMessages={[]}
+        activeChannel={null}
+        isConnected={true}
+        activeLiveKitRoom={null}
+        devices={[]}
+        blockedUsers={[]}
+        currentDeviceKey="web-key"
+        onNavigate={vi.fn()}
+        onOpenChannel={vi.fn()}
+        onOpenChannelId={vi.fn()}
+        onStartDirect={vi.fn()}
+        onOpenAddFriend={vi.fn()}
+        onOpenCreateChannel={vi.fn()}
+        onStartCall={vi.fn()}
+        onEndCall={vi.fn()}
+        onUpdateProfile={vi.fn()}
+        onUpdatePreferences={vi.fn()}
+        onRevokeDevice={vi.fn()}
+        onBlockUser={vi.fn()}
+        onUnblockUser={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('NS-SPRINT')).toBeInTheDocument();
+      expect(screen.getByText('Aarav Rao')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('tab', { name: 'missed' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'incoming' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'outgoing' })).toBeInTheDocument();
+
+    rerender(
+      <CirclePanels
+        section="updates"
+        userName="Ananya Verma"
+        circleMe={sampleMe}
+        circleLoading={false}
+        channels={[]}
+        directChats={[]}
+        onlineMembers={[]}
+        activeMessages={[]}
+        activeChannel={null}
+        isConnected={true}
+        activeLiveKitRoom={null}
+        devices={[]}
+        blockedUsers={[]}
+        currentDeviceKey="web-key"
+        onNavigate={vi.fn()}
+        onOpenChannel={vi.fn()}
+        onOpenChannelId={vi.fn()}
+        onStartDirect={vi.fn()}
+        onOpenAddFriend={vi.fn()}
+        onOpenCreateChannel={vi.fn()}
+        onStartCall={vi.fn()}
+        onEndCall={vi.fn()}
+        onUpdateProfile={vi.fn()}
+        onUpdatePreferences={vi.fn()}
+        onRevokeDevice={vi.fn()}
+        onBlockUser={vi.fn()}
+        onUnblockUser={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status-updates-panel')).toBeInTheDocument();
+      expect(screen.getByText('My Status')).toBeInTheDocument();
+      expect(screen.getByText('Aarav Rao')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Aarav Rao'));
+    await waitFor(() => {
+      expect(screen.getByText('Lab demo at 4 PM')).toBeInTheDocument();
+    });
   });
 });

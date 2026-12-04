@@ -816,4 +816,107 @@ export const circleApi = {
     );
     return data;
   },
+
+  // Phase 4: Call History, Call Links & Scheduled Calls
+  async listCallHistory(
+    filter: 'all' | 'missed' | 'incoming' | 'outgoing' = 'all',
+  ): Promise<import('../types/chat.types').CallHistoryItem[]> {
+    const { data } = await axiosInstance.get<
+      import('../types/chat.types').CallHistoryItem[]
+    >('/circle/calls/history', { params: { filter } });
+    return Array.isArray(data) ? data : [];
+  },
+
+  async listCallLinks(): Promise<import('../types/chat.types').CallLinkItem[]> {
+    const { data } = await axiosInstance.get<
+      import('../types/chat.types').CallLinkItem[]
+    >('/circle/calls/links');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async createCallLink(payload: {
+    title: string;
+    isVideo?: boolean;
+    channelId?: string;
+    scheduledFor?: string;
+  }): Promise<import('../types/chat.types').CallLinkItem> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').CallLinkItem
+    >('/circle/calls/links', payload);
+    return data;
+  },
+
+  async resolveCallLink(
+    code: string,
+  ): Promise<import('../types/chat.types').CallLinkItem> {
+    const { data } = await axiosInstance.get<
+      import('../types/chat.types').CallLinkItem
+    >(`/circle/calls/links/${encodeURIComponent(code.trim().toUpperCase())}`);
+    return data;
+  },
+
+  async revokeCallLink(linkId: string): Promise<{ revoked: boolean; id: string }> {
+    const { data } = await axiosInstance.delete<{ revoked: boolean; id: string }>(
+      `/circle/calls/links/${encodeURIComponent(linkId)}`,
+    );
+    return data;
+  },
+
+  // Phase 5: 24h Status Updates
+  async getStatusFeed(): Promise<
+    import('../types/chat.types').CircleStatusFeedResponse
+  > {
+    const { data } = await axiosInstance.get<
+      import('../types/chat.types').CircleStatusFeedResponse
+    >('/circle/status/feed');
+    return (
+      data || {
+        myStatuses: [],
+        recent: [],
+        viewed: [],
+        muted: [],
+      }
+    );
+  },
+
+  async createStatus(payload: {
+    mediaType?: 'TEXT' | 'IMAGE' | 'VIDEO';
+    textContent?: string;
+    mediaUrl?: string;
+    bgColor?: string;
+    privacy?: 'EVERYONE' | 'CONTACTS' | 'ONLY_ME';
+  }): Promise<import('../types/chat.types').CircleStatusItem> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').CircleStatusItem
+    >('/circle/status', payload);
+    return data;
+  },
+
+  async markStatusViewed(statusId: string): Promise<{ viewed: boolean }> {
+    const { data } = await axiosInstance.post<{ viewed: boolean }>(
+      `/circle/status/${encodeURIComponent(statusId)}/view`,
+    );
+    return data;
+  },
+
+  async deleteStatus(statusId: string): Promise<{ deleted: boolean }> {
+    const { data } = await axiosInstance.delete<{ deleted: boolean }>(
+      `/circle/status/${encodeURIComponent(statusId)}`,
+    );
+    return data;
+  },
+
+  async muteStatusAuthor(targetUserId: string): Promise<{ muted: boolean }> {
+    const { data } = await axiosInstance.post<{ muted: boolean }>(
+      `/circle/status/mute/${encodeURIComponent(targetUserId)}`,
+    );
+    return data;
+  },
+
+  async unmuteStatusAuthor(targetUserId: string): Promise<{ muted: boolean }> {
+    const { data } = await axiosInstance.delete<{ muted: boolean }>(
+      `/circle/status/mute/${encodeURIComponent(targetUserId)}`,
+    );
+    return data;
+  },
 };
