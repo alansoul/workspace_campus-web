@@ -6,6 +6,7 @@ import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
 import { CirclePanels } from '../../src/features/chat/ui/CirclePanels';
 import { ChatSidebar } from '../../src/features/chat/ui/ChatSidebar';
 import { ChatFeed } from '../../src/features/chat/ui/ChatFeed';
+import { CommunitySidebar } from '../../src/features/chat/ui/CommunitySidebar';
 import { CommunityWorkbench } from '../../src/features/chat/ui/CommunityWorkbench';
 
 vi.mock('@/lib/socket', () => ({
@@ -34,7 +35,6 @@ vi.mock('../../src/features/chat/services/circle.api', () => ({
         id: 'peer-2',
         fullName: 'Aarav Rao',
         username: 'aarav',
-        email: 'aarav@iiitnr.edu.in',
         presenceStatus: 'ONLINE',
       },
     ]),
@@ -443,7 +443,6 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
               id: 'user-9',
               fullName: 'Spam Account',
               username: 'spam9',
-              email: 'spam9@campus.edu',
             },
           },
         ]}
@@ -583,7 +582,7 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
       id: 'dm-1',
       name: 'dm',
       isDirect: true,
-      friend: { id: 'peer-2', name: 'Aarav Rao', email: 'aarav@iiitnr.edu.in' },
+      friend: { id: 'peer-2', name: 'Aarav Rao', username: 'aarav' },
     };
 
     render(
@@ -603,6 +602,8 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     );
 
     expect(screen.getByText('Aarav Rao')).toBeInTheDocument();
+    expect(screen.getByText('@aarav')).toBeInTheDocument();
+    expect(screen.queryByText(/iiitnr\.edu\.in/i)).not.toBeInTheDocument();
     expect(screen.getByText('general')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Direct' }));
@@ -896,5 +897,158 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
 
     const onlineBtn = screen.getByRole('button', { name: 'Online' });
     expect(onlineBtn.className).toContain('border-emerald-500');
+  });
+
+  it('renders CommunitySidebar with Space switcher, grouped channels, and zero DM contacts', () => {
+    const onSelectCommunity = vi.fn();
+    const onOpenChannel = vi.fn();
+    const onShowOverview = vi.fn();
+
+    render(
+      <CommunitySidebar
+        communities={[
+          {
+            id: 'comm-1',
+            name: 'AI Builders',
+            slug: 'ai-builders',
+            visibility: 'CAMPUS_ONLY',
+            ownerId: 'user-1',
+            isMember: true,
+            memberCount: 14,
+            channelCount: 2,
+            createdAt: '2026-12-02T10:00:00.000Z',
+          },
+          {
+            id: 'comm-2',
+            name: 'Robotics Lab',
+            slug: 'robotics-lab',
+            visibility: 'PUBLIC',
+            ownerId: 'user-1',
+            isMember: true,
+            memberCount: 8,
+            channelCount: 1,
+            createdAt: '2026-12-02T10:00:00.000Z',
+          },
+        ]}
+        selectedCommunityId="comm-1"
+        communityDetail={{
+          id: 'comm-1',
+          name: 'AI Builders',
+          slug: 'ai-builders',
+          visibility: 'CAMPUS_ONLY',
+          ownerId: 'user-1',
+          isMember: true,
+          memberCount: 14,
+          channelCount: 2,
+          createdAt: '2026-12-02T10:00:00.000Z',
+          myPermissions: null,
+          categories: [{ id: 'cat-1', communityId: 'comm-1', name: 'Start Here', position: 0 }],
+          roles: [],
+          channels: [
+            {
+              id: 'ch-welcome',
+              name: 'welcome',
+              type: 'ANNOUNCEMENT',
+              communityId: 'comm-1',
+              categoryId: 'cat-1',
+            },
+          ],
+          members: [],
+        }}
+        loadingCommunities={false}
+        loadingDetail={false}
+        currentChannelId="ch-welcome"
+        viewMode="channel"
+        onSelectCommunity={onSelectCommunity}
+        onOpenChannel={onOpenChannel}
+        onShowOverview={onShowOverview}
+        isConnected={true}
+        userName="Ananya Verma"
+        userInitials="AV"
+      />,
+    );
+
+    const sidebar = screen.getByTestId('community-sidebar');
+    expect(sidebar).toHaveTextContent('AI Builders');
+    expect(sidebar).toHaveTextContent('Start Here');
+    expect(sidebar).toHaveTextContent('welcome');
+    expect(sidebar).toHaveTextContent('Space: AI Builders');
+    expect(screen.queryByText(/Direct messages/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Robotics Lab/i }));
+    expect(onSelectCommunity).toHaveBeenCalledWith('comm-2');
+
+    fireEvent.click(screen.getByRole('button', { name: /welcome/i }));
+    expect(onOpenChannel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'ch-welcome', communityId: 'comm-1' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hub' }));
+    expect(onShowOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('Discover opens DM via targetUserId without exposing email and ChatFeed DM header omits email', async () => {
+    const onStartDirect = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <CirclePanels
+        section="discover"
+        userName="Ananya Verma"
+        circleMe={null}
+        circleLoading={false}
+        channels={[]}
+        directChats={[]}
+        onlineMembers={[]}
+        activeMessages={[]}
+        activeChannel={null}
+        isConnected={true}
+        activeLiveKitRoom={null}
+        devices={[]}
+        blockedUsers={[]}
+        currentDeviceKey="web-key"
+        onNavigate={vi.fn()}
+        onOpenChannel={vi.fn()}
+        onOpenChannelId={vi.fn()}
+        onStartDirect={onStartDirect}
+        onOpenAddFriend={vi.fn()}
+        onOpenCreateChannel={vi.fn()}
+        onStartCall={vi.fn()}
+        onEndCall={vi.fn()}
+        onUpdateProfile={vi.fn()}
+        onUpdatePreferences={vi.fn()}
+        onRevokeDevice={vi.fn()}
+        onBlockUser={vi.fn()}
+        onUnblockUser={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Aarav Rao')).toBeInTheDocument();
+    });
+    expect(screen.getByText('@aarav')).toBeInTheDocument();
+    expect(screen.queryByText(/iiitnr\.edu\.in/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Message' }));
+    expect(onStartDirect).toHaveBeenCalledWith({ targetUserId: 'peer-2' });
+
+    rerender(
+      <ChatFeed
+        currentChannel={{
+          id: 'dm-1',
+          name: 'dm',
+          isDirect: true,
+          friend: { id: 'peer-2', name: 'Aarav Rao', username: 'aarav' },
+        }}
+        messages={[]}
+        isLoadingMessages={false}
+        onSendMessage={vi.fn()}
+        onUploadFile={vi.fn()}
+        onStartCall={vi.fn()}
+        getInitials={() => 'AR'}
+        theme="light"
+        onToggleTheme={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('@aarav · Direct message')).toBeInTheDocument();
   });
 });

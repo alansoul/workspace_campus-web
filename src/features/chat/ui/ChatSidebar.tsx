@@ -56,11 +56,11 @@ export function ChatSidebar({
     () =>
       directChats.filter((chat) => {
         const name = chat.friend?.name || 'Peer';
-        const email = chat.friend?.email || '';
+        const username = chat.friend?.username || '';
 
         return (
           name.toLowerCase().includes(normalizedQuery) ||
-          email.toLowerCase().includes(normalizedQuery)
+          username.toLowerCase().includes(normalizedQuery)
         );
       }),
     [directChats, normalizedQuery],
@@ -76,12 +76,8 @@ export function ChatSidebar({
     [channels, normalizedQuery],
   );
 
-  const isUserOnline = (email?: string, id?: string) =>
-    onlineMembers.some(
-      (member) =>
-        Boolean(email && member.email === email) ||
-        Boolean(id && member.userId === id),
-    );
+  const isUserOnline = (id?: string) =>
+    Boolean(id) && onlineMembers.some((member) => member.userId === id);
 
   const isActiveChannel = (channel: Channel) =>
     currentChannel?.id === channel.id;
@@ -95,12 +91,12 @@ export function ChatSidebar({
     <div
       className={`${
         mobileOpen
-          ? 'fixed inset-y-14 left-0 z-40 flex shadow-2xl md:static md:inset-auto md:z-auto md:shadow-none'
+          ? 'fixed top-14 bottom-14 left-0 z-40 flex shadow-2xl md:static md:inset-auto md:z-auto md:shadow-none'
           : 'hidden md:flex'
       } h-full shrink-0`}
     >
       {/* Channels and direct messages pane (single-rail layout inside CircleAppShell) */}
-      <aside className="flex min-h-0 w-72 shrink-0 flex-col border-r border-[#E7E3DC] bg-white sm:w-80 dark:border-[#2A3942] dark:bg-[#111B21]">
+      <aside className="flex min-h-0 w-72 shrink-0 flex-col overflow-x-hidden border-r border-[#E7E3DC] bg-white sm:w-80 dark:border-[#2A3942] dark:bg-[#111B21]">
         {/* Sidebar heading */}
         <div className="border-b border-[#EFECE6] px-4 pb-3 pt-3.5 dark:border-[#2A3942]">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -218,7 +214,7 @@ export function ChatSidebar({
         </button>
 
         {/* Scrollable lists */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 pb-3 pt-3.5">
+        <div className="chat-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-2.5 pb-3 pt-3.5">
           {/* Direct messages */}
           {spaceFilter !== 'channels' && (
           <section>
@@ -241,7 +237,7 @@ export function ChatSidebar({
               ) : (
                 filteredDirectChats.map((dm) => {
                   const friend = dm.friend;
-                  const online = isUserOnline(friend?.email, friend?.id);
+                  const online = isUserOnline(friend?.id);
                   const active = isActiveChannel(dm);
 
                   return (
@@ -274,7 +270,11 @@ export function ChatSidebar({
                         </p>
 
                         <p className="mt-0.5 truncate text-[11px] text-[#667781] dark:text-[#8696A0]">
-                          {online ? 'Online' : friend?.email || 'Offline'}
+                          {online
+                            ? 'Online'
+                            : friend?.username
+                              ? `@${friend.username}`
+                              : 'Offline'}
                         </p>
                       </div>
 

@@ -182,8 +182,9 @@ interface ChatFeedProps {
   onTyping?: (isTyping: boolean) => void;
   currentUserId?: string;
   currentUserName?: string;
-  currentUserEmail?: string;
   currentUserRole?: string;
+  currentCommunityName?: string | null;
+  onBackToSpace?: () => void;
   onSendMessage: (
     content: string,
     attachment?: {
@@ -231,6 +232,8 @@ export function ChatFeed({
   currentUserId,
   currentUserName,
   currentUserRole,
+  currentCommunityName,
+  onBackToSpace,
   onSendMessage,
   onDeleteMessage,
   onEditMessage,
@@ -304,7 +307,7 @@ export function ChatFeed({
 
   const isDirect = currentChannel?.isDirect;
   const friendName = currentChannel?.friend?.name || 'Campus Friend';
-  const friendEmail = currentChannel?.friend?.email;
+  const friendUsername = currentChannel?.friend?.username;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -623,13 +626,26 @@ export function ChatFeed({
             </div>
             <p className={`mt-0.5 truncate text-[11px] ${mutedText}`}>
               {isDirect
-                ? friendEmail || 'Direct message'
-                : currentChannel?.topic || currentChannel?.description || 'Campus discussion'}
+                ? friendUsername
+                  ? `@${friendUsername} · Direct message`
+                  : 'Direct message'
+                : currentCommunityName
+                  ? `${currentCommunityName} · ${currentChannel?.topic || currentChannel?.description || 'Space channel'}`
+                  : currentChannel?.topic || currentChannel?.description || 'Campus discussion'}
             </p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {!isDirect && currentChannel?.communityId && onBackToSpace && (
+            <button
+              type="button"
+              onClick={onBackToSpace}
+              className="hidden items-center gap-1 rounded-full border border-[#DFDBD2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3B4A54] transition hover:border-[#008069] hover:text-[#008069] sm:inline-flex dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]"
+            >
+              <span>Space Hub</span>
+            </button>
+          )}
           {!isDirect && currentChannel && (
             <button
               type="button"
@@ -842,7 +858,7 @@ export function ChatFeed({
           ) : (
             <>
               {/* Messages */}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-5 pt-6 sm:px-5 sm:pb-6">
+      <div className="chat-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 pb-5 pt-6 sm:px-5 sm:pb-6">
         {hasMoreMessages && !searchTerm && (
           <div className="flex justify-center">
             <button

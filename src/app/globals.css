@@ -461,12 +461,17 @@ body.search-modal-open {
 
 .chat-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(148 163 184 / 35%) transparent;
+  scrollbar-color: transparent transparent;
+}
+
+.chat-scrollbar:hover,
+.chat-scrollbar:focus-within {
+  scrollbar-color: rgb(148 163 184 / 32%) transparent;
 }
 
 .chat-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 .chat-scrollbar::-webkit-scrollbar-track {
@@ -475,11 +480,16 @@ body.search-modal-open {
 
 .chat-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgb(148 163 184 / 35%);
+  background: transparent;
+  transition: background-color 150ms ease;
+}
+
+.chat-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 32%);
 }
 
 .chat-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgb(129 140 248 / 60%);
+  background: rgb(100 116 139 / 55%);
 }
 
 @keyframes nsEnter {

@@ -50,7 +50,6 @@ import { resolveChatAssetUrl } from '../utils/messageFormat';
 interface OnlineMember {
   userId: string;
   name: string;
-  email: string;
   status?: string;
   customText?: string | null;
 }
@@ -122,7 +121,12 @@ interface CirclePanelsProps {
   onNavigate: (next: CircleNavSection) => void;
   onOpenChannel: (channel: Channel) => void;
   onOpenChannelId: (channelId: string) => void;
-  onStartDirectByEmail: (email: string) => Promise<void>;
+  onStartDirect?: (payload: {
+    targetUserId?: string;
+    username?: string;
+    friendEmail?: string;
+  }) => Promise<void>;
+  onStartDirectByEmail?: (email: string) => Promise<void>;
   onOpenAddFriend: () => void;
   onOpenCreateChannel: () => void;
   onStartCall: (channelId: string, isVideo: boolean, targetUserId?: string) => void;
@@ -169,6 +173,7 @@ export function CirclePanels({
   onNavigate,
   onOpenChannel,
   onOpenChannelId,
+  onStartDirect,
   onStartDirectByEmail,
   onOpenAddFriend,
   onOpenCreateChannel,
@@ -340,7 +345,7 @@ export function CirclePanels({
   };
 
   return (
-    <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="chat-scrollbar flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         {/* HOME */}
         {section === 'home' && (
@@ -450,9 +455,11 @@ export function CirclePanels({
                           <div className="truncate text-sm font-medium">
                             {dm.friend?.name || 'Direct Chat'}
                           </div>
-                          {dm.friend?.email && (
-                            <div className="truncate text-xs text-slate-500">{dm.friend.email}</div>
-                          )}
+                          {dm.friend?.username ? (
+                            <div className="truncate text-xs text-slate-500">
+                              @{dm.friend.username}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                       <span className="shrink-0 text-xs text-slate-400">Message</span>
@@ -816,7 +823,7 @@ export function CirclePanels({
                   type="search"
                   value={discoverQuery}
                   onChange={(e) => setDiscoverQuery(e.target.value)}
-                  placeholder="Search name, @username, email…"
+                  placeholder="Search name or @username…"
                   aria-label="Search campus peers"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                 />
@@ -849,7 +856,7 @@ export function CirclePanels({
                             <span className="truncate font-semibold">{peer.fullName}</span>
                           </div>
                           <div className="truncate text-xs text-slate-500">
-                            @{peer.username} · {peer.email}
+                            {peer.username ? `@${peer.username}` : 'Campus peer'}
                           </div>
                           {peer.bio && (
                             <p className="mt-1.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
@@ -873,7 +880,11 @@ export function CirclePanels({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onStartDirectByEmail(peer.email)}
+                          onClick={() =>
+                            onStartDirect
+                              ? onStartDirect({ targetUserId: peer.id })
+                              : onStartDirectByEmail?.(peer.username)
+                          }
                           className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                         >
                           Message
@@ -1053,11 +1064,17 @@ export function CirclePanels({
                     >
                       <div className="min-w-0 pr-2">
                         <div className="truncate text-sm font-medium">{usr.fullName}</div>
-                        <div className="truncate text-xs text-slate-500">{usr.email}</div>
+                        <div className="truncate text-xs text-slate-500">
+                          {usr.username ? `@${usr.username}` : 'Campus peer'}
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => onStartDirectByEmail(usr.email)}
+                        onClick={() =>
+                          onStartDirect
+                            ? onStartDirect({ targetUserId: usr.id })
+                            : onStartDirectByEmail?.(usr.username)
+                        }
                         className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         Message
@@ -1377,11 +1394,11 @@ export function CirclePanels({
                         <div className="truncate text-xs font-semibold">
                           {blk.blockedUser?.fullName || blk.blockedId}
                         </div>
-                        {blk.blockedUser?.email && (
+                        {blk.blockedUser?.username ? (
                           <div className="truncate text-[11px] text-slate-500">
-                            {blk.blockedUser.email}
+                            @{blk.blockedUser.username}
                           </div>
-                        )}
+                        ) : null}
                       </div>
                       <button
                         type="button"

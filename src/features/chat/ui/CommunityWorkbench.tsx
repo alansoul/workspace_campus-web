@@ -165,6 +165,8 @@ function DeterministicInviteQr({ value }: { value: string }) {
 interface CommunityWorkbenchProps {
   channels: Channel[];
   currentUserId?: string;
+  externalSelectedId?: string | null;
+  onSyncCommunities?: (communities: CommunitySummary[] | null, detail: CommunityDetail | null) => void;
   onOpenChannel: (channel: Channel) => void;
   onOpenCreateChannel: () => void;
 }
@@ -174,6 +176,8 @@ type WorkbenchTab = 'channels' | 'roles' | 'invites' | 'members';
 export function CommunityWorkbench({
   channels,
   currentUserId,
+  externalSelectedId,
+  onSyncCommunities,
   onOpenChannel,
   onOpenCreateChannel,
 }: CommunityWorkbenchProps) {
@@ -258,13 +262,14 @@ export function CommunityWorkbench({
       try {
         const data = await circleApi.getCommunityDetail(communityId);
         await applyLoadedDetail(data);
+        onSyncCommunities?.(null, data);
       } catch {
         toast.error('Failed to load space details.');
       } finally {
         setLoadingDetail(false);
       }
     },
-    [applyLoadedDetail],
+    [applyLoadedDetail, onSyncCommunities],
   );
 
   const loadCommunities = useCallback(
@@ -280,9 +285,12 @@ export function CommunityWorkbench({
               : list[0]?.id || null;
         setSelectedId(target);
         if (target) {
-          await refreshDetail(target);
+          const data = await circleApi.getCommunityDetail(target);
+          await applyLoadedDetail(data);
+          onSyncCommunities?.(list, data);
         } else {
           setDetail(null);
+          onSyncCommunities?.(list, null);
         }
       } catch {
         setCommunities([]);
@@ -290,7 +298,7 @@ export function CommunityWorkbench({
         setLoadingList(false);
       }
     },
-    [refreshDetail, selectedId],
+    [applyLoadedDetail, onSyncCommunities, selectedId],
   );
 
   useEffect(() => {
@@ -300,13 +308,19 @@ export function CommunityWorkbench({
       .then(async (list) => {
         if (!active) return;
         setCommunities(list);
-        const firstId = list[0]?.id || null;
+        const firstId =
+          externalSelectedId && list.some((c) => c.id === externalSelectedId)
+            ? externalSelectedId
+            : list[0]?.id || null;
         setSelectedId(firstId);
         if (firstId) {
           const firstDetail = await circleApi.getCommunityDetail(firstId).catch(() => null);
           if (active && firstDetail) {
             await applyLoadedDetail(firstDetail);
+            onSyncCommunities?.(list, firstDetail);
           }
+        } else if (active) {
+          onSyncCommunities?.(list, null);
         }
         if (active) setLoadingList(false);
       })
@@ -318,7 +332,24 @@ export function CommunityWorkbench({
     return () => {
       active = false;
     };
-  }, [applyLoadedDetail]);
+  }, [applyLoadedDetail, externalSelectedId, onSyncCommunities]);
+
+  useEffect(() => {
+    if (!externalSelectedId || externalSelectedId === selectedId) return;
+    if (!communities.some((c) => c.id === externalSelectedId)) return;
+    let active = true;
+    void circleApi
+      .getCommunityDetail(externalSelectedId)
+      .then(async (data) => {
+        if (!active) return;
+        setSelectedId(externalSelectedId);
+        await applyLoadedDetail(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [externalSelectedId, selectedId, communities, applyLoadedDetail]);
 
   // Sync selected channel/role override states and live effective permission resolution
   useEffect(() => {

@@ -19,7 +19,6 @@ import type {
 export interface OnlineMember {
   userId: string;
   name: string;
-  email: string;
   status?: string;
   customText?: string | null;
 }
@@ -711,12 +710,18 @@ export function useChat(activeUser?: {
     [currentChannel],
   );
 
-  const addFriendByEmail = async (friendEmail: string) => {
+  const startDirectChat = async (payload: {
+    targetUserId?: string;
+    username?: string;
+    friendEmail?: string;
+  }) => {
     if (!activeUser?.id) return { success: false, error: 'User not logged in' };
     try {
       const { data } = await axiosInstance.post<Channel>('/chat/direct', {
         currentUserId: activeUser.id,
-        friendEmail: friendEmail.trim(),
+        ...(payload.targetUserId ? { targetUserId: payload.targetUserId.trim() } : {}),
+        ...(payload.username ? { username: payload.username.trim().replace(/^@+/, '') } : {}),
+        ...(payload.friendEmail ? { friendEmail: payload.friendEmail.trim() } : {}),
       });
 
       setDirectChats((prev) => {
@@ -731,6 +736,14 @@ export function useChat(activeUser?: {
         err instanceof Error ? err.message : 'Connection error';
       return { success: false, error: errorMessage };
     }
+  };
+
+  const addFriendByEmail = async (identifier: string) => {
+    const cleaned = identifier.trim();
+    const isEmail = cleaned.includes('@') && cleaned.includes('.') && !cleaned.startsWith('@');
+    return startDirectChat(
+      isEmail ? { friendEmail: cleaned } : { username: cleaned.replace(/^@+/, '') },
+    );
   };
 
   const createGroup = async (name: string, description?: string) => {
@@ -807,6 +820,7 @@ export function useChat(activeUser?: {
     forwardMessage,
     markRead,
     uploadFile,
+    startDirectChat,
     addFriendByEmail,
     createGroup,
     startCall,
