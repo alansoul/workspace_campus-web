@@ -10,11 +10,13 @@ import type {
   Channel,
   ChannelRoleOverride,
   ChatMessage,
+  ChatPollSummary,
   ChatThread,
   CircleChannelType,
   CircleConversationsResponse,
   CircleCursorMessagesResponse,
   CircleDevice,
+  CircleGifItem,
   CircleMeResponse,
   CirclePermission,
   CirclePreferences,
@@ -22,12 +24,14 @@ import type {
   CirclePublicProfile,
   CircleSearchMessageHit,
   CircleSearchUser,
+  CircleStickersResponse,
   CommunityCategory,
   CommunityDetail,
   CommunityInvite,
   CommunityRole,
   CommunitySummary,
   CommunityVisibility,
+  CustomStickerItem,
   EffectiveChannelPermissions,
   ForumPost,
   MessageDraftRecord,
@@ -178,6 +182,8 @@ export const circleApi = {
     channelId: string,
     payload: {
       content: string;
+      messageType?: string;
+      metadata?: Record<string, unknown>;
       clientMessageId?: string;
       replyToId?: string;
       fileUrl?: string;
@@ -733,6 +739,70 @@ export const circleApi = {
     const { data } = await axiosInstance.patch<ForumPost>(
       `/circle/forum-posts/${postId}`,
       payload,
+    );
+    return data;
+  },
+
+  async searchGifs(
+    q?: string,
+    limit = 16,
+  ): Promise<{ items: CircleGifItem[]; source: string }> {
+    const { data } = await axiosInstance.get<{ items: CircleGifItem[]; source: string }>(
+      '/circle/media/gifs',
+      { params: { ...(q ? { q } : {}), limit } },
+    );
+    return data;
+  },
+
+  async listStickers(): Promise<CircleStickersResponse> {
+    const { data } = await axiosInstance.get<CircleStickersResponse>(
+      '/circle/media/stickers',
+    );
+    return data;
+  },
+
+  async createSticker(payload: {
+    label: string;
+    packName?: string;
+    emoji?: string;
+    imageUrl: string;
+  }): Promise<CustomStickerItem> {
+    const { data } = await axiosInstance.post<CustomStickerItem>(
+      '/circle/media/stickers',
+      payload,
+    );
+    return data;
+  },
+
+  async deleteSticker(stickerId: string): Promise<{ deleted: boolean; id: string }> {
+    const { data } = await axiosInstance.delete<{ deleted: boolean; id: string }>(
+      `/circle/media/stickers/${stickerId}`,
+    );
+    return data;
+  },
+
+  async createPoll(
+    channelId: string,
+    payload: { question: string; options: string[]; allowMultiple?: boolean },
+  ): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/channels/${channelId}/polls`,
+      payload,
+    );
+    return data;
+  },
+
+  async votePoll(pollId: string, optionId: string): Promise<ChatPollSummary> {
+    const { data } = await axiosInstance.post<ChatPollSummary>(
+      `/circle/polls/${pollId}/vote`,
+      { optionId },
+    );
+    return data;
+  },
+
+  async closePoll(pollId: string): Promise<ChatPollSummary> {
+    const { data } = await axiosInstance.post<ChatPollSummary>(
+      `/circle/polls/${pollId}/close`,
     );
     return data;
   },

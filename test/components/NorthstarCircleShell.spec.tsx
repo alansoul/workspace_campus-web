@@ -8,6 +8,7 @@ import { ChatSidebar } from '../../src/features/chat/ui/ChatSidebar';
 import { ChatFeed } from '../../src/features/chat/ui/ChatFeed';
 import { CommunitySidebar } from '../../src/features/chat/ui/CommunitySidebar';
 import { CommunityWorkbench } from '../../src/features/chat/ui/CommunityWorkbench';
+import { EmojiPickerPopover } from '../../src/features/chat/ui/EmojiPickerPopover';
 
 vi.mock('@/lib/socket', () => ({
   getSocket: () => ({
@@ -246,6 +247,60 @@ vi.mock('../../src/features/chat/services/circle.api', () => ({
       createdAt: '2026-12-02T10:06:00.000Z',
     }),
     listChannelThreads: vi.fn().mockResolvedValue([]),
+    searchGifs: vi.fn().mockResolvedValue({
+      items: [
+        {
+          id: 'gif-1',
+          title: 'Celebration dance',
+          url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif',
+          previewUrl: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/200w.gif',
+          width: 240,
+          height: 180,
+          tags: ['party'],
+        },
+      ],
+      provider: 'fallback',
+    }),
+    listStickers: vi.fn().mockResolvedValue({
+      builtinPacks: [
+        {
+          id: 'pack-campus',
+          name: 'Campus Vibes',
+          stickers: [
+            {
+              id: 'st-hi',
+              packId: 'pack-campus',
+              packName: 'Campus Vibes',
+              label: 'Namaste Campus',
+              emoji: '🙏',
+              bgColor: '#ECF9F1',
+              accentColor: '#008069',
+            },
+          ],
+        },
+      ],
+      customStickers: [
+        {
+          id: 'cst-1',
+          ownerId: 'user-1',
+          label: 'Team Noted',
+          imageUrl:
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          packName: 'My Stickers',
+          createdAt: '2026-12-03T10:00:00.000Z',
+        },
+      ],
+    }),
+    createSticker: vi.fn().mockResolvedValue({
+      id: 'cst-2',
+      ownerId: 'user-1',
+      label: 'Custom Spark',
+      imageUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      packName: 'My Stickers',
+      createdAt: '2026-12-03T10:05:00.000Z',
+    }),
+    deleteSticker: vi.fn().mockResolvedValue({ removed: true }),
   },
 }));
 
@@ -1050,5 +1105,146 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     );
 
     expect(screen.getByText('@aarav · Direct message')).toBeInTheDocument();
+  });
+
+  it('switches between Emoji, GIF, and Stickers tabs and invokes callbacks cleanly', async () => {
+    const onSelect = vi.fn();
+    const onSelectGif = vi.fn();
+    const onSelectSticker = vi.fn();
+    const onOpenCreateSticker = vi.fn();
+
+    render(
+      <EmojiPickerPopover
+        showRichTabs
+        onSelect={onSelect}
+        onSelectGif={onSelectGif}
+        onSelectSticker={onSelectSticker}
+        onOpenCreateSticker={onOpenCreateSticker}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Emoji' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'GIF' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Stickers' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'GIF' }));
+    await waitFor(() => {
+      expect(screen.getByAltText('Celebration dance')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByAltText('Celebration dance'));
+    expect(onSelectGif).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'gif-1', title: 'Celebration dance' }),
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Stickers' }));
+    await waitFor(() => {
+      expect(screen.getByText('Namaste Campus')).toBeInTheDocument();
+      expect(screen.getByText('Team Noted')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Create sticker/i })[0]);
+    expect(onOpenCreateSticker).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders Phase 2 attachment tray and rich Poll, Location, and email-free Contact cards', async () => {
+    const onVotePoll = vi.fn().mockResolvedValue(undefined);
+    const onStartDirect = vi.fn().mockResolvedValue(undefined);
+
+    const richMessages: ChatMessage[] = [
+      {
+        id: 'm-poll',
+        channelId: 'ch-1',
+        senderId: 'peer-2',
+        senderName: 'Aarav Rao',
+        content: 'Where should we hold sprint review?',
+        messageType: 'POLL',
+        createdAt: '2026-12-03T10:00:00.000Z',
+        poll: {
+          id: 'poll-1',
+          channelId: 'ch-1',
+          messageId: 'm-poll',
+          createdById: 'peer-2',
+          question: 'Where should we hold sprint review?',
+          allowMultiple: false,
+          isClosed: false,
+          totalVotes: 3,
+          options: [
+            { id: 'opt-1', text: 'SAC Auditorium', position: 0, voteCount: 2, votedByMe: true },
+            { id: 'opt-2', text: 'AI Lab 302', position: 1, voteCount: 1, votedByMe: false },
+          ],
+        },
+      },
+      {
+        id: 'm-loc',
+        channelId: 'ch-1',
+        senderId: 'peer-2',
+        senderName: 'Aarav Rao',
+        content: 'Academic Block C',
+        messageType: 'LOCATION',
+        createdAt: '2026-12-03T10:01:00.000Z',
+        metadata: {
+          label: 'Academic Block C',
+          address: 'IIIT Naya Raipur',
+          lat: 21.1285,
+          lng: 81.7662,
+        },
+      },
+      {
+        id: 'm-contact',
+        channelId: 'ch-1',
+        senderId: 'peer-2',
+        senderName: 'Aarav Rao',
+        content: 'Priya Nair',
+        messageType: 'CONTACT',
+        createdAt: '2026-01-03T10:02:00.000Z',
+        metadata: {
+          userId: 'peer-3',
+          fullName: 'Priya Nair',
+          username: 'priya',
+          branch: 'CSE',
+          universityShortCode: 'IIITNR',
+        },
+      },
+    ];
+
+    render(
+      <ChatFeed
+        currentChannel={{ id: 'ch-1', name: 'general', isDirect: false }}
+        messages={richMessages}
+        isLoadingMessages={false}
+        currentUserId="user-1"
+        onSendMessage={vi.fn()}
+        onCreatePoll={vi.fn()}
+        onVotePoll={onVotePoll}
+        onStartDirect={onStartDirect}
+        onUploadFile={vi.fn()}
+        onStartCall={vi.fn()}
+        getInitials={(name) => (name || 'U').slice(0, 2).toUpperCase()}
+        theme="light"
+        onToggleTheme={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Where should we hold sprint review?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /AI Lab 302/i }));
+    await waitFor(() => {
+      expect(onVotePoll).toHaveBeenCalledWith('m-poll', 'poll-1', 'opt-2');
+    });
+
+    expect(screen.getByText('Academic Block C')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open in Maps/i })).toBeInTheDocument();
+
+    expect(screen.getByText('Priya Nair')).toBeInTheDocument();
+    expect(screen.queryByText(/@iiitnr\.edu\.in/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Message Peer/i }));
+    expect(onStartDirect).toHaveBeenCalledWith('peer-3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
+    expect(screen.getByRole('button', { name: 'Gallery' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Camera' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Document' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Location' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Contact' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Poll' })).toBeInTheDocument();
   });
 });

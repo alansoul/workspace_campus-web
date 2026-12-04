@@ -116,12 +116,86 @@ export interface HydratedReplyTo {
   isDeleted?: boolean;
 }
 
+export type CircleMessageType =
+  | 'TEXT'
+  | 'IMAGE'
+  | 'VIDEO'
+  | 'AUDIO'
+  | 'FILE'
+  | 'STICKER'
+  | 'GIF'
+  | 'LOCATION'
+  | 'CONTACT'
+  | 'POLL';
+
+export interface ChatPollOptionSummary {
+  id: string;
+  text: string;
+  position: number;
+  voteCount: number;
+  votedByMe: boolean;
+}
+
+export interface ChatPollSummary {
+  id: string;
+  channelId: string;
+  messageId: string;
+  createdById: string;
+  question: string;
+  allowMultiple: boolean;
+  isClosed: boolean;
+  totalVotes: number;
+  options: ChatPollOptionSummary[];
+}
+
+export interface CircleGifItem {
+  id: string;
+  title: string;
+  url: string;
+  previewUrl: string;
+  width: number;
+  height: number;
+  tags: string[];
+}
+
+export interface BuiltinStickerItem {
+  id: string;
+  packId: string;
+  packName: string;
+  label: string;
+  emoji: string;
+  bgColor: string;
+  accentColor: string;
+}
+
+export interface CustomStickerItem {
+  id: string;
+  ownerId: string;
+  packName: string;
+  label: string;
+  emoji?: string | null;
+  imageUrl: string;
+  createdAt: string;
+}
+
+export interface CircleStickersResponse {
+  builtinPacks: Array<{
+    id: string;
+    name: string;
+    stickers: BuiltinStickerItem[];
+  }>;
+  customStickers: CustomStickerItem[];
+}
+
 export interface ChatMessage {
   id: string;
   content: string;
   channelId: string;
   senderId: string;
   senderName: string;
+  messageType?: CircleMessageType | string;
+  metadata?: Record<string, unknown> | null;
+  poll?: ChatPollSummary | null;
   clientMessageId?: string | null;
   forwardedFromId?: string | null;
   replyToId?: string | null;

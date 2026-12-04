@@ -32,6 +32,14 @@ import {
   Clock,
   Lock,
   MessageSquare,
+  Camera,
+  MapPin,
+  UserRound,
+  BarChart3,
+  Sticker,
+  Trash2,
+  ExternalLink,
+  Check,
 } from 'lucide-react';
 import {
   Channel,
@@ -49,7 +57,17 @@ import {
   parseReplyPayload,
   resolveChatAssetUrl,
 } from '../utils/messageFormat';
-import { EmojiPickerPopover } from './EmojiPickerPopover';
+import {
+  EmojiPickerPopover,
+  StickerPickPayload,
+} from './EmojiPickerPopover';
+import {
+  CameraCaptureModal,
+  ContactShareModal,
+  LocationShareModal,
+  PollCreatorModal,
+  StickerCreatorModal,
+} from './RichMediaModals';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -192,9 +210,22 @@ interface ChatFeedProps {
       fileType?: string;
       fileName?: string;
       fileSize?: number;
+      messageType?: string;
+      metadata?: Record<string, unknown>;
     },
     replyToId?: string,
   ) => void;
+  onCreatePoll?: (
+    channelId: string,
+    payload: { question: string; options: string[]; allowMultiple?: boolean },
+  ) => Promise<unknown>;
+  onVotePoll?: (
+    messageId: string,
+    pollId: string,
+    optionId: string,
+  ) => Promise<unknown>;
+  onClosePoll?: (messageId: string, pollId: string) => Promise<unknown>;
+  onStartDirect?: (friendId: string) => Promise<unknown>;
   onDeleteMessage?: (messageId: string, mode?: 'SOFT' | 'HARD') => void;
   onEditMessage?: (messageId: string, content: string) => void;
   onToggleReaction?: (messageId: string, emoji: string) => void;
@@ -235,6 +266,10 @@ export function ChatFeed({
   currentCommunityName,
   onBackToSpace,
   onSendMessage,
+  onCreatePoll,
+  onVotePoll,
+  onClosePoll,
+  onStartDirect,
   onDeleteMessage,
   onEditMessage,
   onToggleReaction,
@@ -271,6 +306,10 @@ export function ChatFeed({
   const [isUploading, setIsUploading] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
+  const [activeRichModal, setActiveRichModal] = useState<
+    'sticker' | 'camera' | 'location' | 'contact' | 'poll' | null
+  >(null);
+  const [pollVotingId, setPollVotingId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editInput, setEditInput] = useState('');
   const [activeThread, setActiveThread] = useState<ChatThread | null>(null);
@@ -285,6 +324,7 @@ export function ChatFeed({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recCancelledRef = useRef(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [acceptedMimeTypes, setAcceptedMimeTypes] = useState('*/*');
 
@@ -454,8 +494,22 @@ export function ChatFeed({
     }
   };
 
+  const cancelVoiceRecording = () => {
+    recCancelledRef.current = true;
+    if (recTimerRef.current) {
+      clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecordingVoice(false);
+    setRecordingSec(0);
+  };
+
   const toggleVoiceRecording = async () => {
     if (isRecordingVoice && mediaRecorderRef.current) {
+      recCancelledRef.current = false;
       mediaRecorderRef.current.stop();
       setIsRecordingVoice(false);
       if (recTimerRef.current) {
@@ -475,24 +529,42 @@ export function ChatFeed({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : 'video/webm';
+      const recorder = MediaRecorder.isTypeSupported(preferredMime)
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       const chunks: BlobPart[] = [];
+      let recordedDuration = 0;
+      recCancelledRef.current = false;
+
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunks.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks, { type: 'video/webm' });
-        if (blob.size < 256) return;
+        if (recCancelledRef.current) {
+          recCancelledRef.current = false;
+          setRecordingSec(0);
+          return;
+        }
+        const blob = new Blob(chunks, { type: preferredMime });
+        if (blob.size < 256) {
+          setRecordingSec(0);
+          return;
+        }
         const file = new File([blob], `voice-note-${Date.now()}.webm`, {
-          type: 'video/webm',
+          type: preferredMime,
         });
         try {
           setIsUploading(true);
           const uploaded = await onUploadFile(file);
-          onSendMessage(`🎤 Voice note (${recordingSec}s)`, {
+          onSendMessage(`🎤 Voice note (${Math.max(1, recordedDuration)}s)`, {
             ...uploaded,
             fileType: 'AUDIO',
+            messageType: 'AUDIO',
+            metadata: { kind: 'AUDIO', durationSec: Math.max(1, recordedDuration) },
           });
         } catch {
           window.alert('Voice upload failed. Check connection and try again.');
@@ -507,11 +579,51 @@ export function ChatFeed({
       setIsRecordingVoice(true);
       recorder.start();
       recTimerRef.current = setInterval(() => {
-        setRecordingSec((s) => s + 1);
+        recordedDuration += 1;
+        setRecordingSec(recordedDuration);
       }, 1000);
     } catch {
       setIsRecordingVoice(false);
     }
+  };
+
+  const handleSendGif = (gif: { id: string; title: string; url: string; previewUrl: string }) => {
+    if (!currentChannel || isChannelReadOnly) return;
+    onSendMessage(gif.title, {
+      fileUrl: gif.url,
+      fileType: 'GIF',
+      fileName: `${gif.title}.gif`,
+      messageType: 'GIF',
+      metadata: {
+        kind: 'GIF',
+        gifId: gif.id,
+        title: gif.title,
+        previewUrl: gif.previewUrl,
+        url: gif.url,
+      },
+    });
+    setEmojiMenuOpen(false);
+  };
+
+  const handleSendSticker = (sticker: StickerPickPayload) => {
+    if (!currentChannel || isChannelReadOnly) return;
+    onSendMessage(sticker.label, {
+      fileUrl: sticker.imageUrl || undefined,
+      fileType: 'STICKER',
+      fileName: sticker.label,
+      messageType: 'STICKER',
+      metadata: {
+        kind: 'STICKER',
+        stickerId: sticker.id,
+        label: sticker.label,
+        emoji: sticker.emoji,
+        imageUrl: sticker.imageUrl,
+        bgColor: sticker.bgColor,
+        accentColor: sticker.accentColor,
+        packName: sticker.packName,
+      },
+    });
+    setEmojiMenuOpen(false);
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -1297,13 +1409,299 @@ export function ChatFeed({
                           </div>
                         )}
 
-                        {/* Image attachment */}
-                        {!isAudio && msg.fileType === 'IMAGE' && msg.fileUrl && (
-                          <ResilientChatImage
-                            src={fileFullUrl}
-                            alt={msg.fileName || 'Photo attachment'}
-                          />
+                        {/* Video attachment */}
+                        {!isAudio &&
+                          (msg.fileType === 'VIDEO' || msg.messageType === 'VIDEO') &&
+                          msg.fileUrl && (
+                            <div className="mb-2 overflow-hidden rounded-xl border border-black/10 bg-black">
+                              <video
+                                controls
+                                preload="metadata"
+                                src={fileFullUrl}
+                                className="max-h-72 w-full max-w-sm rounded-xl object-contain"
+                              />
+                            </div>
+                          )}
+
+                        {/* GIF attachment */}
+                        {(msg.messageType === 'GIF' || msg.fileType === 'GIF') && (
+                          <div className="relative mb-1.5 overflow-hidden rounded-xl border border-black/10 bg-black/5 dark:border-white/10">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                getFileUrl(
+                                  (typeof msg.metadata?.url === 'string'
+                                    ? msg.metadata.url
+                                    : msg.fileUrl) || undefined,
+                                ) || ''
+                              }
+                              alt={
+                                typeof msg.metadata?.title === 'string'
+                                  ? msg.metadata.title
+                                  : msg.content || 'GIF'
+                              }
+                              loading="lazy"
+                              className="max-h-60 w-auto max-w-full rounded-xl object-contain"
+                            />
+                            <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white uppercase">
+                              GIF
+                            </span>
+                          </div>
                         )}
+
+                        {/* Sticker message */}
+                        {(msg.messageType === 'STICKER' || msg.fileType === 'STICKER') && (() => {
+                          const meta = msg.metadata || {};
+                          const stickerImg = getFileUrl(
+                            (typeof meta.imageUrl === 'string'
+                              ? meta.imageUrl
+                              : msg.fileUrl) || undefined,
+                          );
+                          const stickerEmoji =
+                            typeof meta.emoji === 'string' ? meta.emoji : null;
+                          const stickerLabel =
+                            typeof meta.label === 'string' ? meta.label : msg.content;
+                          const bgColor =
+                            typeof meta.bgColor === 'string' ? meta.bgColor : '#ECF9F1';
+                          const accentColor =
+                            typeof meta.accentColor === 'string'
+                              ? meta.accentColor
+                              : '#008069';
+
+                          if (stickerImg) {
+                            return (
+                              <div className="mb-1 flex flex-col items-center rounded-2xl bg-black/5 p-2 dark:bg-white/5">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={stickerImg}
+                                  alt={stickerLabel || 'Sticker'}
+                                  className="h-32 w-32 rounded-xl object-contain"
+                                />
+                                {stickerLabel && (
+                                  <span className="mt-1 text-[10px] font-bold text-[#3B4A54] dark:text-[#D1D7DB]">
+                                    {stickerLabel}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div
+                              className="mb-1 flex min-w-36 flex-col items-center justify-center rounded-2xl border px-4 py-3 text-center shadow-2xs"
+                              style={{
+                                backgroundColor: bgColor,
+                                borderColor: accentColor,
+                              }}
+                            >
+                              {stickerEmoji && (
+                                <span className="text-4xl leading-none">{stickerEmoji}</span>
+                              )}
+                              <span
+                                className="mt-1.5 text-xs font-extrabold tracking-wide uppercase"
+                                style={{ color: accentColor }}
+                              >
+                                {stickerLabel}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Shared Location Card */}
+                        {msg.messageType === 'LOCATION' && (() => {
+                          const meta = msg.metadata || {};
+                          const lat = typeof meta.lat === 'number' ? meta.lat : 0;
+                          const lng = typeof meta.lng === 'number' ? meta.lng : 0;
+                          const label =
+                            typeof meta.label === 'string'
+                              ? meta.label
+                              : 'Shared location';
+                          const address =
+                            typeof meta.address === 'string' ? meta.address : '';
+                          const mapsHref = `https://www.google.com/maps?q=${encodeURIComponent(
+                            `${lat},${lng}`,
+                          )}`;
+                          return (
+                            <div className="mb-1 w-64 max-w-full overflow-hidden rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] text-[#111B21] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]">
+                              <div className="flex items-start gap-2.5 p-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                                  <MapPin className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-bold">{label}</p>
+                                  {address && (
+                                    <p className="truncate text-[10px] text-[#667781] dark:text-[#8696A0]">
+                                      {address}
+                                    </p>
+                                  )}
+                                  <p className="mt-0.5 font-mono text-[10px] text-[#54656F] dark:text-[#AEBAC1]">
+                                    {lat.toFixed(5)}, {lng.toFixed(5)}
+                                  </p>
+                                </div>
+                              </div>
+                              <a
+                                href={mapsHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-center gap-1.5 border-t border-[#DFDBD2] py-1.5 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:text-[#00A884] dark:hover:bg-[#182229]"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>Open in Maps</span>
+                              </a>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Shared Peer Contact Card (privacy-safe: zero email rendered) */}
+                        {msg.messageType === 'CONTACT' && (() => {
+                          const meta = msg.metadata || {};
+                          const contactUserId =
+                            typeof meta.userId === 'string' ? meta.userId : '';
+                          const contactFullName =
+                            typeof meta.fullName === 'string'
+                              ? meta.fullName
+                              : msg.content || 'Campus Peer';
+                          const contactUsername =
+                            typeof meta.username === 'string' ? meta.username : '';
+                          const contactBranch =
+                            typeof meta.branch === 'string' ? meta.branch : '';
+                          const contactUni =
+                            typeof meta.universityShortCode === 'string'
+                              ? meta.universityShortCode
+                              : '';
+
+                          return (
+                            <div className="mb-1 w-64 max-w-full overflow-hidden rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] text-[#111B21] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]">
+                              <div className="flex items-center gap-2.5 p-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008069] text-xs font-bold text-white dark:bg-[#00A884] dark:text-[#0B141A]">
+                                  {getInitials(contactFullName)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-bold">{contactFullName}</p>
+                                  {contactUsername && (
+                                    <p className="truncate text-[10px] text-[#667781] dark:text-[#8696A0]">
+                                      @{contactUsername}
+                                      {contactBranch ? ` · ${contactBranch}` : ''}
+                                      {contactUni ? ` · ${contactUni}` : ''}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              {onStartDirect &&
+                                contactUserId &&
+                                contactUserId !== currentUserId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void onStartDirect(contactUserId)}
+                                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-t border-[#DFDBD2] py-1.5 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:text-[#00A884] dark:hover:bg-[#182229]"
+                                  >
+                                    <MessageSquare className="h-3 w-3" />
+                                    <span>Message Peer</span>
+                                  </button>
+                                )}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Interactive Poll Card */}
+                        {(msg.poll || msg.messageType === 'POLL') && msg.poll && (
+                          <div className="mb-1 w-72 max-w-full rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] p-3 text-[#111B21] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]">
+                            <div className="mb-2 flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#008069] uppercase dark:text-[#00A884]">
+                                  <BarChart3 className="h-3 w-3" />
+                                  <span>
+                                    {msg.poll.isClosed
+                                      ? 'Poll closed'
+                                      : msg.poll.allowMultiple
+                                        ? 'Select one or more'
+                                        : 'Select one'}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-xs font-bold">{msg.poll.question}</p>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-semibold text-[#54656F] dark:bg-white/10 dark:text-[#AEBAC1]">
+                                {msg.poll.totalVotes} {msg.poll.totalVotes === 1 ? 'vote' : 'votes'}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {msg.poll.options.map((opt) => {
+                                const pct =
+                                  msg.poll && msg.poll.totalVotes > 0
+                                    ? Math.round((opt.voteCount / msg.poll.totalVotes) * 100)
+                                    : 0;
+                                const isVoted = Boolean(opt.votedByMe);
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={
+                                      msg.poll?.isClosed ||
+                                      !onVotePoll ||
+                                      pollVotingId === opt.id
+                                    }
+                                    onClick={async () => {
+                                      if (!msg.poll || !onVotePoll) return;
+                                      setPollVotingId(opt.id);
+                                      try {
+                                        await onVotePoll(msg.id, msg.poll.id, opt.id);
+                                      } finally {
+                                        setPollVotingId(null);
+                                      }
+                                    }}
+                                    className={`relative w-full cursor-pointer overflow-hidden rounded-lg border px-2.5 py-2 text-left text-xs transition disabled:cursor-default ${
+                                      isVoted
+                                        ? 'border-[#008069] bg-[#ECF9F1] font-semibold dark:border-[#00A884] dark:bg-[#005C4B]/40'
+                                        : 'border-[#DFDBD2] bg-white hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:bg-[#202C33] dark:hover:bg-[#2A3942]'
+                                    }`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute inset-y-0 left-0 bg-[#008069]/12 transition-all dark:bg-[#00A884]/20"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                    <span className="relative flex items-center justify-between gap-2">
+                                      <span className="flex min-w-0 items-center gap-1.5">
+                                        {isVoted && (
+                                          <Check className="h-3.5 w-3.5 shrink-0 text-[#008069] dark:text-[#00A884]" />
+                                        )}
+                                        <span className="truncate">{opt.text}</span>
+                                      </span>
+                                      <span className="shrink-0 text-[10px] font-semibold text-[#54656F] dark:text-[#AEBAC1]">
+                                        {pct}% ({opt.voteCount})
+                                      </span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {!msg.poll.isClosed &&
+                              onClosePoll &&
+                              (msg.senderId === currentUserId || isAdmin) && (
+                                <button
+                                  type="button"
+                                  onClick={() => void onClosePoll(msg.id, msg.poll!.id)}
+                                  className="mt-2 text-[10px] font-semibold text-[#54656F] underline hover:text-rose-600 dark:text-[#AEBAC1]"
+                                >
+                                  Close poll
+                                </button>
+                              )}
+                          </div>
+                        )}
+
+                        {/* Image attachment */}
+                        {!isAudio &&
+                          msg.fileType === 'IMAGE' &&
+                          msg.messageType !== 'GIF' &&
+                          msg.messageType !== 'STICKER' &&
+                          msg.fileUrl && (
+                            <ResilientChatImage
+                              src={fileFullUrl}
+                              alt={msg.fileName || 'Photo attachment'}
+                            />
+                          )}
 
                         {/* Document attachment */}
                         {!isAudio &&
@@ -1356,7 +1754,12 @@ export function ChatFeed({
                             </div>
                           )}
 
-                        {parsed.body && <p className="whitespace-pre-wrap break-words">{parsed.body}</p>}
+                        {parsed.body &&
+                          !['GIF', 'STICKER', 'LOCATION', 'CONTACT', 'POLL'].includes(
+                            msg.messageType || '',
+                          ) && (
+                            <p className="whitespace-pre-wrap break-words">{parsed.body}</p>
+                          )}
 
                         {(isMe || isPinned || isSaved) && (
                           <div
@@ -1484,7 +1887,7 @@ export function ChatFeed({
         </div>
       )}
 
-      {/* Attachment menu */}
+      {/* WhatsApp-style Attachment Tray */}
       {menuOpen && (
         <>
           <button
@@ -1493,46 +1896,203 @@ export function ChatFeed({
             className="absolute inset-0 z-20 cursor-default"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="absolute bottom-21 left-3 z-30 flex w-56 flex-col gap-1 rounded-2xl border border-[#DFDBD2] bg-white p-2 shadow-xl shadow-black/10 sm:left-5 dark:border-[#2A3942] dark:bg-[#202C33]">
+          <div className="absolute bottom-20 left-3 z-30 grid w-72 grid-cols-3 gap-2 rounded-2xl border border-[#DFDBD2] bg-white p-3 shadow-2xl shadow-black/15 sm:left-5 dark:border-[#2A3942] dark:bg-[#202C33]">
             <button
               type="button"
-              onClick={() => openFilePicker('.pdf,.doc,.docx,.txt,application/pdf')}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#111B21] transition hover:bg-[#F0F2F5] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]"
+              onClick={() => openFilePicker('image/*,video/*')}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#008069] text-white">
-                <FileText className="h-4 w-4" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-500 text-white shadow-xs">
+                <ImageIcon className="h-5 w-5" />
               </span>
-              <span>
-                <span className="block font-semibold">Document</span>
-                <span className="mt-0.5 block text-[10px] text-[#667781]">PDF, DOC, DOCX, TXT</span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Gallery
               </span>
             </button>
             <button
               type="button"
-              onClick={() => openFilePicker('image/*')}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#111B21] transition hover:bg-[#F0F2F5] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('camera');
+              }}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00A884] text-white">
-                <ImageIcon className="h-4 w-4" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-rose-500 text-white shadow-xs">
+                <Camera className="h-5 w-5" />
               </span>
-              <span>
-                <span className="block font-semibold">Photos &amp; images</span>
-                <span className="mt-0.5 block text-[10px] text-[#667781]">Select an image to upload</span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Camera
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                openFilePicker('.pdf,.doc,.docx,.txt,.csv,.zip,application/pdf')
+              }
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-600 text-white shadow-xs">
+                <FileText className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Document
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('location');
+              }}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                <MapPin className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Location
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('contact');
+              }}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-600 text-white shadow-xs">
+                <UserRound className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Contact
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('poll');
+              }}
+              disabled={!onCreatePoll}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] disabled:opacity-40 dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
+                <BarChart3 className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Poll
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('sticker');
+              }}
+              className="col-span-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] px-3 py-2 text-xs font-semibold text-[#008069] transition hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#00A884] dark:hover:bg-[#182229]"
+            >
+              <Sticker className="h-4 w-4" />
+              <span>Create Custom Sticker</span>
             </button>
           </div>
         </>
       )}
 
-      {/* Searchable WhatsApp-style Emoji Picker */}
+      {/* Searchable WhatsApp-style Tabbed Emoji / GIF / Stickers Drawer */}
       {emojiMenuOpen && (
-        <div className="absolute bottom-20 right-4 z-40 sm:right-14">
+        <div className="absolute bottom-20 left-3 z-40 sm:left-5">
           <EmojiPickerPopover
-            title="Emoji"
+            title="Emoji, GIFs & Stickers"
+            align="left"
+            showRichTabs
             onClose={() => setEmojiMenuOpen(false)}
             onSelect={(em) => updateInputText(inputText + em)}
+            onSelectGif={handleSendGif}
+            onSelectSticker={handleSendSticker}
+            onOpenCreateSticker={() => {
+              setEmojiMenuOpen(false);
+              setActiveRichModal('sticker');
+            }}
           />
         </div>
+      )}
+
+      {/* Rich Media Modals */}
+      {activeRichModal === 'sticker' && (
+        <StickerCreatorModal
+          onClose={() => setActiveRichModal(null)}
+          onCreatedAndSend={(sticker) => {
+            handleSendSticker({
+              id: sticker.id,
+              label: sticker.label,
+              imageUrl: sticker.imageUrl,
+              packName: sticker.packName,
+            });
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'camera' && (
+        <CameraCaptureModal
+          onClose={() => setActiveRichModal(null)}
+          onCaptureSend={async (file, kind, caption) => {
+            const uploaded = await onUploadFile(file);
+            onSendMessage(caption || (kind === 'VIDEO' ? 'Camera video' : 'Camera photo'), {
+              ...uploaded,
+              fileType: kind,
+              messageType: kind,
+              metadata: { kind },
+            });
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'location' && (
+        <LocationShareModal
+          onClose={() => setActiveRichModal(null)}
+          onShareLocation={(loc) => {
+            onSendMessage(loc.label, {
+              messageType: 'LOCATION',
+              metadata: {
+                kind: 'LOCATION',
+                label: loc.label,
+                address: loc.address || '',
+                lat: loc.lat,
+                lng: loc.lng,
+              },
+            });
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'contact' && (
+        <ContactShareModal
+          onClose={() => setActiveRichModal(null)}
+          onShareContact={(contact) => {
+            onSendMessage(contact.fullName, {
+              messageType: 'CONTACT',
+              metadata: {
+                kind: 'CONTACT',
+                userId: contact.userId,
+                fullName: contact.fullName,
+                username: contact.username,
+                branch: contact.branch || null,
+                universityShortCode: contact.universityShortCode || null,
+              },
+            });
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'poll' && currentChannel && onCreatePoll && (
+        <PollCreatorModal
+          onClose={() => setActiveRichModal(null)}
+          onCreatePoll={async (payload) => {
+            await onCreatePoll(currentChannel.id, payload);
+            setActiveRichModal(null);
+          }}
+        />
       )}
 
       {/* Forward Message Modal */}
@@ -1651,6 +2211,7 @@ export function ChatFeed({
             onClick={() => setEmojiMenuOpen((v) => !v)}
             disabled={!currentChannel || isChannelReadOnly}
             aria-label="Insert emoji"
+            title="Emoji, GIF & Stickers"
             className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition ${
               emojiMenuOpen
                 ? 'bg-[#D9FDD3] text-[#008069] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
@@ -1659,6 +2220,29 @@ export function ChatFeed({
           >
             <Smile className="h-4 w-4" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveRichModal('camera')}
+            disabled={!currentChannel || isUploading || isRecordingVoice || isChannelReadOnly}
+            aria-label="Open camera"
+            title="Camera (Photo & Video)"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#54656F] transition hover:bg-[#F0F2F5] disabled:opacity-40 dark:text-[#AEBAC1] dark:hover:bg-[#374248]"
+          >
+            <Camera className="h-4 w-4" />
+          </button>
+
+          {isRecordingVoice && (
+            <button
+              type="button"
+              onClick={cancelVoiceRecording}
+              aria-label="Discard voice note"
+              title="Discard recording"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-100 text-rose-600 transition hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
 
           <button
             type="button"

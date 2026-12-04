@@ -77,6 +77,9 @@ export function ChatApp() {
     togglePin,
     toggleSave,
     forwardMessage,
+    createPoll,
+    votePoll,
+    closePoll,
     markRead,
     uploadFile,
     startDirectChat,
@@ -527,6 +530,10 @@ export function ChatApp() {
             isCommunityStage ? () => setCommunityViewMode('workbench') : undefined
           }
           onSendMessage={sendMessage}
+          onCreatePoll={createPoll}
+          onVotePoll={votePoll}
+          onClosePoll={closePoll}
+          onStartDirect={(friendId) => handleStartDirect({ targetUserId: friendId })}
           onDeleteMessage={deleteMessage}
           onEditMessage={editMessage}
           onToggleReaction={toggleReaction}
