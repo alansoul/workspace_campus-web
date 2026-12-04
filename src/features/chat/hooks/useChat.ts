@@ -9,10 +9,14 @@ import { circleApi, generateClientMessageId } from '../services/circle.api';
 const { getSocket } = socketModule;
 import type {
   Channel,
+  ChatEventCardSummary,
   ChatMessage,
+  ChatPaymentRequestSummary,
   ChatPollSummary,
   CirclePresence,
   CirclePresenceStatus,
+  ConversationUserState,
+  EventRsvpResponse,
   ReactionSummary,
   TypingUser,
 } from '../types/chat.types';
@@ -20,6 +24,7 @@ import type {
 export interface OnlineMember {
   userId: string;
   name: string;
+  avatarUrl?: string | null;
   status?: string;
   customText?: string | null;
 }
@@ -152,26 +157,36 @@ export function useChat(activeUser?: {
     async function loadData() {
       try {
         const userId = activeUser?.id;
-        const [channelsRes, directRes] = await Promise.all([
-          axiosInstance.get<Channel[]>('/chat/channels', {
-            params: userId ? { userId } : undefined,
-          }),
-          userId
-            ? axiosInstance.get<Channel[]>('/chat/direct', {
-                params: { userId },
-              })
-            : Promise.resolve(null),
-        ]);
+        let loadedChannels: Channel[] = [];
+        let loadedDirects: Channel[] = [];
 
-        if (isMounted && channelsRes?.data) {
-          setChannels(channelsRes.data);
-          if (channelsRes.data.length > 0) {
-            setCurrentChannel((prev) => prev ?? channelsRes.data[0]);
+        try {
+          const conv = await circleApi.listConversations();
+          if (conv && (Array.isArray(conv.channels) || Array.isArray(conv.directs))) {
+            loadedChannels = conv.channels || [];
+            loadedDirects = conv.directs || [];
           }
+        } catch {
+          const [channelsRes, directRes] = await Promise.all([
+            axiosInstance.get<Channel[]>('/chat/channels', {
+              params: userId ? { userId } : undefined,
+            }),
+            userId
+              ? axiosInstance.get<Channel[]>('/chat/direct', {
+                  params: { userId },
+                })
+              : Promise.resolve(null),
+          ]);
+          loadedChannels = channelsRes?.data || [];
+          loadedDirects = directRes?.data || [];
         }
 
-        if (isMounted && directRes?.data) {
-          setDirectChats(directRes.data);
+        if (isMounted) {
+          setChannels(loadedChannels);
+          if (loadedChannels.length > 0) {
+            setCurrentChannel((prev) => prev ?? loadedChannels[0]);
+          }
+          setDirectChats(loadedDirects);
         }
       } catch (err) {
         console.error('Failed to load chat data:', err);
@@ -404,6 +419,43 @@ export function useChat(activeUser?: {
       );
     };
 
+    const onPaymentUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      paymentRequest: ChatPaymentRequestSummary;
+    }) => {
+      if (data.channelId !== channelId || !data.paymentRequest) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === data.messageId || m.paymentRequest?.id === data.paymentRequest.id
+            ? { ...m, paymentRequest: data.paymentRequest }
+            : m,
+        ),
+      );
+    };
+
+    const onEventUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      eventCard: ChatEventCardSummary;
+      actorUserId?: string;
+    }) => {
+      if (data.channelId !== channelId || !data.eventCard) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== data.messageId && m.eventCard?.id !== data.eventCard.id) return m;
+          const preservedMyResponse =
+            data.actorUserId && data.actorUserId === activeUser?.id
+              ? data.eventCard.myResponse
+              : m.eventCard?.myResponse ?? null;
+          return {
+            ...m,
+            eventCard: { ...data.eventCard, myResponse: preservedMyResponse },
+          };
+        }),
+      );
+    };
+
     socket.on('newMessage', onNewMessage);
     socket.on('message_deleted', onMessageDeleted);
     socket.on('message_edited', onMessageEdited);
@@ -412,6 +464,8 @@ export function useChat(activeUser?: {
     socket.on('circle:typing:update', onTypingUpdate);
     socket.on('circle:read:updated', onReadUpdated);
     socket.on('circle:poll:updated', onPollUpdated);
+    socket.on('circle:payment:updated', onPaymentUpdated);
+    socket.on('circle:event:updated', onEventUpdated);
 
     return () => {
       isMounted = false;
@@ -425,6 +479,8 @@ export function useChat(activeUser?: {
       socket.off('circle:typing:update', onTypingUpdate);
       socket.off('circle:read:updated', onReadUpdated);
       socket.off('circle:poll:updated', onPollUpdated);
+      socket.off('circle:payment:updated', onPaymentUpdated);
+      socket.off('circle:event:updated', onEventUpdated);
     };
   }, [currentChannel, activeUser?.id]);
 
@@ -835,6 +891,12 @@ export function useChat(activeUser?: {
     selectChannel: (ch: Channel) => {
       setCurrentChannel(ch);
       setIsLoadingMessages(true);
+      setChannels((prev) =>
+        prev.map((c) => (c.id === ch.id ? { ...c, unreadCount: 0 } : c)),
+      );
+      setDirectChats((prev) =>
+        prev.map((c) => (c.id === ch.id ? { ...c, unreadCount: 0 } : c)),
+      );
     },
     messages,
     hasMoreMessages,
@@ -883,6 +945,98 @@ export function useChat(activeUser?: {
         ),
       );
       return updated;
+    },
+    createPaymentRequest: async (
+      channelId: string,
+      payload: {
+        upiId: string;
+        payeeName: string;
+        amountPaise: number;
+        note?: string;
+        escrowContractId?: string;
+      },
+    ) => {
+      const created = await circleApi.createPaymentRequest(channelId, payload);
+      setMessages((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created],
+      );
+      return created;
+    },
+    markPaymentPaid: async (paymentId: string) => {
+      const updated = await circleApi.markPaymentPaid(paymentId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    cancelPaymentRequest: async (paymentId: string) => {
+      const updated = await circleApi.cancelPaymentRequest(paymentId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    createChatEvent: async (
+      channelId: string,
+      payload: {
+        title: string;
+        description?: string;
+        location?: string;
+        startsAt: string;
+        endsAt?: string;
+      },
+    ) => {
+      const created = await circleApi.createChatEvent(channelId, payload);
+      setMessages((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created],
+      );
+      return created;
+    },
+    rsvpChatEvent: async (eventId: string, response: EventRsvpResponse) => {
+      const updated = await circleApi.rsvpChatEvent(eventId, response);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.eventCard?.id === eventId ? { ...m, eventCard: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    updateConversationState: async (
+      channelId: string,
+      patch: Partial<ConversationUserState>,
+    ) => {
+      const applyPatch = (ch: Channel): Channel => {
+        if (ch.id !== channelId) return ch;
+        const nextState: ConversationUserState = {
+          isPinned: ch.userState?.isPinned ?? false,
+          isFavorite: ch.userState?.isFavorite ?? false,
+          isArchived: ch.userState?.isArchived ?? false,
+          isMuted: ch.userState?.isMuted ?? false,
+          chatTheme: ch.userState?.chatTheme ?? 'default',
+          ...patch,
+        };
+        return { ...ch, userState: nextState };
+      };
+      const sortPinned = (list: Channel[]) =>
+        [...list].sort(
+          (a, b) => Number(Boolean(b.userState?.isPinned)) - Number(Boolean(a.userState?.isPinned)),
+        );
+
+      setChannels((prev) => sortPinned(prev.map(applyPatch)));
+      setDirectChats((prev) => sortPinned(prev.map(applyPatch)));
+      setCurrentChannel((prev) => (prev ? applyPatch(prev) : prev));
+
+      try {
+        const saved = await circleApi.updateConversationState(channelId, patch);
+        return saved;
+      } catch {
+        toast.error('Unable to save chat preference.');
+        return null;
+      }
     },
     markRead,
     uploadFile,

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { CircleNavSection, CirclePresenceStatus } from '../types/chat.types';
 import { PRESENCE_META } from './CirclePanels';
+import { CircleAvatar } from './CircleAvatar';
 
 interface NavItem {
   id: CircleNavSection;
@@ -54,6 +55,8 @@ interface CircleAppShellProps {
   onSelectSection: (section: CircleNavSection) => void;
   presenceStatus: CirclePresenceStatus;
   userInitials: string;
+  userAvatarUrl?: string | null;
+  userName?: string;
   activeCallCount?: number;
   children: React.ReactNode;
 }
@@ -63,6 +66,8 @@ export function CircleAppShell({
   onSelectSection,
   presenceStatus,
   userInitials,
+  userAvatarUrl,
+  userName,
   activeCallCount = 0,
   children,
 }: CircleAppShellProps) {
@@ -125,11 +130,28 @@ export function CircleAppShell({
             onClick={() => onSelectSection('profile')}
             className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition-colors ${
               activeSection === 'profile'
-                ? 'bg-[#008069] text-white dark:bg-[#00A884] dark:text-[#0B141A]'
-                : 'bg-[#E7E3DC] text-[#111B21] hover:bg-[#DCD7CD] dark:bg-[#202C33] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]'
+                ? 'ring-2 ring-[#008069] ring-offset-2 dark:ring-[#00A884] dark:ring-offset-[#111B21]'
+                : ''
             }`}
           >
-            {userInitials || <User className="h-4 w-4" />}
+            {userAvatarUrl ? (
+              <CircleAvatar
+                src={userAvatarUrl}
+                name={userName}
+                initials={userInitials}
+                sizeClass="h-10 w-10 text-xs"
+              />
+            ) : (
+              <span
+                className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                  activeSection === 'profile'
+                    ? 'bg-[#008069] text-white dark:bg-[#00A884] dark:text-[#0B141A]'
+                    : 'bg-[#E7E3DC] text-[#111B21] hover:bg-[#DCD7CD] dark:bg-[#202C33] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]'
+                }`}
+              >
+                {userInitials || <User className="h-4 w-4" />}
+              </span>
+            )}
             <span
               className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#F7F5F0] dark:border-[#111B21] ${presenceDot}`}
             />

@@ -21,6 +21,7 @@ import type {
   CommunitySummary,
 } from '../types/chat.types';
 import { ChannelTypeIcon } from './CommunityWorkbench';
+import { CircleAvatar } from './CircleAvatar';
 
 interface CommunitySidebarProps {
   communities: CommunitySummary[];
@@ -38,6 +39,7 @@ interface CommunitySidebarProps {
   isConnected: boolean;
   userName: string;
   userInitials: string;
+  userAvatarUrl?: string | null;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -57,6 +59,7 @@ export function CommunitySidebar({
   isConnected,
   userName,
   userInitials,
+  userAvatarUrl,
   mobileOpen = false,
   onCloseMobile,
 }: CommunitySidebarProps) {
@@ -354,8 +357,13 @@ export function CommunitySidebar({
         <div className="shrink-0 border-t border-[#DFDBD2] bg-[#F8FAFC] px-3 py-2.5 dark:border-[#222E35] dark:bg-[#182229]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
-                {userInitials}
+              <div className="relative shrink-0">
+                <CircleAvatar
+                  src={userAvatarUrl}
+                  name={userName}
+                  initials={userInitials}
+                  sizeClass="h-8 w-8 text-[11px]"
+                />
                 <span
                   className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#F8FAFC] dark:border-[#182229] ${
                     isConnected ? 'bg-emerald-400' : 'bg-amber-400'

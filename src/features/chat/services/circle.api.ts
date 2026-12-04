@@ -919,4 +919,79 @@ export const circleApi = {
     );
     return data;
   },
+
+  // Phases 6 & 7: In-Chat UPI Payments, Campus Events & Conversation State
+  async createPaymentRequest(
+    channelId: string,
+    payload: {
+      upiId: string;
+      payeeName: string;
+      amountPaise: number;
+      note?: string;
+      escrowContractId?: string;
+    },
+  ): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/channels/${encodeURIComponent(channelId)}/payments`,
+      payload,
+    );
+    return data;
+  },
+
+  async markPaymentPaid(
+    paymentId: string,
+  ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatPaymentRequestSummary
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/mark-paid`);
+    return data;
+  },
+
+  async cancelPaymentRequest(
+    paymentId: string,
+  ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatPaymentRequestSummary
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/cancel`);
+    return data;
+  },
+
+  async createChatEvent(
+    channelId: string,
+    payload: {
+      title: string;
+      description?: string;
+      location?: string;
+      startsAt: string;
+      endsAt?: string;
+    },
+  ): Promise<ChatMessage> {
+    const { data } = await axiosInstance.post<ChatMessage>(
+      `/circle/channels/${encodeURIComponent(channelId)}/events`,
+      payload,
+    );
+    return data;
+  },
+
+  async rsvpChatEvent(
+    eventId: string,
+    response: import('../types/chat.types').EventRsvpResponse,
+  ): Promise<import('../types/chat.types').ChatEventCardSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatEventCardSummary
+    >(`/circle/events/${encodeURIComponent(eventId)}/rsvp`, { response });
+    return data;
+  },
+
+  async updateConversationState(
+    channelId: string,
+    payload: Partial<import('../types/chat.types').ConversationUserState>,
+  ): Promise<
+    { channelId: string } & import('../types/chat.types').ConversationUserState
+  > {
+    const { data } = await axiosInstance.patch<
+      { channelId: string } & import('../types/chat.types').ConversationUserState
+    >(`/circle/conversations/${encodeURIComponent(channelId)}/state`, payload);
+    return data;
+  },
 };

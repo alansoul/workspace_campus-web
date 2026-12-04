@@ -79,6 +79,21 @@ export interface EffectiveChannelPermissions {
   canModerateThreads: boolean;
 }
 
+export type ChatWallpaperThemeId =
+  | 'default'
+  | 'midnight'
+  | 'emerald'
+  | 'indigo'
+  | 'sunset';
+
+export interface ConversationUserState {
+  isPinned: boolean;
+  isFavorite: boolean;
+  isArchived: boolean;
+  isMuted: boolean;
+  chatTheme: ChatWallpaperThemeId;
+}
+
 export interface Channel {
   id: string;
   name: string;
@@ -97,6 +112,7 @@ export interface Channel {
   activeVoiceCount?: number;
   memberCount?: number;
   isBlocked?: boolean;
+  userState?: ConversationUserState;
   friend?: FriendProfile;
   createdAt?: string;
   updatedAt?: string;
@@ -129,7 +145,48 @@ export type CircleMessageType =
   | 'GIF'
   | 'LOCATION'
   | 'CONTACT'
-  | 'POLL';
+  | 'POLL'
+  | 'PAYMENT_REQUEST'
+  | 'EVENT';
+
+export type EventRsvpResponse = 'GOING' | 'MAYBE' | 'DECLINED';
+
+export interface ChatPaymentRequestSummary {
+  id: string;
+  channelId: string;
+  messageId: string;
+  requesterId: string;
+  upiId: string;
+  payeeName: string;
+  amountPaise: number;
+  amountRupees: string;
+  currency: string;
+  note?: string | null;
+  escrowContractId?: string | null;
+  status: 'PENDING' | 'PAID' | 'CANCELLED' | string;
+  paidById?: string | null;
+  paidAt?: string | null;
+  upiUri: string;
+  createdAt: string;
+}
+
+export interface ChatEventCardSummary {
+  id: string;
+  channelId: string;
+  messageId: string;
+  creatorId: string;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  startsAt: string;
+  endsAt?: string | null;
+  goingCount: number;
+  maybeCount: number;
+  declinedCount: number;
+  totalRsvps: number;
+  myResponse: EventRsvpResponse | null;
+  createdAt: string;
+}
 
 export interface ChatPollOptionSummary {
   id: string;
@@ -196,9 +253,12 @@ export interface ChatMessage {
   channelId: string;
   senderId: string;
   senderName: string;
+  senderAvatarUrl?: string | null;
   messageType?: CircleMessageType | string;
   metadata?: Record<string, unknown> | null;
   poll?: ChatPollSummary | null;
+  paymentRequest?: ChatPaymentRequestSummary | null;
+  eventCard?: ChatEventCardSummary | null;
   clientMessageId?: string | null;
   forwardedFromId?: string | null;
   replyToId?: string | null;

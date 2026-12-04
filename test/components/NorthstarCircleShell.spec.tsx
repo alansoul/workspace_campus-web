@@ -1554,4 +1554,165 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
       expect(screen.getByText('Lab demo at 4 PM')).toBeInTheDocument();
     });
   });
+
+  it('renders Phase 6 UPI Payment & Event RSVP cards, Phase 7 org filters/themes, and universal DPs across sidebar, header, and messages', async () => {
+    const onMarkPaymentPaid = vi.fn().mockResolvedValue({});
+    const onRsvpChatEvent = vi.fn().mockResolvedValue({});
+    const onChangeChatWallpaper = vi.fn().mockResolvedValue({});
+    const onUpdateConversationState = vi.fn().mockResolvedValue({});
+
+    const dmChannel: Channel = {
+      id: 'dm-dp-1',
+      name: 'dm:u1:u2',
+      isDirect: true,
+      unreadCount: 3,
+      userState: {
+        isPinned: true,
+        isFavorite: true,
+        isArchived: false,
+        isMuted: false,
+        chatTheme: 'emerald',
+      },
+      friend: {
+        id: 'u2',
+        name: 'Priya Nair',
+        username: 'priya',
+        avatarUrl: 'https://cdn.example.com/priya-dp.png',
+      },
+    };
+
+    const archivedChannel: Channel = {
+      id: 'ch-arch-1',
+      name: 'old-semester',
+      isDirect: false,
+      userState: {
+        isPinned: false,
+        isFavorite: false,
+        isArchived: true,
+        isMuted: true,
+        chatTheme: 'default',
+      },
+    };
+
+    const messagesWithCards: ChatMessage[] = [
+      {
+        id: 'msg-pay-1',
+        channelId: 'dm-dp-1',
+        senderId: 'u2',
+        senderName: 'Priya Nair',
+        senderAvatarUrl: 'https://cdn.example.com/priya-dp.png',
+        content: '₹499.00 UPI payment request',
+        messageType: 'PAYMENT_REQUEST',
+        createdAt: new Date().toISOString(),
+        paymentRequest: {
+          id: 'pay-1',
+          channelId: 'dm-dp-1',
+          messageId: 'msg-pay-1',
+          requesterId: 'u2',
+          upiId: 'priya@okaxis',
+          payeeName: 'Priya Nair',
+          amountPaise: 49900,
+          amountRupees: '499.00',
+          currency: 'INR',
+          note: 'Lab Kit Split',
+          escrowContractId: 'escrow-88',
+          status: 'PENDING',
+          upiUri: 'upi://pay?pa=priya%40okaxis&pn=Priya+Nair&am=499.00&cu=INR',
+          createdAt: new Date().toISOString(),
+        },
+      },
+      {
+        id: 'msg-evt-1',
+        channelId: 'dm-dp-1',
+        senderId: 'u1',
+        senderName: 'Ananya Verma',
+        senderAvatarUrl: 'https://cdn.example.com/ananya-dp.png',
+        content: '📅 Event: Pitch Night',
+        messageType: 'EVENT',
+        createdAt: new Date().toISOString(),
+        eventCard: {
+          id: 'evt-1',
+          channelId: 'dm-dp-1',
+          messageId: 'msg-evt-1',
+          creatorId: 'u1',
+          title: 'Hackathon Pitch Night',
+          location: 'Main Auditorium',
+          startsAt: '2026-12-10T18:00:00.000Z',
+          goingCount: 2,
+          maybeCount: 1,
+          declinedCount: 0,
+          totalRsvps: 3,
+          myResponse: 'GOING',
+          createdAt: new Date().toISOString(),
+        },
+      },
+    ];
+
+    render(
+      <div>
+        <ChatSidebar
+          channels={[archivedChannel]}
+          directChats={[dmChannel]}
+          currentChannel={null}
+          onlineMembers={[]}
+          onSelectChannel={vi.fn()}
+          onUpdateConversationState={onUpdateConversationState}
+          onOpenAddFriend={vi.fn()}
+          isLoadingChannels={false}
+          isConnected={true}
+          userName="Ananya Verma"
+          userInitials="AV"
+          userAvatarUrl="https://cdn.example.com/ananya-dp.png"
+        />
+        <ChatFeed
+          currentChannel={dmChannel}
+          messages={messagesWithCards}
+          isLoadingMessages={false}
+          currentUserId="u1"
+          currentUserName="Ananya Verma"
+          currentUserAvatarUrl="https://cdn.example.com/ananya-dp.png"
+          onSendMessage={vi.fn()}
+          onMarkPaymentPaid={onMarkPaymentPaid}
+          onRsvpChatEvent={onRsvpChatEvent}
+          onChangeChatWallpaper={onChangeChatWallpaper}
+          onUploadFile={vi.fn()}
+          onStartCall={vi.fn()}
+          getInitials={(n) => (n ? n[0] : 'U')}
+          theme="light"
+          onToggleTheme={vi.fn()}
+        />
+      </div>,
+    );
+
+    // Universal DP rendering in sidebar, header, peer message, and own message
+    const priyaDps = screen.getAllByRole('img', { name: 'Priya Nair' });
+    expect(priyaDps.length).toBeGreaterThanOrEqual(3);
+    const ananyaDps = screen.getAllByRole('img', { name: 'Ananya Verma' });
+    expect(ananyaDps.length).toBeGreaterThanOrEqual(2);
+
+    // Phase 6 Payment & Event cards
+    expect(screen.getByText('₹499.00')).toBeInTheDocument();
+    expect(screen.getByText('Escrow Ref: escrow-88')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Paid' }));
+    await waitFor(() => {
+      expect(onMarkPaymentPaid).toHaveBeenCalledWith('pay-1');
+    });
+
+    expect(screen.getByText('Hackathon Pitch Night')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Maybe \(1\)/ }));
+    await waitFor(() => {
+      expect(onRsvpChatEvent).toHaveBeenCalledWith('evt-1', 'MAYBE');
+    });
+
+    // Phase 7 Archived filter & Chat Wallpaper switcher
+    expect(screen.queryByText('old-semester')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Archived/ }));
+    expect(screen.getByText('old-semester')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chat wallpaper theme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Midnight Slate' }));
+    await waitFor(() => {
+      expect(onChangeChatWallpaper).toHaveBeenCalledWith('dm-dp-1', 'midnight');
+    });
+  });
 });

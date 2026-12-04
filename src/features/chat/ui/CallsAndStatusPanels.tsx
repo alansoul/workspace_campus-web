@@ -25,6 +25,7 @@ import {
 import { toast } from 'sonner';
 import { circleApi } from '../services/circle.api';
 import { resolveChatAssetUrl } from '../utils/messageFormat';
+import { CircleAvatar } from './CircleAvatar';
 import type {
   CallHistoryItem,
   CallLinkItem,
@@ -952,18 +953,14 @@ export function AvatarDpUploader({
     }
   };
 
-  const resolved = resolveChatAssetUrl(avatarUrl ?? undefined);
-
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-600 text-lg font-bold text-white shadow-sm">
-        {resolved ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={resolved} alt={userName} className="h-full w-full object-cover" />
-        ) : (
-          userName.slice(0, 2).toUpperCase()
-        )}
-      </div>
+      <CircleAvatar
+        src={avatarUrl}
+        name={userName}
+        sizeClass="h-16 w-16 text-lg"
+        className="shadow-sm"
+      />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-bold">Profile Picture (DP)</div>
         <div className="text-xs text-slate-500">
