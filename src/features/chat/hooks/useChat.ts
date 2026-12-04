@@ -10,6 +10,7 @@ const { getSocket } = socketModule;
 import type {
   Channel,
   ChatMessage,
+  ChatPollSummary,
   CirclePresence,
   CirclePresenceStatus,
   ReactionSummary,
@@ -375,6 +376,34 @@ export function useChat(activeUser?: {
       );
     };
 
+    const onPollUpdated = (data: {
+      channelId: string;
+      messageId: string;
+      poll: ChatPollSummary;
+      actorUserId?: string;
+    }) => {
+      if (data.channelId !== channelId || !data.poll) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== data.messageId && m.poll?.id !== data.poll.id) return m;
+          const prevMine = new Set(
+            (m.poll?.options || []).filter((o) => o.votedByMe).map((o) => o.id),
+          );
+          const mergedOptions =
+            data.actorUserId && data.actorUserId === activeUser?.id
+              ? data.poll.options
+              : data.poll.options.map((opt) => ({
+                  ...opt,
+                  votedByMe: prevMine.has(opt.id),
+                }));
+          return {
+            ...m,
+            poll: { ...data.poll, options: mergedOptions },
+          };
+        }),
+      );
+    };
+
     socket.on('newMessage', onNewMessage);
     socket.on('message_deleted', onMessageDeleted);
     socket.on('message_edited', onMessageEdited);
@@ -382,6 +411,7 @@ export function useChat(activeUser?: {
     socket.on('circle:pin:updated', onPinUpdated);
     socket.on('circle:typing:update', onTypingUpdate);
     socket.on('circle:read:updated', onReadUpdated);
+    socket.on('circle:poll:updated', onPollUpdated);
 
     return () => {
       isMounted = false;
@@ -394,6 +424,7 @@ export function useChat(activeUser?: {
       socket.off('circle:pin:updated', onPinUpdated);
       socket.off('circle:typing:update', onTypingUpdate);
       socket.off('circle:read:updated', onReadUpdated);
+      socket.off('circle:poll:updated', onPollUpdated);
     };
   }, [currentChannel, activeUser?.id]);
 
@@ -441,10 +472,17 @@ export function useChat(activeUser?: {
         fileType?: string;
         fileName?: string;
         fileSize?: number;
+        messageType?: string;
+        metadata?: Record<string, unknown>;
       },
       replyToId?: string,
     ) => {
-      if (!currentChannel || (!content.trim() && !attachment?.fileUrl)) return;
+      if (
+        !currentChannel ||
+        (!content.trim() && !attachment?.fileUrl && !attachment?.metadata)
+      ) {
+        return;
+      }
       const clientMessageId = generateClientMessageId();
       const channelId = currentChannel.id;
 
@@ -818,6 +856,34 @@ export function useChat(activeUser?: {
     togglePin,
     toggleSave,
     forwardMessage,
+    createPoll: async (
+      channelId: string,
+      payload: { question: string; options: string[]; allowMultiple?: boolean },
+    ) => {
+      const created = await circleApi.createPoll(channelId, payload);
+      setMessages((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created],
+      );
+      return created;
+    },
+    votePoll: async (messageId: string, pollId: string, optionId: string) => {
+      const updated = await circleApi.votePoll(pollId, optionId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId || m.poll?.id === pollId ? { ...m, poll: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    closePoll: async (messageId: string, pollId: string) => {
+      const updated = await circleApi.closePoll(pollId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId || m.poll?.id === pollId ? { ...m, poll: updated } : m,
+        ),
+      );
+      return updated;
+    },
     markRead,
     uploadFile,
     startDirectChat,
