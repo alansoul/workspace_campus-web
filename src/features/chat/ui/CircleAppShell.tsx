@@ -73,7 +73,7 @@ export function CircleAppShell({
         aria-label="Northstar Circle Navigation"
         className="hidden w-[84px] shrink-0 flex-col items-center justify-between border-r border-[#E7E3DC] bg-[#F7F5F0] py-3 dark:border-[#2A3942] dark:bg-[#111B21] md:flex"
       >
-        <div className="flex w-full flex-col items-center gap-1 overflow-y-auto px-1.5">
+        <div className="chat-scrollbar flex min-h-0 w-full flex-col items-center gap-1 overflow-y-auto overflow-x-hidden px-1.5">
           <Link
             href="/dashboard"
             aria-label="Back to Dashboard"
@@ -153,7 +153,7 @@ export function CircleAppShell({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile Quick Sub-Section Strip when browsing non-Messages tabs */}
         {activeSection !== 'messages' && (
-          <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#E7E3DC] bg-[#F7F5F0] px-3 py-2 dark:border-[#2A3942] dark:bg-[#111B21] md:hidden">
+          <div className="chat-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#E7E3DC] bg-[#F7F5F0] px-3 py-2 dark:border-[#2A3942] dark:bg-[#111B21] md:hidden">
             <Link
               href="/dashboard"
               aria-label="Back to Dashboard"

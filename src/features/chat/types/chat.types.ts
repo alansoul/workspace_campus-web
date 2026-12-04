@@ -27,7 +27,8 @@ export type CircleNavSection =
 export interface FriendProfile {
   id: string;
   name: string;
-  email: string;
+  username?: string | null;
+  avatarUrl?: string | null;
 }
 
 export type CircleChannelType =
@@ -289,7 +290,6 @@ export interface BlockedUserRecord {
     id: string;
     fullName: string;
     username: string;
-    email: string;
     avatarUrl?: string | null;
   } | null;
 }
@@ -322,7 +322,6 @@ export interface CircleSearchUser {
   id: string;
   fullName: string;
   username: string;
-  email: string;
   avatarUrl?: string | null;
   bio?: string | null;
   branch?: string | null;
@@ -421,7 +420,9 @@ export interface CommunityMemberItem {
   mutedUntil?: string | null;
   joinedAt: string;
   displayName?: string;
-  email?: string;
+  fullName?: string;
+  username?: string | null;
+  avatarUrl?: string | null;
   roleIds: string[];
 }
 

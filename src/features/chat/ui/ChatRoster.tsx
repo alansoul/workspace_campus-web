@@ -84,7 +84,7 @@ export function ChatRoster({
         </section>
       )}
 
-      <section className="min-h-0 flex-1 overflow-y-auto">
+      <section className="chat-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-[#008069] dark:text-[#00A884]" />

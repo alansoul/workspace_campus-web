@@ -106,11 +106,17 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
 
   const universityTitle = user.universityName || 'Campus Workspace';
 
+  const isChatWorkspace = pathname.startsWith('/chat');
+
   return (
     <CallProvider>
-      <div className="min-h-screen bg-[#F8FAFD] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased overflow-x-clip">
+      <div
+        className={`${
+          isChatWorkspace ? 'h-dvh overflow-hidden' : 'min-h-screen overflow-x-clip'
+        } bg-[#F8FAFD] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased`}
+      >
         {/* Universal Workspace Header Bar — Responsive & Collision-Free */}
-        <header className="h-14 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B101E]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
+        <header className="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B101E]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
               <span className="shrink-0">
@@ -139,7 +145,9 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Main Workspace Page View */}
-        <main className="min-h-0 flex-1">{children}</main>
+        <main className={`min-h-0 flex-1 ${isChatWorkspace ? 'overflow-hidden' : ''}`}>
+          {children}
+        </main>
       </div>
     </CallProvider>
   );
