@@ -1,9 +1,16 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import {
   DEFAULT_THEME_SETTINGS,
   THEME_SETTINGS_EVENT,
+  THEME_SETTINGS_STORAGE_KEY,
   loadThemeSettings,
   saveThemeSettings,
   type ThemeSettings,
@@ -27,55 +34,68 @@ function applyDomTheme(mode: 'light' | 'dark') {
   root.style.colorScheme = mode;
 }
 
+let cachedRawTheme: string | null | undefined = undefined;
+let cachedThemeSnapshot: ThemeSettings = DEFAULT_THEME_SETTINGS;
+
+function getClientThemeSnapshot(): ThemeSettings {
+  if (typeof window === 'undefined') return DEFAULT_THEME_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(THEME_SETTINGS_STORAGE_KEY);
+    if (raw === cachedRawTheme) {
+      return cachedThemeSnapshot;
+    }
+    cachedRawTheme = raw;
+    cachedThemeSnapshot = loadThemeSettings();
+    return cachedThemeSnapshot;
+  } catch {
+    return DEFAULT_THEME_SETTINGS;
+  }
+}
+
+function getServerThemeSnapshot(): ThemeSettings {
+  return DEFAULT_THEME_SETTINGS;
+}
+
+function subscribeThemeStore(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handleChange = () => {
+    cachedRawTheme = undefined;
+    onStoreChange();
+  };
+  window.addEventListener(THEME_SETTINGS_EVENT, handleChange);
+  window.addEventListener('storage', handleChange);
+  return () => {
+    window.removeEventListener(THEME_SETTINGS_EVENT, handleChange);
+    window.removeEventListener('storage', handleChange);
+  };
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<ThemeSettings>(() => loadThemeSettings());
+  const settings = useSyncExternalStore(
+    subscribeThemeStore,
+    getClientThemeSnapshot,
+    getServerThemeSnapshot,
+  );
 
   useEffect(() => {
     applyDomTheme(settings.mode);
   }, [settings.mode]);
 
-  useEffect(() => {
-    const onThemeEvent = (ev: Event) => {
-      const custom = ev as CustomEvent<ThemeSettings>;
-      if (custom.detail) {
-        setSettings(custom.detail);
-      } else {
-        setSettings(loadThemeSettings());
-      }
-    };
-    const onStorage = () => {
-      setSettings(loadThemeSettings());
-    };
-    window.addEventListener(THEME_SETTINGS_EVENT, onThemeEvent);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(THEME_SETTINGS_EVENT, onThemeEvent);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
   const updateSettings = useCallback((patch: Partial<ThemeSettings>) => {
-    setSettings((prev) => {
-      const next: ThemeSettings = { ...prev, ...patch };
-      saveThemeSettings(next);
-      return next;
-    });
+    const current = getClientThemeSnapshot();
+    saveThemeSettings({ ...current, ...patch });
   }, []);
 
   const toggleMode = useCallback(() => {
-    setSettings((prev) => {
-      const next: ThemeSettings = {
-        ...prev,
-        mode: prev.mode === 'dark' ? 'light' : 'dark',
-      };
-      saveThemeSettings(next);
-      return next;
+    const current = getClientThemeSnapshot();
+    saveThemeSettings({
+      ...current,
+      mode: current.mode === 'dark' ? 'light' : 'dark',
     });
   }, []);
 
   const resetSettings = useCallback(() => {
     saveThemeSettings(DEFAULT_THEME_SETTINGS);
-    setSettings(DEFAULT_THEME_SETTINGS);
   }, []);
 
   return (

@@ -367,16 +367,22 @@ export function MochiCanvas({
     domEl.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
 
+    let lastW = width;
+    let lastH = height;
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      const w = Math.max(120, Math.floor(entry.contentRect.width));
-      const h = Math.max(120, Math.floor(entry.contentRect.height));
+      const w = Math.max(120, Math.round(entry.contentRect.width));
+      const h = Math.max(120, Math.round(entry.contentRect.height));
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
       cachedRect = null;
       frameCameraForEnv(configRef.current.environment);
+      renderer.render(scene, camera);
     });
     resizeObserver.observe(container);
 

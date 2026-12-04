@@ -1082,13 +1082,18 @@ export function AtlasCanvas({
     window.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('dblclick', onDoubleClick);
 
+    let lastW = container.clientWidth;
+    let lastH = container.clientHeight;
     const resize = () => {
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (!w || !h) return;
+      const w = Math.round(container.clientWidth);
+      const h = Math.round(container.clientHeight);
+      if (!w || !h || (w === lastW && h === lastH)) return;
+      lastW = w;
+      lastH = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      renderer.render(scene, camera);
       cachedRect = null;
     };
     const ro = new ResizeObserver(resize);
@@ -1371,7 +1376,7 @@ export function AtlasCanvas({
   return (
     <div
       className={`relative select-none ${bgClass} ${className}`}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'pan-y' }}
     >
       {showActPill && (
         <div className="pointer-events-none absolute top-2.5 left-1/2 z-10 -translate-x-1/2">

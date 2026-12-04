@@ -72,46 +72,35 @@ export function FloatingSegmentBar({
     const nav = navRef.current;
     const indicator = indicatorRef.current;
 
-
-
-
     if (!nav || !indicator) return;
 
+    let rafId = 0;
+    let lastWidth = nav.clientWidth;
+    let lastAppliedLeft = -1;
+    let lastAppliedWidth = -1;
+    let lastScrolledTab = '';
 
-
-
-    const updateIndicator = () => {
+    const updateIndicator = (forceScrollCheck = false) => {
       const button = buttonRefs.current[activeTab];
-
-
-
-
       if (!button) return;
 
+      const buttonLeft = Math.round(button.offsetLeft);
+      const buttonWidth = Math.round(button.offsetWidth);
 
+      if (buttonLeft !== lastAppliedLeft || buttonWidth !== lastAppliedWidth) {
+        lastAppliedLeft = buttonLeft;
+        lastAppliedWidth = buttonWidth;
+        indicator.style.width = `${buttonWidth}px`;
+        indicator.style.transform = `translate3d(${buttonLeft}px, 0, 0)`;
+        indicator.style.opacity = '1';
+      }
 
-
-      const buttonLeft = button.offsetLeft;
-      const buttonWidth = button.offsetWidth;
-
-
-
-
-      indicator.style.width = `${buttonWidth}px`;
-      indicator.style.transform = `translate3d(${buttonLeft}px, 0, 0)`;
-      indicator.style.opacity = '1';
-
-
-
-
-      // Keep the active tab visible on mobile.
-      if (window.innerWidth < 640) {
+      // Keep the active tab visible on mobile when activeTab changes (avoid scrolling during vertical URL-bar resizes).
+      if (forceScrollCheck && lastScrolledTab !== activeTab && window.innerWidth < 640) {
+        lastScrolledTab = activeTab;
         const visibleLeft = nav.scrollLeft;
         const visibleRight = visibleLeft + nav.clientWidth;
         const buttonRight = buttonLeft + buttonWidth;
-
-
-
 
         if (buttonLeft < visibleLeft) {
           nav.scrollTo({
@@ -127,35 +116,38 @@ export function FloatingSegmentBar({
       }
     };
 
+    const scheduleIndicatorUpdate = (forceScrollCheck = false) => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => updateIndicator(forceScrollCheck));
+    };
 
+    updateIndicator(true);
 
-
-    updateIndicator();
-
-
-
-
-    const observer = new ResizeObserver(updateIndicator);
+    const observer = new ResizeObserver(() => {
+      const currentWidth = nav.clientWidth;
+      if (Math.abs(currentWidth - lastWidth) < 1) return;
+      lastWidth = currentWidth;
+      scheduleIndicatorUpdate(false);
+    });
     observer.observe(nav);
-
-
-
 
     Object.values(buttonRefs.current).forEach((button) => {
       if (button) observer.observe(button);
     });
 
+    const onWindowResize = () => {
+      const currentWidth = nav.clientWidth;
+      if (Math.abs(currentWidth - lastWidth) < 1) return;
+      lastWidth = currentWidth;
+      scheduleIndicatorUpdate(false);
+    };
 
-
-
-    window.addEventListener('resize', updateIndicator);
-
-
-
+    window.addEventListener('resize', onWindowResize, { passive: true });
 
     return () => {
+      cancelAnimationFrame(rafId);
       observer.disconnect();
-      window.removeEventListener('resize', updateIndicator);
+      window.removeEventListener('resize', onWindowResize);
     };
   }, [activeTab, searchModalOpen]);
 
@@ -187,8 +179,8 @@ export function FloatingSegmentBar({
           rounded-full border border-white/90
           bg-white/95 p-1
           shadow-[0_8px_32px_rgba(73,76,130,0.12)]
-          backdrop-blur-xl pointer-events-auto
-          touch-pan-x
+          sm:backdrop-blur-xl pointer-events-auto
+          touch-pan-x transform-gpu
           scrollbar-none [&::-webkit-scrollbar]:hidden
           sm:max-w-full sm:gap-1 sm:p-1.5
         "

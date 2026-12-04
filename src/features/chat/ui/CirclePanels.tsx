@@ -45,6 +45,7 @@ import type {
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
 import { CommunityWorkbench } from './CommunityWorkbench';
+import { resolveChatAssetUrl } from '../utils/messageFormat';
 
 interface OnlineMember {
   userId: string;
@@ -925,7 +926,7 @@ export function CirclePanels({
                     </div>
                     {fileMsg.fileUrl && (
                       <a
-                        href={fileMsg.fileUrl}
+                        href={resolveChatAssetUrl(fileMsg.fileUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"

@@ -10,6 +10,18 @@ import {
   WorkspaceMode,
 } from '../types/auth.types';
 
+let inFlightSessionRequest: Promise<AuthResponse> | null = null;
+
+function isRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const maybeStatus =
+    (err as { status?: number; response?: { status?: number } }).status ??
+    (err as { response?: { status?: number } }).response?.status;
+  if (maybeStatus === 429) return true;
+  const msg = (err as { message?: string }).message;
+  return typeof msg === 'string' && msg.includes('Too Many Requests');
+}
+
 export const authService = {
   // Resolve university domain (passes both full email and extracted domain)
   async resolveDomain(email: string): Promise<DomainResolution> {
@@ -36,10 +48,28 @@ export const authService = {
     return data;
   },
 
-  // Hydrate session from cookie
+  // Hydrate session from cookie (coalesces concurrent calls & backs off once on 429)
   async getCurrentSession(): Promise<AuthResponse> {
-    const { data } = await axiosInstance.get<AuthResponse>('/auth/me');
-    return data;
+    if (inFlightSessionRequest) {
+      return inFlightSessionRequest;
+    }
+
+    const fetchSession = async (): Promise<AuthResponse> => {
+      try {
+        const { data } = await axiosInstance.get<AuthResponse>('/auth/me');
+        return data;
+      } catch (err) {
+        if (!isRateLimitError(err)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        const { data } = await axiosInstance.get<AuthResponse>('/auth/me');
+        return data;
+      }
+    };
+
+    inFlightSessionRequest = fetchSession().finally(() => {
+      inFlightSessionRequest = null;
+    });
+    return inFlightSessionRequest;
   },
 
   // Update profile fields in PostgreSQL
