@@ -45,6 +45,7 @@ import {
   Channel,
   ChatMessage,
   ChatThread,
+  CommunityMemberItem,
   EffectiveChannelPermissions,
   TypingUser,
 } from '../types/chat.types';
@@ -202,6 +203,7 @@ interface ChatFeedProps {
   currentUserName?: string;
   currentUserRole?: string;
   currentCommunityName?: string | null;
+  communityMembers?: CommunityMemberItem[];
   onBackToSpace?: () => void;
   onSendMessage: (
     content: string,
@@ -264,6 +266,7 @@ export function ChatFeed({
   currentUserName,
   currentUserRole,
   currentCommunityName,
+  communityMembers,
   onBackToSpace,
   onSendMessage,
   onCreatePoll,
@@ -330,6 +333,19 @@ export function ChatFeed({
 
   const channelKey = currentChannel?.id || '__none__';
   const inputText = draftOverrides[channelKey] ?? initialDraft ?? '';
+
+  const roleByUserId = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>();
+    for (const member of communityMembers || []) {
+      if (member.primaryRole) {
+        map.set(member.userId, {
+          name: member.primaryRole.name,
+          color: member.primaryRole.color || '#059669',
+        });
+      }
+    }
+    return map;
+  }, [communityMembers]);
 
   const updateInputText = (value: string) => {
     setDraftOverrides((prev) => ({ ...prev, [channelKey]: value }));
@@ -969,6 +985,63 @@ export function ChatFeed({
             />
           ) : (
             <>
+              {(currentChannel?.type === 'VOICE' || currentChannel?.type === 'STAGE') && (
+                <div
+                  data-testid="voice-stage-lounge"
+                  className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#ECF9F1] via-white to-[#F0F9FF] px-4 py-3 shadow-2xs sm:mx-5 dark:border-emerald-500/25 dark:from-[#0D2620] dark:via-[#182229] dark:to-[#111B21]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#008069] text-white shadow-xs dark:bg-[#00A884] dark:text-[#0B141A]">
+                      {currentChannel.type === 'STAGE' ? (
+                        <Sparkles className="h-5 w-5" />
+                      ) : (
+                        <Volume2 className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-[#008069] dark:text-[#00A884]">
+                          {currentChannel.type === 'STAGE'
+                            ? 'Live Stage Room'
+                            : 'Community Voice Lounge'}
+                        </span>
+                        {(currentChannel.activeVoiceCount ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                            {currentChannel.activeVoiceCount} live now
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-[#54656F] dark:text-[#AEBAC1]">
+                        {currentChannel.topic ||
+                          currentChannel.description ||
+                          'Drop in with LiveKit audio/video or chat in the room backchannel below.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(false)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#008069] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#017561] dark:bg-[#00A884] dark:text-[#0B141A]"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>
+                        {currentChannel.type === 'STAGE' ? 'Join Stage Audio' : 'Join Voice'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(true)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#C5EFC0] bg-white px-3 py-1.5 text-xs font-semibold text-[#008069] transition hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#00A884]"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      <span>Video</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Messages */}
       <div className="chat-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 pb-5 pt-6 sm:px-5 sm:pb-6">
         {hasMoreMessages && !searchTerm && (
@@ -1155,10 +1228,23 @@ export function ChatFeed({
                   }`}
                 >
                   {!isMe && (
-                    <div className="mb-1 flex items-baseline gap-2 px-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1">
                       <span className="max-w-50 truncate text-xs font-semibold text-[#008069] dark:text-[#00A884]">
                         {msg.senderName}
                       </span>
+                      {roleByUserId.get(msg.senderId) && (
+                        <span
+                          data-testid={`sender-role-badge-${msg.senderId}`}
+                          className="rounded-full border px-1.5 py-0.2 text-[9.5px] font-bold leading-4"
+                          style={{
+                            color: roleByUserId.get(msg.senderId)!.color,
+                            borderColor: `${roleByUserId.get(msg.senderId)!.color}55`,
+                            backgroundColor: `${roleByUserId.get(msg.senderId)!.color}16`,
+                          }}
+                        >
+                          {roleByUserId.get(msg.senderId)!.name}
+                        </span>
+                      )}
                       <span className="text-[10px] text-[#667781] dark:text-[#8696A0]">
                         {new Date(msg.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',

@@ -361,11 +361,52 @@ export function ChatApp() {
     [activeSection],
   );
 
+  const handleMarkCommunityRead = async (communityId: string) => {
+    try {
+      await circleApi.markCommunityRead(communityId);
+      setCommunities((prev) =>
+        prev.map((c) => (c.id === communityId ? { ...c, unreadCount: 0 } : c)),
+      );
+      setSelectedCommunityDetail((prev) =>
+        prev && prev.id === communityId
+          ? {
+              ...prev,
+              unreadCount: 0,
+              channels: prev.channels.map((ch) => ({ ...ch, unreadCount: 0 })),
+            }
+          : prev,
+      );
+      toast.success('Space marked as read.');
+    } catch {
+      toast.error('Unable to mark space as read.');
+    }
+  };
+
   const handleOpenChannel = (channel: Channel) => {
     selectChannel(channel);
     if (channel.communityId) {
       if (channel.communityId !== selectedCommunityId) {
         void handleSelectCommunity(channel.communityId);
+      } else {
+        setSelectedCommunityDetail((prev) => {
+          if (!prev) return prev;
+          const prevChannelUnread =
+            prev.channels.find((ch) => ch.id === channel.id)?.unreadCount ?? 0;
+          if (prevChannelUnread === 0) return prev;
+          const nextTotal = Math.max(0, (prev.unreadCount ?? 0) - prevChannelUnread);
+          setCommunities((list) =>
+            list.map((c) =>
+              c.id === prev.id ? { ...c, unreadCount: nextTotal } : c,
+            ),
+          );
+          return {
+            ...prev,
+            unreadCount: nextTotal,
+            channels: prev.channels.map((ch) =>
+              ch.id === channel.id ? { ...ch, unreadCount: 0 } : ch,
+            ),
+          };
+        });
       }
       setSelectedCommunityId(channel.communityId);
       setCommunityViewMode('channel');
@@ -526,6 +567,9 @@ export function ChatApp() {
           currentCommunityName={
             isCommunityStage ? selectedCommunityDetail?.name || null : null
           }
+          communityMembers={
+            isCommunityStage ? selectedCommunityDetail?.members : undefined
+          }
           onBackToSpace={
             isCommunityStage ? () => setCommunityViewMode('workbench') : undefined
           }
@@ -636,6 +680,7 @@ export function ChatApp() {
               onSelectCommunity={(id) => void handleSelectCommunity(id)}
               onOpenChannel={handleOpenChannel}
               onShowOverview={() => setCommunityViewMode('workbench')}
+              onMarkCommunityRead={(id) => void handleMarkCommunityRead(id)}
               isConnected={isConnected}
               userName={userName}
               userInitials={getInitials(userName)}
