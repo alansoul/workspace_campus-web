@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { getSocket } from '@/lib/socket';
@@ -57,6 +57,7 @@ export function ChatApp() {
     isLoadingOlder,
     loadOlderMessages,
     onlineMembers,
+    selfPresence,
     typingUsers,
     currentDraft,
     saveDraft,
@@ -135,6 +136,43 @@ export function ChatApp() {
       active = false;
     };
   }, [activeUser?.id, currentDeviceKey, refreshCircleState]);
+
+  const connectedRefreshRef = useRef(false);
+
+  useEffect(() => {
+    if (!isConnected) {
+      connectedRefreshRef.current = false;
+      return;
+    }
+    if (!activeUser?.id || connectedRefreshRef.current) return;
+    if (circleMe && circleMe.presence?.status !== 'OFFLINE') return;
+    connectedRefreshRef.current = true;
+    let active = true;
+    void circleApi
+      .getMe()
+      .then((meData) => {
+        if (active && meData) setCircleMe(meData);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [activeUser?.id, isConnected, circleMe]);
+
+  const effectiveCircleMe = useMemo<CircleMeResponse | null>(() => {
+    if (!circleMe) return null;
+    const rawStatus = selfPresence?.status ?? circleMe.presence?.status ?? 'ONLINE';
+    const promotedStatus =
+      isConnected && rawStatus === 'OFFLINE' ? 'ONLINE' : rawStatus;
+    return {
+      ...circleMe,
+      presence: {
+        ...circleMe.presence,
+        ...(selfPresence ?? {}),
+        status: promotedStatus,
+      },
+    };
+  }, [circleMe, selfPresence, isConnected]);
 
   const [theme, setTheme] = useState<ChatTheme>('light');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -332,8 +370,8 @@ export function ChatApp() {
       <CircleAppShell
         activeSection={activeSection}
         onSelectSection={setActiveSection}
-        presenceStatus={circleMe?.presence?.status ?? 'ONLINE'}
-        userInitials={getInitials(circleMe?.user?.fullName || userName)}
+        presenceStatus={effectiveCircleMe?.presence?.status ?? (isConnected ? 'ONLINE' : 'OFFLINE')}
+        userInitials={getInitials(effectiveCircleMe?.user?.fullName || userName)}
         activeCallCount={activeCalls.length}
       >
         {activeSection === 'messages' ? (
@@ -470,7 +508,7 @@ export function ChatApp() {
           <CirclePanels
             section={activeSection}
             userName={userName}
-            circleMe={circleMe}
+            circleMe={effectiveCircleMe}
             circleLoading={circleLoading}
             channels={channels}
             directChats={directChats}

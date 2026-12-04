@@ -820,4 +820,81 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     const msgInput = screen.getByPlaceholderText('Message #study-room') as HTMLInputElement;
     expect(msgInput.value).toContain('🚀');
   });
+
+  it('CirclePanels promotes stale OFFLINE presence to ONLINE when live socket is connected', () => {
+    const staleMe: CircleMeResponse = {
+      user: {
+        id: 'user-1',
+        email: 'rohan@iiitnr.edu.in',
+        username: 'rohan',
+        fullName: 'Rohan Singh Bhandari',
+        bio: null,
+        avatarUrl: null,
+        branch: 'CSE',
+        batch: 2026,
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        universityId: 'uni-1',
+        institutionalEmail: 'rohan@iiitnr.edu.in',
+        university: { id: 'uni-1', name: 'IIIT NR', shortCode: 'IIITNR' },
+      },
+      presence: {
+        userId: 'user-1',
+        status: 'OFFLINE',
+        customText: null,
+        customEmoji: null,
+        activeSocketCount: 0,
+        lastSeenAt: null,
+      },
+      preferences: {
+        userId: 'user-1',
+        lastSeenVisibility: 'EVERYONE',
+        onlineStatusVisibility: 'EVERYONE',
+        readReceiptsEnabled: true,
+        typingIndicatorsEnabled: true,
+        allowDmFromNonCampus: true,
+        aiAssistEnabled: false,
+        voiceTranscriptionEnabled: false,
+        privateNotificationPreview: false,
+        quietHoursStart: null,
+        quietHoursEnd: null,
+      },
+      stats: { activeDeviceCount: 1, blockedUserCount: 0 },
+    };
+
+    render(
+      <CirclePanels
+        section="profile"
+        userName="Rohan Singh Bhandari"
+        circleMe={staleMe}
+        circleLoading={false}
+        channels={[]}
+        directChats={[]}
+        onlineMembers={[]}
+        activeMessages={[]}
+        activeChannel={null}
+        isConnected={true}
+        activeLiveKitRoom={null}
+        devices={[]}
+        blockedUsers={[]}
+        currentDeviceKey="win-1"
+        onNavigate={vi.fn()}
+        onOpenChannel={vi.fn()}
+        onOpenChannelId={vi.fn()}
+        onStartDirectByEmail={vi.fn()}
+        onOpenAddFriend={vi.fn()}
+        onOpenCreateChannel={vi.fn()}
+        onStartCall={vi.fn()}
+        onEndCall={vi.fn()}
+        onUpdateProfile={vi.fn()}
+        onUpdatePreferences={vi.fn()}
+        onRevokeDevice={vi.fn()}
+        onBlockUser={vi.fn()}
+        onUnblockUser={vi.fn()}
+      />,
+    );
+
+    const onlineBtn = screen.getByRole('button', { name: 'Online' });
+    expect(onlineBtn.className).toContain('border-emerald-500');
+  });
 });
