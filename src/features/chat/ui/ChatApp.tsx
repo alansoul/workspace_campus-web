@@ -12,6 +12,7 @@ import { CircleAppShell } from './CircleAppShell';
 import { CirclePanels } from './CirclePanels';
 import { CommunitySidebar } from './CommunitySidebar';
 import { CommunityWorkbench } from './CommunityWorkbench';
+import { notifyAvatarUpdated } from './CircleAvatar';
 import {
   circleApi,
   getOrCreateWebDeviceKey,
@@ -80,6 +81,12 @@ export function ChatApp() {
     createPoll,
     votePoll,
     closePoll,
+    createPaymentRequest,
+    markPaymentPaid,
+    cancelPaymentRequest,
+    createChatEvent,
+    rsvpChatEvent,
+    updateConversationState,
     markRead,
     uploadFile,
     startDirectChat,
@@ -448,6 +455,9 @@ export function ChatApp() {
     try {
       const updated = await circleApi.updateProfile(payload);
       setCircleMe(updated);
+      if (payload.avatarUrl !== undefined) {
+        notifyAvatarUpdated(updated?.user?.avatarUrl ?? null);
+      }
       if (payload.status !== undefined || payload.customText !== undefined) {
         getSocket().emit('circle:presence:update', {
           status: payload.status,
@@ -563,7 +573,8 @@ export function ChatApp() {
           onDraftChange={saveDraft}
           onTyping={emitTyping}
           currentUserId={activeUser?.id}
-          currentUserName={userName}
+          currentUserName={effectiveCircleMe?.user?.fullName || userName}
+          currentUserAvatarUrl={effectiveCircleMe?.user?.avatarUrl ?? null}
           currentUserRole={(activeUser as { role?: string })?.role}
           currentCommunityName={
             isCommunityStage ? selectedCommunityDetail?.name || null : null
@@ -578,6 +589,14 @@ export function ChatApp() {
           onCreatePoll={createPoll}
           onVotePoll={votePoll}
           onClosePoll={closePoll}
+          onCreatePaymentRequest={createPaymentRequest}
+          onMarkPaymentPaid={markPaymentPaid}
+          onCancelPaymentRequest={cancelPaymentRequest}
+          onCreateChatEvent={createChatEvent}
+          onRsvpChatEvent={rsvpChatEvent}
+          onChangeChatWallpaper={(chId, wp) =>
+            updateConversationState(chId, { chatTheme: wp })
+          }
           onStartDirect={(friendId) => handleStartDirect({ targetUserId: friendId })}
           onDeleteMessage={deleteMessage}
           onEditMessage={editMessage}
@@ -626,6 +645,8 @@ export function ChatApp() {
         onSelectSection={handleSelectSection}
         presenceStatus={effectiveCircleMe?.presence?.status ?? (isConnected ? 'ONLINE' : 'OFFLINE')}
         userInitials={getInitials(effectiveCircleMe?.user?.fullName || userName)}
+        userAvatarUrl={effectiveCircleMe?.user?.avatarUrl ?? null}
+        userName={effectiveCircleMe?.user?.fullName || userName}
         activeCallCount={activeCalls.length}
       >
         {activeSection === 'messages' ? (
@@ -644,12 +665,14 @@ export function ChatApp() {
               currentChannel={currentChannel}
               onlineMembers={onlineMembers}
               onSelectChannel={selectChannel}
+              onUpdateConversationState={updateConversationState}
               onOpenAddFriend={openAddFriend}
               onOpenCreateChannel={openCreateChannel}
               isLoadingChannels={isLoadingChannels}
               isConnected={isConnected}
-              userName={userName}
-              userInitials={getInitials(userName)}
+              userName={effectiveCircleMe?.user?.fullName || userName}
+              userInitials={getInitials(effectiveCircleMe?.user?.fullName || userName)}
+              userAvatarUrl={effectiveCircleMe?.user?.avatarUrl ?? null}
               mobileOpen={mobileSidebarOpen}
               onCloseMobile={() => setMobileSidebarOpen(false)}
               onOpenAlerts={() => setActiveSection('notifications')}
@@ -683,8 +706,9 @@ export function ChatApp() {
               onShowOverview={() => setCommunityViewMode('workbench')}
               onMarkCommunityRead={(id) => void handleMarkCommunityRead(id)}
               isConnected={isConnected}
-              userName={userName}
-              userInitials={getInitials(userName)}
+              userName={effectiveCircleMe?.user?.fullName || userName}
+              userInitials={getInitials(effectiveCircleMe?.user?.fullName || userName)}
+              userAvatarUrl={effectiveCircleMe?.user?.avatarUrl ?? null}
               mobileOpen={mobileSidebarOpen}
               onCloseMobile={() => setMobileSidebarOpen(false)}
             />

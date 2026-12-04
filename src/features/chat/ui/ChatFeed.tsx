@@ -40,13 +40,18 @@ import {
   Trash2,
   ExternalLink,
   Check,
+  IndianRupee,
+  Calendar,
+  Palette,
 } from 'lucide-react';
 import {
   Channel,
   ChatMessage,
   ChatThread,
+  ChatWallpaperThemeId,
   CommunityMemberItem,
   EffectiveChannelPermissions,
+  EventRsvpResponse,
   TypingUser,
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
@@ -69,6 +74,14 @@ import {
   PollCreatorModal,
   StickerCreatorModal,
 } from './RichMediaModals';
+import { CircleAvatar } from './CircleAvatar';
+import {
+  CHAT_WALLPAPER_THEMES,
+  ChatEventCardView,
+  EventCreatorModal,
+  PaymentRequestCard,
+  PaymentRequestModal,
+} from './CommerceEventModals';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -201,6 +214,7 @@ interface ChatFeedProps {
   onTyping?: (isTyping: boolean) => void;
   currentUserId?: string;
   currentUserName?: string;
+  currentUserAvatarUrl?: string | null;
   currentUserRole?: string;
   currentCommunityName?: string | null;
   communityMembers?: CommunityMemberItem[];
@@ -227,6 +241,36 @@ interface ChatFeedProps {
     optionId: string,
   ) => Promise<unknown>;
   onClosePoll?: (messageId: string, pollId: string) => Promise<unknown>;
+  onCreatePaymentRequest?: (
+    channelId: string,
+    payload: {
+      upiId: string;
+      payeeName: string;
+      amountPaise: number;
+      note?: string;
+      escrowContractId?: string;
+    },
+  ) => Promise<unknown>;
+  onMarkPaymentPaid?: (paymentId: string) => Promise<unknown>;
+  onCancelPaymentRequest?: (paymentId: string) => Promise<unknown>;
+  onCreateChatEvent?: (
+    channelId: string,
+    payload: {
+      title: string;
+      description?: string;
+      location?: string;
+      startsAt: string;
+      endsAt?: string;
+    },
+  ) => Promise<unknown>;
+  onRsvpChatEvent?: (
+    eventId: string,
+    response: EventRsvpResponse,
+  ) => Promise<unknown>;
+  onChangeChatWallpaper?: (
+    channelId: string,
+    chatTheme: ChatWallpaperThemeId,
+  ) => Promise<unknown>;
   onStartDirect?: (friendId: string) => Promise<unknown>;
   onDeleteMessage?: (messageId: string, mode?: 'SOFT' | 'HARD') => void;
   onEditMessage?: (messageId: string, content: string) => void;
@@ -264,6 +308,7 @@ export function ChatFeed({
   onTyping,
   currentUserId,
   currentUserName,
+  currentUserAvatarUrl,
   currentUserRole,
   currentCommunityName,
   communityMembers,
@@ -272,6 +317,12 @@ export function ChatFeed({
   onCreatePoll,
   onVotePoll,
   onClosePoll,
+  onCreatePaymentRequest,
+  onMarkPaymentPaid,
+  onCancelPaymentRequest,
+  onCreateChatEvent,
+  onRsvpChatEvent,
+  onChangeChatWallpaper,
   onStartDirect,
   onDeleteMessage,
   onEditMessage,
@@ -310,8 +361,9 @@ export function ChatFeed({
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
   const [activeRichModal, setActiveRichModal] = useState<
-    'sticker' | 'camera' | 'location' | 'contact' | 'poll' | null
+    'sticker' | 'camera' | 'location' | 'contact' | 'poll' | 'payment' | 'event' | null
   >(null);
+  const [wallpaperPickerOpen, setWallpaperPickerOpen] = useState(false);
   const [pollVotingId, setPollVotingId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editInput, setEditInput] = useState('');
@@ -693,9 +745,18 @@ export function ChatFeed({
 
   const isDark = theme === 'dark';
   const mutedText = 'text-[#54656F] dark:text-[#8696A0]';
+  const activeWallpaperId: ChatWallpaperThemeId =
+    (currentChannel?.userState?.chatTheme as ChatWallpaperThemeId) || 'default';
+  const activeWallpaper =
+    CHAT_WALLPAPER_THEMES[activeWallpaperId] || CHAT_WALLPAPER_THEMES.default;
 
   return (
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#EFEAE2] text-[#111B21] transition-colors duration-200 dark:bg-[#0B141A] dark:text-[#E9EDEF]">
+    <main
+      data-chat-wallpaper={activeWallpaper.id}
+      className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-[#111B21] transition-colors duration-200 dark:text-[#E9EDEF] ${
+        isDark ? activeWallpaper.darkCanvas : activeWallpaper.lightCanvas
+      }`}
+    >
       <input
         type="file"
         ref={fileInputRef}
@@ -719,15 +780,22 @@ export function ChatFeed({
             </button>
           )}
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008069] text-white shadow-2xs dark:bg-[#00A884] dark:text-[#0B141A]">
-            {isDirect ? (
-              <User className="h-4 w-4 sm:h-5 sm:w-5" />
-            ) : currentChannel?.type ? (
-              <ChannelTypeIcon type={currentChannel.type} className="h-4 w-4 sm:h-5 sm:w-5" />
-            ) : (
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
-            )}
-          </div>
+          {isDirect ? (
+            <CircleAvatar
+              src={currentChannel?.friend?.avatarUrl}
+              name={friendName}
+              initials={getInitials(friendName)}
+              sizeClass="h-10 w-10 text-xs"
+            />
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#008069] text-white shadow-2xs dark:bg-[#00A884] dark:text-[#0B141A]">
+              {currentChannel?.type ? (
+                <ChannelTypeIcon type={currentChannel.type} className="h-4 w-4 sm:h-5 sm:w-5" />
+              ) : (
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+              )}
+            </div>
+          )}
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -824,6 +892,64 @@ export function ChatFeed({
               </span>
             )}
           </button>
+
+          {currentChannel && onChangeChatWallpaper && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setWallpaperPickerOpen((v) => !v)}
+                title="Chat wallpaper theme"
+                aria-label="Chat wallpaper theme"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition ${
+                  wallpaperPickerOpen
+                    ? 'border-[#008069] bg-[#D9FDD3] text-[#008069] dark:border-[#00A884] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                    : 'border-transparent bg-white/80 text-[#54656F] hover:bg-white hover:text-[#008069] dark:bg-[#111B21]/60 dark:text-[#AEBAC1] dark:hover:bg-[#111B21]'
+                }`}
+              >
+                <Palette className="h-4 w-4" />
+              </button>
+              {wallpaperPickerOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setWallpaperPickerOpen(false)}
+                  />
+                  <div className="absolute right-0 top-11 z-40 w-48 rounded-2xl border border-[#DFDBD2] bg-white p-2.5 shadow-xl dark:border-[#2A3942] dark:bg-[#202C33]">
+                    <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-[#667781] dark:text-[#8696A0]">
+                      Chat Wallpaper
+                    </p>
+                    <div className="space-y-1">
+                      {Object.values(CHAT_WALLPAPER_THEMES).map((wp) => {
+                        const selected = wp.id === activeWallpaper.id;
+                        return (
+                          <button
+                            key={wp.id}
+                            type="button"
+                            onClick={() => {
+                              setWallpaperPickerOpen(false);
+                              void onChangeChatWallpaper(currentChannel.id, wp.id);
+                            }}
+                            className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition ${
+                              selected
+                                ? 'bg-[#ECF9F1] font-semibold text-[#008069] dark:bg-[#005C4B]/40 dark:text-[#D9FDD3]'
+                                : 'text-[#111B21] hover:bg-[#F0F2F5] dark:text-[#E9EDEF] dark:hover:bg-[#2A3942]'
+                            }`}
+                          >
+                            <span
+                              className="h-4 w-4 shrink-0 rounded-full border border-black/15"
+                              style={{ backgroundColor: wp.swatch }}
+                            />
+                            <span className="truncate">{wp.label}</span>
+                            {selected && <Check className="ml-auto h-3.5 w-3.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -1217,9 +1343,15 @@ export function ChatFeed({
                   }`}
                 >
                 {!isMe && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#008069] text-[11px] font-bold uppercase text-white shadow-2xs dark:bg-[#00A884] dark:text-[#0B141A]">
-                    {getInitials(msg.senderName)}
-                  </div>
+                  <CircleAvatar
+                    src={
+                      msg.senderAvatarUrl ||
+                      (isDirect ? currentChannel?.friend?.avatarUrl : null)
+                    }
+                    name={msg.senderName}
+                    initials={getInitials(msg.senderName)}
+                    sizeClass="h-8 w-8 text-[11px]"
+                  />
                 )}
 
                 <div
@@ -1777,6 +1909,24 @@ export function ChatFeed({
                           </div>
                         )}
 
+                        {/* In-Chat UPI Payment Request Card */}
+                        {msg.paymentRequest && (
+                          <PaymentRequestCard
+                            payment={msg.paymentRequest}
+                            currentUserId={currentUserId}
+                            onMarkPaid={onMarkPaymentPaid}
+                            onCancel={onCancelPaymentRequest}
+                          />
+                        )}
+
+                        {/* In-Chat Campus Event RSVP Card */}
+                        {msg.eventCard && (
+                          <ChatEventCardView
+                            event={msg.eventCard}
+                            onRsvp={onRsvpChatEvent}
+                          />
+                        )}
+
                         {/* Image attachment */}
                         {!isAudio &&
                           msg.fileType === 'IMAGE' &&
@@ -1900,6 +2050,14 @@ export function ChatFeed({
                     </div>
                   )}
                 </div>
+                {isMe && (
+                  <CircleAvatar
+                    src={msg.senderAvatarUrl || currentUserAvatarUrl}
+                    name={currentUserName || msg.senderName}
+                    initials={getInitials(currentUserName || msg.senderName)}
+                    sizeClass="h-7 w-7 text-[10px]"
+                  />
+                )}
               </div>
               </React.Fragment>
             );
@@ -2074,12 +2232,48 @@ export function ChatFeed({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
+                setActiveRichModal('payment');
+              }}
+              disabled={!onCreatePaymentRequest}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] disabled:opacity-40 dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                <IndianRupee className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Payment
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActiveRichModal('event');
+              }}
+              disabled={!onCreateChatEvent}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] disabled:opacity-40 dark:hover:bg-[#2A3942]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs">
+                <Calendar className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Event
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
                 setActiveRichModal('sticker');
               }}
-              className="col-span-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] px-3 py-2 text-xs font-semibold text-[#008069] transition hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#00A884] dark:hover:bg-[#182229]"
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-2 text-center transition hover:bg-[#F0F2F5] dark:hover:bg-[#2A3942]"
             >
-              <Sticker className="h-4 w-4" />
-              <span>Create Custom Sticker</span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-fuchsia-600 text-white shadow-xs">
+                <Sticker className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold text-[#111B21] dark:text-[#E9EDEF]">
+                Sticker
+              </span>
             </button>
           </div>
         </>
@@ -2176,6 +2370,25 @@ export function ChatFeed({
           onClose={() => setActiveRichModal(null)}
           onCreatePoll={async (payload) => {
             await onCreatePoll(currentChannel.id, payload);
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'payment' && currentChannel && onCreatePaymentRequest && (
+        <PaymentRequestModal
+          defaultPayeeName={currentUserName}
+          onClose={() => setActiveRichModal(null)}
+          onSubmit={async (payload) => {
+            await onCreatePaymentRequest(currentChannel.id, payload);
+            setActiveRichModal(null);
+          }}
+        />
+      )}
+      {activeRichModal === 'event' && currentChannel && onCreateChatEvent && (
+        <EventCreatorModal
+          onClose={() => setActiveRichModal(null)}
+          onSubmit={async (payload) => {
+            await onCreateChatEvent(currentChannel.id, payload);
             setActiveRichModal(null);
           }}
         />

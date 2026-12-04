@@ -1,14 +1,46 @@
 // src/components/layout/UserProfileMenu.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { circleApi } from '@/features/chat/services/circle.api';
 
 export function UserProfileMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
   const { user, logout } = useAuthSession();
+  const initialAvatar =
+    (user as { avatarUrl?: string | null } | null | undefined)?.avatarUrl ?? null;
+  const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(
+    undefined,
+  );
+  const avatarUrl = avatarOverride !== undefined ? avatarOverride : initialAvatar;
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    if (!initialAvatar) {
+      void circleApi
+        .getMe()
+        .then((me) => {
+          if (active && me?.user?.avatarUrl) {
+            setAvatarOverride(me.user.avatarUrl);
+          }
+        })
+        .catch(() => null);
+    }
+    const onAvatarUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<string | null>).detail;
+      setAvatarOverride(detail ?? null);
+    };
+    window.addEventListener('northstar:avatar-updated', onAvatarUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('northstar:avatar-updated', onAvatarUpdated);
+    };
+  }, [user?.id, initialAvatar]);
 
   if (!user) return null;
 
@@ -27,10 +59,16 @@ export function UserProfileMenu() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center hover:opacity-90 transition shadow-xs cursor-pointer"
+        className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center hover:opacity-90 transition shadow-xs cursor-pointer"
         aria-label="User Account Menu"
       >
-        {initials}
+        <CircleAvatar
+          src={avatarUrl}
+          name={displayName || user.email}
+          initials={initials}
+          sizeClass="w-8 h-8 text-xs"
+          className="!bg-blue-600 dark:!bg-blue-600 !text-white"
+        />
       </button>
 
       {isOpen && (
@@ -38,9 +76,13 @@ export function UserProfileMenu() {
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
           <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-900 border border-slate-800 p-4 shadow-2xl z-50 text-slate-200 animate-in fade-in zoom-in-95 duration-100">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-800">
-              <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
-                {initials}
-              </div>
+              <CircleAvatar
+                src={avatarUrl}
+                name={displayName || user.email}
+                initials={initials}
+                sizeClass="w-10 h-10 text-sm"
+                className="!bg-blue-600 dark:!bg-blue-600 !text-white"
+              />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white truncate">{displayName || 'Campus Member'}</p>
                 <p className="text-xs text-slate-400 truncate">{user.email}</p>

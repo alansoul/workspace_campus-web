@@ -4,6 +4,7 @@
 import React, { useRef, useEffect } from 'react';
 import { Phone, Mic, Users, Radio } from 'lucide-react';
 import { OnlineMember } from '../hooks/useChat';
+import { CircleAvatar } from './CircleAvatar';
 
 interface ChatRosterProps {
   onlineMembers: OnlineMember[];
@@ -115,9 +116,13 @@ export function ChatRoster({
                 className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#F0F2F5] dark:hover:bg-[#202C33]"
               >
                 <div className="relative shrink-0">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#008069] text-xs font-bold text-white shadow-2xs ring-2 ring-white dark:bg-[#00A884] dark:text-[#0B141A] dark:ring-[#111B21]">
-                    {getInitials(member.name)}
-                  </div>
+                  <CircleAvatar
+                    src={member.avatarUrl}
+                    name={member.name}
+                    initials={getInitials(member.name)}
+                    sizeClass="h-10 w-10 text-xs"
+                    className="ring-2 ring-white dark:ring-[#111B21]"
+                  />
                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[#00A884] dark:border-[#111B21]" />
                 </div>
 
