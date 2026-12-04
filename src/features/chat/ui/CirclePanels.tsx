@@ -302,7 +302,9 @@ export function CirclePanels({
     };
   }, [section, trimmedSearch]);
 
-  const currentStatus: CirclePresenceStatus = circleMe?.presence?.status ?? 'ONLINE';
+  const rawStatus: CirclePresenceStatus = circleMe?.presence?.status ?? 'ONLINE';
+  const currentStatus: CirclePresenceStatus =
+    isConnected && rawStatus === 'OFFLINE' ? 'ONLINE' : rawStatus;
   const statusMeta = PRESENCE_META[currentStatus] ?? PRESENCE_META.ONLINE;
   const preferences = circleMe?.preferences;
 

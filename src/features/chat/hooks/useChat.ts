@@ -10,6 +10,8 @@ const { getSocket } = socketModule;
 import type {
   Channel,
   ChatMessage,
+  CirclePresence,
+  CirclePresenceStatus,
   ReactionSummary,
   TypingUser,
 } from '../types/chat.types';
@@ -36,6 +38,7 @@ export function useChat(activeUser?: {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoadingOlder, setIsLoadingOlder] = useState<boolean>(false);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [selfPresence, setSelfPresence] = useState<Partial<CirclePresence> | null>(null);
   const [typingByChannel, setTypingByChannel] = useState<Record<string, TypingUser[]>>({});
   const [draftsByChannel, setDraftsByChannel] = useState<Record<string, string>>({});
   const [isLoadingChannels, setIsLoadingChannels] = useState<boolean>(true);
@@ -99,19 +102,48 @@ export function useChat(activeUser?: {
         .catch(() => null);
     }
 
+    const syncSelfFromPayload = (raw?: Partial<CirclePresence> | null) => {
+      if (!raw || typeof raw.status !== 'string') return;
+      setSelfPresence((prev) => ({
+        ...prev,
+        ...raw,
+      }));
+    };
+
     const onConnect = () => {
       setIsConnected(true);
-      socket.emit('user:register');
+      socket.emit('user:register', undefined, (ack?: { presence?: Partial<CirclePresence> }) => {
+        if (ack?.presence) {
+          syncSelfFromPayload(ack.presence);
+        }
+      });
       if (currentChannelRef.current?.id) {
         socket.emit('joinChannel', currentChannelRef.current.id);
       }
     };
     const onDisconnect = () => setIsConnected(false);
-    const onPresenceSync = (users: OnlineMember[]) => setOnlineMembers(users);
+    const onSelfPresence = (payload: Partial<CirclePresence>) => {
+      syncSelfFromPayload(payload);
+    };
+    const onPresenceSync = (users: OnlineMember[]) => {
+      setOnlineMembers(users);
+      if (activeUser?.id) {
+        const selfEntry = users.find((u) => u.userId === activeUser.id);
+        if (selfEntry?.status) {
+          setSelfPresence((prev) => ({
+            ...prev,
+            userId: activeUser.id,
+            status: selfEntry.status as CirclePresenceStatus,
+            customText: selfEntry.customText ?? prev?.customText ?? null,
+          }));
+        }
+      }
+    };
     const onCallEnded = () => endCallRef.current();
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('circle:presence:self', onSelfPresence);
     socket.on('presence:sync', onPresenceSync);
     socket.on('call:ended', onCallEnded);
 
@@ -154,6 +186,7 @@ export function useChat(activeUser?: {
       isMounted = false;
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('circle:presence:self', onSelfPresence);
       socket.off('presence:sync', onPresenceSync);
       socket.off('call:ended', onCallEnded);
     };
@@ -757,6 +790,7 @@ export function useChat(activeUser?: {
     isLoadingOlder,
     loadOlderMessages,
     onlineMembers,
+    selfPresence,
     typingUsers: activeTypingUsers,
     currentDraft,
     saveDraft,
