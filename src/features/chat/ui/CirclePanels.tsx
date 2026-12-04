@@ -45,6 +45,11 @@ import type {
 } from '../types/chat.types';
 import { circleApi } from '../services/circle.api';
 import { CommunityWorkbench } from './CommunityWorkbench';
+import {
+  AvatarDpUploader,
+  CallsUpgradeSection,
+  StatusUpdatesPanel,
+} from './CallsAndStatusPanels';
 import { resolveChatAssetUrl } from '../utils/messageFormat';
 
 interface OnlineMember {
@@ -137,9 +142,16 @@ interface CirclePanelsProps {
   onToggleHoldCall?: (sessionId: string) => void;
   onChangeDefaultNetworkProfile?: (profile: CallNetworkProfile) => void;
   onUnsaveMessage?: (messageId: string) => Promise<void>;
+  onUploadFile?: (file: File) => Promise<{
+    fileUrl: string;
+    fileName: string;
+    fileType: string;
+    fileSize: number;
+  }>;
   onUpdateProfile: (payload: {
     fullName?: string;
     bio?: string;
+    avatarUrl?: string;
     status?: CirclePresenceStatus;
     customText?: string | null;
     customEmoji?: string | null;
@@ -185,6 +197,7 @@ export function CirclePanels({
   onToggleHoldCall,
   onChangeDefaultNetworkProfile,
   onUnsaveMessage,
+  onUploadFile,
   onUpdateProfile,
   onUpdatePreferences,
   onRevokeDevice,
@@ -486,6 +499,15 @@ export function CirclePanels({
           />
         )}
 
+        {/* STATUS & 24H UPDATES */}
+        {section === 'updates' && (
+          <StatusUpdatesPanel
+            userName={userName}
+            userAvatarUrl={circleMe?.user?.avatarUrl}
+            onUploadFile={onUploadFile}
+          />
+        )}
+
         {/* CALLS */}
         {section === 'calls' && (
           <div className="space-y-5">
@@ -643,6 +665,11 @@ export function CirclePanels({
                 </div>
               </section>
             )}
+
+            <CallsUpgradeSection
+              rooms={[...directChats, ...channels]}
+              onStartCall={onStartCall}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2">
               {[...directChats, ...channels].map((room) => (
@@ -1107,6 +1134,16 @@ export function CirclePanels({
               {circleLoading && <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />}
             </div>
 
+            {/* Display Picture (DP) Uploader */}
+            <AvatarDpUploader
+              userName={userName}
+              avatarUrl={circleMe?.user?.avatarUrl}
+              onUploadFile={onUploadFile}
+              onSaveAvatarUrl={async (avatarUrl) => {
+                await onUpdateProfile({ avatarUrl });
+              }}
+            />
+
             {/* Presence & Profile Form */}
             <form
               onSubmit={handleSaveProfile}
@@ -1253,6 +1290,54 @@ export function CirclePanels({
                     onChange={(e) =>
                       handleTogglePref(
                         'lastSeenVisibility',
+                        e.target.value as CircleVisibility,
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value="EVERYONE">Everyone</option>
+                    <option value="CONTACTS">Contacts &amp; Channel Members</option>
+                    <option value="NOBODY">Nobody</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="privacy-dp"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  >
+                    Who can see my profile photo (DP)
+                  </label>
+                  <select
+                    id="privacy-dp"
+                    value={preferences?.profilePhotoVisibility || 'EVERYONE'}
+                    disabled={savingPrefs}
+                    onChange={(e) =>
+                      handleTogglePref(
+                        'profilePhotoVisibility',
+                        e.target.value as CircleVisibility,
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value="EVERYONE">Everyone</option>
+                    <option value="CONTACTS">Contacts &amp; Channel Members</option>
+                    <option value="NOBODY">Nobody</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="privacy-status"
+                    className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                  >
+                    Who can see my 24h status updates
+                  </label>
+                  <select
+                    id="privacy-status"
+                    value={preferences?.statusVisibility || 'EVERYONE'}
+                    disabled={savingPrefs}
+                    onChange={(e) =>
+                      handleTogglePref(
+                        'statusVisibility',
                         e.target.value as CircleVisibility,
                       )
                     }
