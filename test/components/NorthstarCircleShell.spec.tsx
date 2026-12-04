@@ -1247,4 +1247,134 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     expect(screen.getByRole('button', { name: 'Contact' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Poll' })).toBeInTheDocument();
   });
+
+  it('renders Phase 3 Community unread badges, Mark Space Read, Voice/Stage lounge, and sender role badges', () => {
+    const onMarkCommunityRead = vi.fn();
+    const onStartCall = vi.fn();
+
+    render(
+      <div>
+        <CommunitySidebar
+          communities={[
+            {
+              id: 'comm-1',
+              name: 'AI Builders',
+              slug: 'ai-builders',
+              visibility: 'CAMPUS_ONLY',
+              ownerId: 'user-owner',
+              isMember: true,
+              memberCount: 12,
+              channelCount: 2,
+              unreadCount: 5,
+              createdAt: '2026-12-04T10:00:00.000Z',
+            },
+          ]}
+          selectedCommunityId="comm-1"
+          communityDetail={{
+            id: 'comm-1',
+            name: 'AI Builders',
+            slug: 'ai-builders',
+            visibility: 'CAMPUS_ONLY',
+            ownerId: 'user-owner',
+            isMember: true,
+            memberCount: 12,
+            channelCount: 2,
+            unreadCount: 5,
+            myPermissions: null,
+            categories: [{ id: 'cat-1', communityId: 'comm-1', name: 'General', position: 0 }],
+            roles: [],
+            channels: [
+              {
+                id: 'ch-gen',
+                name: 'general',
+                type: 'TEXT',
+                communityId: 'comm-1',
+                categoryId: 'cat-1',
+                unreadCount: 4,
+              },
+              {
+                id: 'ch-stage',
+                name: 'townhall',
+                type: 'STAGE',
+                communityId: 'comm-1',
+                categoryId: 'cat-1',
+                unreadCount: 1,
+                activeVoiceCount: 3,
+              },
+            ],
+            members: [],
+            createdAt: '2026-12-04T10:00:00.000Z',
+          }}
+          loadingCommunities={false}
+          loadingDetail={false}
+          currentChannelId="ch-stage"
+          viewMode="channel"
+          onSelectCommunity={vi.fn()}
+          onOpenChannel={vi.fn()}
+          onShowOverview={vi.fn()}
+          onMarkCommunityRead={onMarkCommunityRead}
+          isConnected={true}
+          userName="Ananya Verma"
+          userInitials="AV"
+        />
+
+        <ChatFeed
+          currentChannel={{
+            id: 'ch-stage',
+            name: 'townhall',
+            type: 'STAGE',
+            topic: 'Weekly ML demos',
+            communityId: 'comm-1',
+            activeVoiceCount: 3,
+          }}
+          messages={[
+            {
+              id: 'm-1',
+              channelId: 'ch-stage',
+              senderId: 'user-owner',
+              senderName: 'Vikash Lead',
+              content: 'Welcome to Demo Day!',
+              createdAt: '2026-12-04T10:05:00.000Z',
+            },
+          ]}
+          isLoadingMessages={false}
+          currentUserId="user-1"
+          currentCommunityName="AI Builders"
+          communityMembers={[
+            {
+              id: 'mem-1',
+              communityId: 'comm-1',
+              userId: 'user-owner',
+              fullName: 'Vikash Lead',
+              joinedAt: '2026-12-04T09:00:00.000Z',
+              roleIds: [],
+              primaryRole: {
+                id: 'owner',
+                name: 'Owner',
+                color: '#D97706',
+                position: 999,
+              },
+            },
+          ]}
+          onSendMessage={vi.fn()}
+          onUploadFile={vi.fn()}
+          onStartCall={onStartCall}
+          getInitials={() => 'VL'}
+          theme="light"
+          onToggleTheme={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(screen.getByTestId('channel-unread-ch-gen')).toHaveTextContent('4');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark space read' }));
+    expect(onMarkCommunityRead).toHaveBeenCalledWith('comm-1');
+
+    expect(screen.getByTestId('voice-stage-lounge')).toHaveTextContent('Live Stage Room');
+    expect(screen.getByTestId('voice-stage-lounge')).toHaveTextContent('3 live now');
+    expect(screen.getByTestId('sender-role-badge-user-owner')).toHaveTextContent('Owner');
+
+    fireEvent.click(screen.getByRole('button', { name: /Join Stage Audio/i }));
+    expect(onStartCall).toHaveBeenCalledWith(false);
+  });
 });

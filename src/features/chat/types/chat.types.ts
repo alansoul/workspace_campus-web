@@ -92,6 +92,8 @@ export interface Channel {
   categoryId?: string | null;
   position?: number;
   effectivePermissions?: EffectiveChannelPermissions | null;
+  unreadCount?: number;
+  activeVoiceCount?: number;
   memberCount?: number;
   isBlocked?: boolean;
   friend?: FriendProfile;
@@ -486,6 +488,13 @@ export interface CommunityChannel extends Channel {
   roleOverrides?: ChannelRoleOverride[];
 }
 
+export interface RoleBadgeSummary {
+  id: string;
+  name: string;
+  color: string;
+  position: number;
+}
+
 export interface CommunityMemberItem {
   id: string;
   communityId: string;
@@ -498,6 +507,8 @@ export interface CommunityMemberItem {
   username?: string | null;
   avatarUrl?: string | null;
   roleIds: string[];
+  primaryRole?: RoleBadgeSummary | null;
+  roleBadges?: RoleBadgeSummary[];
 }
 
 export interface CommunitySummary {
@@ -512,6 +523,7 @@ export interface CommunitySummary {
   isMember: boolean;
   memberCount: number;
   channelCount: number;
+  unreadCount?: number;
   createdAt: string;
 }
 

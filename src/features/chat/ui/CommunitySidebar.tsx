@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  CheckCheck,
   ChevronDown,
   ChevronRight,
   Globe,
@@ -32,6 +33,7 @@ interface CommunitySidebarProps {
   onSelectCommunity: (communityId: string) => void;
   onOpenChannel: (channel: Channel) => void;
   onShowOverview: () => void;
+  onMarkCommunityRead?: (communityId: string) => void;
   onOpenSpaceCreator?: () => void;
   isConnected: boolean;
   userName: string;
@@ -51,6 +53,7 @@ export function CommunitySidebar({
   onSelectCommunity,
   onOpenChannel,
   onShowOverview,
+  onMarkCommunityRead,
   isConnected,
   userName,
   userInitials,
@@ -68,6 +71,9 @@ export function CommunitySidebar({
   const activeCommunityName = communityDetail?.name || selectedSummary?.name || 'Campus Spaces';
   const activeMemberCount = communityDetail?.memberCount ?? selectedSummary?.memberCount ?? 0;
   const activeVisibility = communityDetail?.visibility || selectedSummary?.visibility || 'CAMPUS_ONLY';
+  const activeUnreadCount =
+    communityDetail?.unreadCount ??
+    (communityDetail?.channels || []).reduce((sum, ch) => sum + (ch.unreadCount || 0), 0);
 
   const groupedChannels = useMemo(() => {
     const channels = communityDetail?.channels || [];
@@ -155,6 +161,18 @@ export function CommunitySidebar({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {activeUnreadCount > 0 && communityDetail && onMarkCommunityRead && (
+                <button
+                  type="button"
+                  onClick={() => onMarkCommunityRead(communityDetail.id)}
+                  title="Mark all channels read"
+                  aria-label="Mark space read"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10.5px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  <CheckCheck className="h-3 w-3" />
+                  <span>Read</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -190,18 +208,24 @@ export function CommunitySidebar({
             <div className="chat-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {communities.map((comm) => {
                 const isSelected = comm.id === selectedCommunityId;
+                const spaceUnread = comm.unreadCount ?? 0;
                 return (
                   <button
                     key={comm.id}
                     type="button"
                     onClick={() => onSelectCommunity(comm.id)}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                       isSelected
                         ? 'bg-[#D9FDD3] text-[#008069] ring-1 ring-emerald-500/40 dark:bg-[#005C4B] dark:text-[#D9FDD3]'
                         : 'bg-white/80 text-[#54656F] hover:bg-white dark:bg-[#111B21] dark:text-[#8696A0] dark:hover:text-[#E9EDEF]'
                     }`}
                   >
                     <span className="max-w-28 truncate block">{comm.name}</span>
+                    {spaceUnread > 0 && (
+                      <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 py-0.2 text-[9.5px] font-bold text-white">
+                        {spaceUnread > 99 ? '99+' : spaceUnread}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -390,6 +414,23 @@ function CommunityChannelRow({
         <span className="truncate">{channel.name}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {(channel.activeVoiceCount ?? 0) > 0 && (
+          <span
+            title={`${channel.activeVoiceCount} live in room`}
+            className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+          >
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            <span>{channel.activeVoiceCount}</span>
+          </span>
+        )}
+        {(channel.unreadCount ?? 0) > 0 && !isActive && (
+          <span
+            data-testid={`channel-unread-${channel.id}`}
+            className="inline-flex min-w-4.5 items-center justify-center rounded-full bg-[#008069] px-1.5 py-0.5 text-[9.5px] font-bold text-white dark:bg-[#00A884] dark:text-[#0B141A]"
+          >
+            {(channel.unreadCount ?? 0) > 99 ? '99+' : channel.unreadCount}
+          </span>
+        )}
         {channel.type && channel.type !== 'TEXT' && (
           <span className="rounded bg-black/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide dark:bg-white/10">
             {channel.type === 'ANNOUNCEMENT' ? 'NEWS' : channel.type}

@@ -488,6 +488,16 @@ export const circleApi = {
     return data;
   },
 
+  async markCommunityRead(
+    communityId: string,
+  ): Promise<{ markedChannels: number; readAt?: string }> {
+    const { data } = await axiosInstance.post<{
+      markedChannels: number;
+      readAt?: string;
+    }>(`/circle/communities/${communityId}/read`);
+    return data;
+  },
+
   async createCategory(
     communityId: string,
     payload: { name: string; position?: number },
