@@ -297,4 +297,21 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(categorySelect).toHaveTextContent(/Finance, Accounting & Legal Docs/i);
     expect(categorySelect).toHaveTextContent(/Events, Campus Logistics & General Work/i);
   });
+
+  it('allows /dashboard to load for silent refresh when access JWT expired but refresh_token exists', () => {
+    const expiredPayload = Buffer.from(
+      JSON.stringify({ role: 'STUDENT', sub: 'u-1', exp: Math.floor(Date.now() / 1000) - 60 }),
+    ).toString('base64url');
+    const expiredJwt = `hdr.${expiredPayload}.sig`;
+
+    const reqWithRefresh = new NextRequest('http://localhost:3000/dashboard', {
+      headers: { cookie: `token=${expiredJwt}; refresh_token=rt_valid_123` },
+    });
+    expect(proxy(reqWithRefresh).headers.get('location')).toBeNull();
+
+    const reqWithoutRefresh = new NextRequest('http://localhost:3000/dashboard', {
+      headers: { cookie: `token=${expiredJwt}` },
+    });
+    expect(proxy(reqWithoutRefresh).headers.get('location')).toContain('/sign-in');
+  });
 });

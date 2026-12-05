@@ -16,10 +16,15 @@ export class ApiError extends Error {
   }
 }
 
-// Proxied base URL: Relative /api for Next.js rewrites, or direct Render URL
+// Proxied base URL: In deployed web browsers, default to same-origin /api so first-party HttpOnly
+// cookies work reliably without third-party cookie restrictions; local/SSR falls back cleanly.
 const RAW_API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://workspace-campus-api.onrender.com/api';
+  (typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? '/api'
+    : 'https://workspace-campus-api.onrender.com/api');
 const API_URL = RAW_API_URL.replace(/\/+$/, '');
 
 // Create pre-configured Axios instance (60s timeout accommodates Render free-tier cold boots)
@@ -103,12 +108,14 @@ axiosInstance.interceptors.response.use(
   async (error: AxiosError) => {
     const config = error.config as CustomAxiosRequestConfig | undefined;
 
-    // ⚡ 1. Render Cold Boot / Transient Network Auto-Retry (502/503/504 or offline hiccup on GET)
+    // ⚡ 1. Render Cold Boot / Transient Network Auto-Retry (502/503/504 or offline hiccup on GET or /auth/refresh)
     const isTransient =
       error.response?.status === 502 ||
       error.response?.status === 503 ||
       error.response?.status === 504 ||
-      (!error.response && (config?.method || '').toLowerCase() === 'get');
+      (!error.response &&
+        ((config?.method || '').toLowerCase() === 'get' ||
+          Boolean(config?.url?.includes('/auth/refresh'))));
     if (
       isTransient &&
       config &&
@@ -131,9 +138,13 @@ axiosInstance.interceptors.response.use(
         requestUrl.includes('/auth/otp') ||
         (requestUrl.includes('/auth/me') && (isAuthRoute || isPublic));
 
-      // If the 401 is already a retry or occurred during an auth endpoint / public hydration, avoid redirect loops
+      // If the 401 occurred directly on /auth/refresh or retry after refresh, handle carefully
       if (isAuthEndpoint || config._isRetry) {
-        if (!isPublic) {
+        if (
+          !isPublic &&
+          (requestUrl.includes('/auth/refresh') ||
+            (config._isRetry && !requestUrl.includes('/auth/switch-mode')))
+        ) {
           const loginUrl = new URL('/sign-in', window.location.origin);
           loginUrl.searchParams.set(
             'redirect',
@@ -151,7 +162,10 @@ axiosInstance.interceptors.response.use(
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
-          .then(() => axiosInstance(config))
+          .then(() => {
+            config._isRetry = true;
+            return axiosInstance(config);
+          })
           .catch((err) => Promise.reject(err));
       }
 
