@@ -22,7 +22,6 @@ import {
   CornerUpLeft,
   Smile,
   Mic,
-  Square,
   Menu,
   Copy,
   Bookmark,
@@ -37,7 +36,6 @@ import {
   UserRound,
   BarChart3,
   Sticker,
-  Trash2,
   ExternalLink,
   Check,
   IndianRupee,
@@ -82,6 +80,7 @@ import {
   PaymentRequestCard,
   PaymentRequestModal,
 } from './CommerceEventModals';
+import { ResilientChatAudio, VoiceRecorderBar } from './VoiceNoteStudio';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -251,7 +250,22 @@ interface ChatFeedProps {
       escrowContractId?: string;
     },
   ) => Promise<unknown>;
+  onSubmitPaymentUtr?: (paymentId: string, utrNumber: string) => Promise<unknown>;
   onMarkPaymentPaid?: (paymentId: string) => Promise<unknown>;
+  onRejectPaymentUtr?: (paymentId: string) => Promise<unknown>;
+  onCreateChatGatewayOrder?: (
+    paymentId: string,
+    provider?: 'RAZORPAY_ROUTE' | 'CASHFREE_EASY_SPLIT',
+  ) => Promise<{
+    paymentRequest: import('../types/chat.types').ChatPaymentRequestSummary;
+    order: {
+      provider: string;
+      providerOrderId: string;
+      isSandbox: boolean;
+      checkoutPayload: Record<string, unknown>;
+    };
+  }>;
+  onCaptureSandboxChatGatewayOrder?: (paymentId: string) => Promise<unknown>;
   onCancelPaymentRequest?: (paymentId: string) => Promise<unknown>;
   onCreateChatEvent?: (
     channelId: string,
@@ -318,7 +332,11 @@ export function ChatFeed({
   onVotePoll,
   onClosePoll,
   onCreatePaymentRequest,
+  onSubmitPaymentUtr,
   onMarkPaymentPaid,
+  onRejectPaymentUtr,
+  onCreateChatGatewayOrder,
+  onCaptureSandboxChatGatewayOrder,
   onCancelPaymentRequest,
   onCreateChatEvent,
   onRsvpChatEvent,
@@ -358,8 +376,7 @@ export function ChatFeed({
     fileSize: number;
   } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [recordingSec, setRecordingSec] = useState(0);
+  const [voiceRecorderOpen, setVoiceRecorderOpen] = useState(false);
   const [activeRichModal, setActiveRichModal] = useState<
     'sticker' | 'camera' | 'location' | 'contact' | 'poll' | 'payment' | 'event' | null
   >(null);
@@ -377,9 +394,6 @@ export function ChatFeed({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const recCancelledRef = useRef(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [acceptedMimeTypes, setAcceptedMimeTypes] = useState('*/*');
 
@@ -433,9 +447,7 @@ export function ChatFeed({
 
   useEffect(() => {
     return () => {
-      if (recTimerRef.current) clearInterval(recTimerRef.current);
       if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
-      mediaRecorderRef.current?.stream.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
@@ -562,96 +574,18 @@ export function ChatFeed({
     }
   };
 
-  const cancelVoiceRecording = () => {
-    recCancelledRef.current = true;
-    if (recTimerRef.current) {
-      clearInterval(recTimerRef.current);
-      recTimerRef.current = null;
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-    setIsRecordingVoice(false);
-    setRecordingSec(0);
-  };
-
-  const toggleVoiceRecording = async () => {
-    if (isRecordingVoice && mediaRecorderRef.current) {
-      recCancelledRef.current = false;
-      mediaRecorderRef.current.stop();
-      setIsRecordingVoice(false);
-      if (recTimerRef.current) {
-        clearInterval(recTimerRef.current);
-        recTimerRef.current = null;
-      }
-      return;
-    }
-
-    if (
-      !currentChannel ||
-      typeof MediaRecorder === 'undefined' ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
-      return;
-    }
-
+  const handleSendRecordedVoiceFile = async (file: File, durationSec: number) => {
+    setIsUploading(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredMime = MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : 'video/webm';
-      const recorder = MediaRecorder.isTypeSupported(preferredMime)
-        ? new MediaRecorder(stream, { mimeType: preferredMime })
-        : new MediaRecorder(stream);
-      const chunks: BlobPart[] = [];
-      let recordedDuration = 0;
-      recCancelledRef.current = false;
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        if (recCancelledRef.current) {
-          recCancelledRef.current = false;
-          setRecordingSec(0);
-          return;
-        }
-        const blob = new Blob(chunks, { type: preferredMime });
-        if (blob.size < 256) {
-          setRecordingSec(0);
-          return;
-        }
-        const file = new File([blob], `voice-note-${Date.now()}.webm`, {
-          type: preferredMime,
-        });
-        try {
-          setIsUploading(true);
-          const uploaded = await onUploadFile(file);
-          onSendMessage(`🎤 Voice note (${Math.max(1, recordedDuration)}s)`, {
-            ...uploaded,
-            fileType: 'AUDIO',
-            messageType: 'AUDIO',
-            metadata: { kind: 'AUDIO', durationSec: Math.max(1, recordedDuration) },
-          });
-        } catch {
-          window.alert('Voice upload failed. Check connection and try again.');
-        } finally {
-          setIsUploading(false);
-          setRecordingSec(0);
-        }
-      };
-
-      mediaRecorderRef.current = recorder;
-      setRecordingSec(0);
-      setIsRecordingVoice(true);
-      recorder.start();
-      recTimerRef.current = setInterval(() => {
-        recordedDuration += 1;
-        setRecordingSec(recordedDuration);
-      }, 1000);
-    } catch {
-      setIsRecordingVoice(false);
+      const uploaded = await onUploadFile(file);
+      onSendMessage(`🎤 Voice note (${Math.max(1, durationSec)}s)`, {
+        ...uploaded,
+        fileType: 'AUDIO',
+        messageType: 'AUDIO',
+        metadata: { kind: 'AUDIO', durationSec: Math.max(1, durationSec) },
+      });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -1620,11 +1554,16 @@ export function ChatFeed({
                           </div>
                         )}
 
-                        {/* Audio Voice Note */}
+                        {/* Audio Voice Note (authenticated blob player) */}
                         {isAudio && msg.fileUrl && (
-                          <div className="mb-2">
-                            <audio controls src={fileFullUrl} className="h-9 max-w-60" />
-                          </div>
+                          <ResilientChatAudio
+                            src={fileFullUrl}
+                            durationSec={
+                              typeof msg.metadata?.durationSec === 'number'
+                                ? msg.metadata.durationSec
+                                : null
+                            }
+                          />
                         )}
 
                         {/* Video attachment */}
@@ -1914,7 +1853,11 @@ export function ChatFeed({
                           <PaymentRequestCard
                             payment={msg.paymentRequest}
                             currentUserId={currentUserId}
+                            onSubmitUtr={onSubmitPaymentUtr}
                             onMarkPaid={onMarkPaymentPaid}
+                            onRejectUtr={onRejectPaymentUtr}
+                            onCreateGatewayOrder={onCreateChatGatewayOrder}
+                            onCaptureSandboxGateway={onCaptureSandboxChatGatewayOrder}
                             onCancel={onCancelPaymentRequest}
                           />
                         )}
@@ -2443,6 +2386,13 @@ export function ChatFeed({
 
       {/* Message composer */}
       <div className="shrink-0 border-t border-[#DFDBD2] bg-[#F0F2F5] p-2.5 sm:px-4 sm:py-3 dark:border-[#2A3942] dark:bg-[#202C33]">
+        {voiceRecorderOpen && currentChannel && !isChannelReadOnly && (
+          <VoiceRecorderBar
+            disabled={isUploading}
+            onSendVoiceFile={handleSendRecordedVoiceFile}
+            onClose={() => setVoiceRecorderOpen(false)}
+          />
+        )}
         {(isChannelReadOnly || slowRemainingSec > 0) && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
             {isChannelReadOnly ? (
@@ -2491,17 +2441,15 @@ export function ChatFeed({
                 ? 'Channel is read-only for your role'
                 : slowRemainingSec > 0
                   ? `Slow mode: wait ${slowRemainingSec}s...`
-                  : isRecordingVoice
-                    ? `Recording voice note (${recordingSec}s)... click stop to send`
-                    : !currentChannel
-                      ? 'Select a conversation first...'
-                      : pendingFile
-                        ? 'Add a caption...'
-                        : isDirect
-                          ? `Message ${friendName}...`
-                          : `Message #${currentChannel.name || 'general'}`
+                  : !currentChannel
+                    ? 'Select a conversation first...'
+                    : pendingFile
+                      ? 'Add a caption...'
+                      : isDirect
+                        ? `Message ${friendName}...`
+                        : `Message #${currentChannel.name || 'general'}`
             }
-            disabled={!currentChannel || isUploading || isRecordingVoice || isChannelReadOnly}
+            disabled={!currentChannel || isUploading || isChannelReadOnly}
             className="min-w-0 flex-1 bg-transparent py-2 text-xs text-[#111B21] outline-none placeholder:text-[#667781] disabled:cursor-not-allowed dark:text-[#E9EDEF] dark:placeholder:text-[#8696A0]"
           />
 
@@ -2523,7 +2471,7 @@ export function ChatFeed({
           <button
             type="button"
             onClick={() => setActiveRichModal('camera')}
-            disabled={!currentChannel || isUploading || isRecordingVoice || isChannelReadOnly}
+            disabled={!currentChannel || isUploading || isChannelReadOnly}
             aria-label="Open camera"
             title="Camera (Photo & Video)"
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#54656F] transition hover:bg-[#F0F2F5] disabled:opacity-40 dark:text-[#AEBAC1] dark:hover:bg-[#374248]"
@@ -2531,31 +2479,19 @@ export function ChatFeed({
             <Camera className="h-4 w-4" />
           </button>
 
-          {isRecordingVoice && (
-            <button
-              type="button"
-              onClick={cancelVoiceRecording}
-              aria-label="Discard voice note"
-              title="Discard recording"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-100 text-rose-600 transition hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-
           <button
             type="button"
-            onClick={toggleVoiceRecording}
+            onClick={() => setVoiceRecorderOpen((v) => !v)}
             disabled={!currentChannel || isUploading || isChannelReadOnly}
-            aria-label={isRecordingVoice ? 'Stop voice note' : 'Record voice note'}
-            title={isRecordingVoice ? 'Stop & send voice note' : 'Record voice note'}
+            aria-label={voiceRecorderOpen ? 'Close voice recorder' : 'Record voice note'}
+            title="Voice Note Studio (Mic / Mic + System Audio)"
             className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition disabled:opacity-40 ${
-              isRecordingVoice
-                ? 'animate-pulse bg-rose-500 text-white'
+              voiceRecorderOpen
+                ? 'bg-rose-500 text-white'
                 : 'text-[#54656F] hover:bg-[#F0F2F5] dark:text-[#AEBAC1] dark:hover:bg-[#374248]'
             }`}
           >
-            {isRecordingVoice ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+            <Mic className="h-4 w-4" />
           </button>
 
           <button

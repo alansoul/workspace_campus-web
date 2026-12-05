@@ -82,7 +82,11 @@ export function ChatApp() {
     votePoll,
     closePoll,
     createPaymentRequest,
+    submitPaymentUtr,
     markPaymentPaid,
+    rejectPaymentUtr,
+    createChatGatewayOrder,
+    captureSandboxChatGatewayOrder,
     cancelPaymentRequest,
     createChatEvent,
     rsvpChatEvent,
@@ -590,7 +594,11 @@ export function ChatApp() {
           onVotePoll={votePoll}
           onClosePoll={closePoll}
           onCreatePaymentRequest={createPaymentRequest}
+          onSubmitPaymentUtr={submitPaymentUtr}
           onMarkPaymentPaid={markPaymentPaid}
+          onRejectPaymentUtr={rejectPaymentUtr}
+          onCreateChatGatewayOrder={createChatGatewayOrder}
+          onCaptureSandboxChatGatewayOrder={captureSandboxChatGatewayOrder}
           onCancelPaymentRequest={cancelPaymentRequest}
           onCreateChatEvent={createChatEvent}
           onRsvpChatEvent={rsvpChatEvent}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import {
   getApiErrorMessage,
   northstarService,
 } from '../../services/northstar.service';
+import { openRazorpayCheckout } from '../../services/gatewayCheckout';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
@@ -49,9 +50,30 @@ export function ContractRoomPanel({
   const [disputeEvidence, setDisputeEvidence] = useState('');
   const [showDisputeForm, setShowDisputeForm] = useState(false);
   const [pendingPaymentByMilestone, setPendingPaymentByMilestone] = useState<
-    Record<string, { id: string; provider: PaymentProviderType; providerOrderId: string }>
+    Record<
+      string,
+      { id: string; provider: PaymentProviderType; providerOrderId: string; isSandbox?: boolean }
+    >
   >({});
+  const [gatewayMode, setGatewayMode] = useState<'LIVE' | 'SANDBOX' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof northstarService.getGatewayStatus !== 'function') return;
+    let active = true;
+    void northstarService
+      .getGatewayStatus()
+      .then((st) => {
+        if (!active) return;
+        const live =
+          st.razorpay?.mode === 'LIVE' || st.cashfree?.mode === 'LIVE';
+        setGatewayMode(live ? 'LIVE' : 'SANDBOX');
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const resolvePendingOrder = (milestoneId: string) => {
     const localPending = pendingPaymentByMilestone[milestoneId];
@@ -66,6 +88,7 @@ export function ContractRoomPanel({
       id: hydrated.id,
       provider: hydrated.provider,
       providerOrderId: hydrated.providerOrderId,
+      isSandbox: gatewayMode !== 'LIVE',
     };
   };
 
@@ -79,11 +102,33 @@ export function ContractRoomPanel({
           id: res.payment.id,
           provider: res.payment.provider,
           providerOrderId: res.payment.providerOrderId,
+          isSandbox: res.payment.isSandbox,
         },
       }));
-      toast.success(
-        `Created ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox confirmation to lock escrow.`,
-      );
+
+      if (!res.payment.isSandbox && provider === 'RAZORPAY_ROUTE') {
+        const keyId = String(res.checkout?.keyId || '');
+        const amountMinor = Number(res.checkout?.amountMinor || 0);
+        const opened = await openRazorpayCheckout({
+          keyId,
+          orderId: res.payment.providerOrderId,
+          amountMinor,
+          currency: String(res.checkout?.currency || 'INR'),
+          name: 'Northstar Escrow',
+          description: `Milestone funding for ${contract.title}`,
+          onSuccess: () => {
+            toast.success('Payment authorized! Waiting for verified webhook settlement…');
+            void onRefresh();
+          },
+        });
+        if (!opened) {
+          toast.error('Could not open Razorpay Checkout popup.');
+        }
+      } else {
+        toast.success(
+          `Created ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox confirmation to lock escrow.`,
+        );
+      }
       await onRefresh();
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not initialize payment order.'));
@@ -250,6 +295,17 @@ export function ContractRoomPanel({
             <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
               {contract.status}
             </span>
+            {gatewayMode && (
+              <span
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                  gatewayMode === 'LIVE'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {gatewayMode === 'LIVE' ? 'Live Gateway Ready' : 'Sandbox Payment Mode'}
+              </span>
+            )}
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {contract.contractType} · Client: {contract.client.fullName} · Specialist:{' '}
               {contract.freelancer.fullName}

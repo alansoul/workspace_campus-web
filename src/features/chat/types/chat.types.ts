@@ -163,7 +163,14 @@ export interface ChatPaymentRequestSummary {
   currency: string;
   note?: string | null;
   escrowContractId?: string | null;
-  status: 'PENDING' | 'PAID' | 'CANCELLED' | string;
+  status: 'PENDING' | 'VERIFICATION_PENDING' | 'PAID' | 'CANCELLED' | string;
+  utrNumber?: string | null;
+  submittedById?: string | null;
+  submittedAt?: string | null;
+  verifiedMethod?: string | null;
+  gatewayProvider?: string | null;
+  gatewayOrderId?: string | null;
+  gatewayPaymentId?: string | null;
   paidById?: string | null;
   paidAt?: string | null;
   upiUri: string;

@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Calendar,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   ExternalLink,
   IndianRupee,
   Loader2,
@@ -22,6 +24,7 @@ import type {
   ChatWallpaperThemeId,
   EventRsvpResponse,
 } from '../types/chat.types';
+import { openRazorpayCheckout } from '@/features/freelance/services/gatewayCheckout';
 
 export const CHAT_WALLPAPER_THEMES: Record<
   ChatWallpaperThemeId,
@@ -70,87 +73,85 @@ export const CHAT_WALLPAPER_THEMES: Record<
   },
 };
 
-function DeterministicUpiQrSvg({ payload }: { payload: string }) {
-  const cells = useMemo(() => {
-    const size = 21;
-    const grid: boolean[][] = Array.from({ length: size }, () =>
-      Array.from({ length: size }, () => false),
-    );
-    const drawFinder = (r0: number, c0: number) => {
-      for (let r = 0; r < 7; r += 1) {
-        for (let c = 0; c < 7; c += 1) {
-          const border = r === 0 || r === 6 || c === 0 || c === 6;
-          const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          grid[r0 + r][c0 + c] = border || inner;
-        }
-      }
+function ScannableUpiQr({ payload }: { payload: string }) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void QRCode.toDataURL(payload, {
+      width: 220,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#111B21', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (active) setDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setDataUrl(null);
+      });
+    return () => {
+      active = false;
     };
-    drawFinder(0, 0);
-    drawFinder(0, size - 7);
-    drawFinder(size - 7, 0);
-
-    let hash = 2166136261;
-    for (let i = 0; i < payload.length; i += 1) {
-      hash ^= payload.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-
-    for (let r = 0; r < size; r += 1) {
-      for (let c = 0; c < size; c += 1) {
-        const inFinder =
-          (r < 8 && c < 8) ||
-          (r < 8 && c >= size - 8) ||
-          (r >= size - 8 && c < 8);
-        if (inFinder) continue;
-        hash ^= (r * 31 + c * 17) & 0xff;
-        hash = Math.imul(hash, 16777619);
-        grid[r][c] = (hash & 1) === 1;
-      }
-    }
-    return grid;
   }, [payload]);
 
+  if (!dataUrl) {
+    return (
+      <div className="flex h-36 w-36 items-center justify-center rounded-xl bg-white text-[11px] text-[#667781] shadow-inner">
+        <Loader2 className="h-4 w-4 animate-spin text-[#008069]" />
+      </div>
+    );
+  }
+
   return (
-    <svg
-      viewBox="0 0 21 21"
-      className="h-28 w-28 rounded-lg bg-white p-2 shadow-inner"
-      role="img"
-      aria-label="UPI payment QR code"
-    >
-      {cells.map((row, r) =>
-        row.map((filled, c) =>
-          filled ? (
-            <rect
-              key={`${r}-${c}`}
-              x={c}
-              y={r}
-              width={1}
-              height={1}
-              fill="#111B21"
-            />
-          ) : null,
-        ),
-      )}
-    </svg>
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={dataUrl}
+      alt="Scannable UPI payment QR code"
+      className="h-36 w-36 rounded-xl bg-white p-1.5 shadow-inner"
+    />
   );
 }
 
 export function PaymentRequestCard({
   payment,
   currentUserId,
+  onSubmitUtr,
   onMarkPaid,
+  onRejectUtr,
+  onCreateGatewayOrder,
+  onCaptureSandboxGateway,
   onCancel,
 }: {
   payment: ChatPaymentRequestSummary;
   currentUserId?: string;
+  onSubmitUtr?: (paymentId: string, utrNumber: string) => Promise<unknown>;
   onMarkPaid?: (paymentId: string) => Promise<unknown>;
+  onRejectUtr?: (paymentId: string) => Promise<unknown>;
+  onCreateGatewayOrder?: (
+    paymentId: string,
+    provider?: 'RAZORPAY_ROUTE' | 'CASHFREE_EASY_SPLIT',
+  ) => Promise<{
+    paymentRequest: ChatPaymentRequestSummary;
+    order: {
+      provider: string;
+      providerOrderId: string;
+      isSandbox: boolean;
+      checkoutPayload: Record<string, unknown>;
+    };
+  }>;
+  onCaptureSandboxGateway?: (paymentId: string) => Promise<unknown>;
   onCancel?: (paymentId: string) => Promise<unknown>;
 }) {
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [utrInput, setUtrInput] = useState('');
+  const [utrError, setUtrError] = useState<string | null>(null);
+  const [sandboxOrderReady, setSandboxOrderReady] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const isPending = payment.status === 'PENDING';
+  const isVerifying = payment.status === 'VERIFICATION_PENDING';
   const isPaid = payment.status === 'PAID';
   const isCancelled = payment.status === 'CANCELLED';
   const isRequester = Boolean(currentUserId && payment.requesterId === currentUserId);
@@ -161,26 +162,77 @@ export function PaymentRequestCard({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleSubmitUtr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitUtr) return;
+    const cleaned = utrInput.trim().replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9]{8,32}$/.test(cleaned)) {
+      setUtrError('Enter a valid 8–32 character UPI UTR / Reference ID.');
+      return;
+    }
+    setUtrError(null);
+    setBusy(true);
+    try {
+      await onSubmitUtr(payment.id, cleaned);
+      setUtrInput('');
+    } catch {
+      setUtrError('Could not submit UTR. Please retry.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGatewayCheckout = async () => {
+    if (!onCreateGatewayOrder) return;
+    setBusy(true);
+    setUtrError(null);
+    try {
+      const res = await onCreateGatewayOrder(payment.id, 'RAZORPAY_ROUTE');
+      if (!res.order.isSandbox) {
+        const keyId = String(res.order.checkoutPayload?.keyId || '');
+        const launched = await openRazorpayCheckout({
+          keyId,
+          orderId: res.order.providerOrderId,
+          amountMinor: payment.amountPaise,
+          currency: payment.currency || 'INR',
+          name: 'Northstar Circle',
+          description: payment.note || `Payment to ${payment.payeeName}`,
+        });
+        if (!launched) {
+          setUtrError('Could not load Razorpay Checkout popup.');
+        }
+      } else {
+        setSandboxOrderReady(true);
+      }
+    } catch {
+      setUtrError('Unable to initialize gateway checkout.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div
       data-testid={`payment-card-${payment.id}`}
-      className="mb-1 w-72 max-w-full overflow-hidden rounded-xl border border-[#C5EFC0] bg-white text-[#111B21] shadow-2xs dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]"
+      className="mb-1 w-76 max-w-full overflow-hidden rounded-xl border border-[#C5EFC0] bg-white text-[#111B21] shadow-2xs dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]"
     >
       <div className="flex items-center justify-between bg-[#008069] px-3 py-2 text-white dark:bg-[#005C4B]">
         <div className="flex items-center gap-1.5 text-[11px] font-bold">
           <IndianRupee className="h-3.5 w-3.5" />
-          <span>UPI Payment Request</span>
+          <span>UPI / Verified Payment</span>
         </div>
         <span
           className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase ${
             isPaid
               ? 'bg-emerald-200 text-emerald-950'
-              : isCancelled
-                ? 'bg-rose-200 text-rose-950'
-                : 'bg-white/20 text-white'
+              : isVerifying
+                ? 'bg-amber-200 text-amber-950'
+                : isCancelled
+                  ? 'bg-rose-200 text-rose-950'
+                  : 'bg-white/20 text-white'
           }`}
         >
-          {payment.status}
+          {isVerifying ? 'VERIFYING UTR' : payment.status}
         </span>
       </div>
 
@@ -219,16 +271,38 @@ export function PaymentRequestCard({
           </div>
         )}
 
+        {payment.utrNumber && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[10.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+            <span className="font-bold">Submitted UTR:</span>{' '}
+            <span className="font-mono">{payment.utrNumber}</span>
+          </div>
+        )}
+
+        {isPaid && payment.verifiedMethod && (
+          <div className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <ShieldCheck className="h-3 w-3" />
+            <span>
+              {payment.verifiedMethod === 'RAZORPAY_WEBHOOK'
+                ? 'Verified via Razorpay Webhook'
+                : payment.verifiedMethod === 'CASHFREE_WEBHOOK'
+                  ? 'Verified via Cashfree Webhook'
+                  : payment.verifiedMethod === 'SANDBOX_GATEWAY'
+                    ? 'Verified via Sandbox Gateway'
+                    : 'Confirmed by Payee'}
+            </span>
+          </div>
+        )}
+
         {showQr && (
           <div className="flex flex-col items-center gap-1.5 rounded-xl border border-[#DFDBD2] bg-[#FAF9F6] p-2.5 dark:border-[#2A3942] dark:bg-[#182229]">
-            <DeterministicUpiQrSvg payload={payment.upiUri} />
-            <p className="text-[10px] text-[#667781] dark:text-[#8696A0]">
-              Scan with GPay / PhonePe / Paytm
+            <ScannableUpiQr payload={payment.upiUri} />
+            <p className="text-center text-[10px] text-[#667781] dark:text-[#8696A0]">
+              Scan with GPay / PhonePe / Paytm / BHIM to pay directly
             </p>
           </div>
         )}
 
-        {isPending && (
+        {(isPending || isVerifying) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <a
               href={payment.upiUri}
@@ -240,17 +314,73 @@ export function PaymentRequestCard({
             <button
               type="button"
               onClick={() => setShowQr((v) => !v)}
-              title="Toggle UPI QR"
+              title="Toggle scannable UPI QR"
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DFDBD2] px-2 py-1.5 text-[11px] font-semibold text-[#3B4A54] hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:text-[#D1D7DB] dark:hover:bg-[#202C33]"
             >
               <QrCode className="h-3.5 w-3.5" />
-              <span>QR</span>
+              <span>{showQr ? 'Hide QR' : 'Scan QR'}</span>
             </button>
           </div>
         )}
 
-        {isPending && (onMarkPaid || (isRequester && onCancel)) && (
-          <div className="flex items-center gap-1.5 border-t border-[#EFECE6] pt-2 dark:border-[#2A3942]">
+        {/* Payer 2-Step UTR Proof Submission + Optional Gateway Checkout */}
+        {(isPending || isVerifying) && !isRequester && (
+          <div className="space-y-2 border-t border-[#EFECE6] pt-2 dark:border-[#2A3942]">
+            {onSubmitUtr && (
+              <form onSubmit={handleSubmitUtr} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={utrInput}
+                  onChange={(e) => setUtrInput(e.target.value)}
+                  placeholder="Enter 12-digit UPI UTR"
+                  aria-label="Enter 12-digit UPI UTR"
+                  className="min-w-0 flex-1 rounded-lg border border-[#DFDBD2] bg-[#FAF9F6] px-2 py-1 text-[11px] outline-none focus:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="shrink-0 cursor-pointer rounded-lg bg-[#ECF9F1] px-2.5 py-1 text-[10.5px] font-semibold text-[#008069] hover:bg-[#D9FDD3] disabled:opacity-50 dark:bg-[#005C4B]/50 dark:text-[#D9FDD3]"
+                >
+                  Submit UTR
+                </button>
+              </form>
+            )}
+            {onCreateGatewayOrder && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleGatewayCheckout()}
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-indigo-300"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                <span>Pay via Razorpay Gateway</span>
+              </button>
+            )}
+            {(sandboxOrderReady || payment.gatewayOrderId) &&
+              onCaptureSandboxGateway && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await onCaptureSandboxGateway(payment.id);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-200 dark:bg-amber-950/50 dark:text-amber-200"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Complete Sandbox Gateway Test</span>
+                </button>
+              )}
+          </div>
+        )}
+
+        {/* Payee-only Confirmation & Cancel Controls */}
+        {(isPending || isVerifying) && isRequester && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#EFECE6] pt-2 dark:border-[#2A3942]">
             {onMarkPaid && (
               <button
                 type="button"
@@ -266,10 +396,27 @@ export function PaymentRequestCard({
                 className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-[#ECF9F1] px-2.5 py-1 text-[11px] font-semibold text-[#008069] hover:bg-[#D9FDD3] disabled:opacity-50 dark:bg-[#005C4B]/40 dark:text-[#D9FDD3]"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Mark Paid</span>
+                <span>Confirm Received</span>
               </button>
             )}
-            {isRequester && onCancel && (
+            {isVerifying && onRejectUtr && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onRejectUtr(payment.id);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-300"
+              >
+                <span>Reject UTR</span>
+              </button>
+            )}
+            {onCancel && (
               <button
                 type="button"
                 disabled={busy}
@@ -289,6 +436,8 @@ export function PaymentRequestCard({
             )}
           </div>
         )}
+
+        {utrError && <p className="text-[10.5px] font-medium text-rose-600">{utrError}</p>}
       </div>
     </div>
   );

@@ -1556,6 +1556,7 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
   });
 
   it('renders Phase 6 UPI Payment & Event RSVP cards, Phase 7 org filters/themes, and universal DPs across sidebar, header, and messages', async () => {
+    const onSubmitPaymentUtr = vi.fn().mockResolvedValue({});
     const onMarkPaymentPaid = vi.fn().mockResolvedValue({});
     const onRsvpChatEvent = vi.fn().mockResolvedValue({});
     const onChangeChatWallpaper = vi.fn().mockResolvedValue({});
@@ -1672,6 +1673,7 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
           currentUserName="Ananya Verma"
           currentUserAvatarUrl="https://cdn.example.com/ananya-dp.png"
           onSendMessage={vi.fn()}
+          onSubmitPaymentUtr={onSubmitPaymentUtr}
           onMarkPaymentPaid={onMarkPaymentPaid}
           onRsvpChatEvent={onRsvpChatEvent}
           onChangeChatWallpaper={onChangeChatWallpaper}
@@ -1690,13 +1692,20 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     const ananyaDps = screen.getAllByRole('img', { name: 'Ananya Verma' });
     expect(ananyaDps.length).toBeGreaterThanOrEqual(2);
 
-    // Phase 6 Payment & Event cards
+    // Phase 6 Payment & Event cards (2-step UTR verification + Voice Studio)
     expect(screen.getByText('₹499.00')).toBeInTheDocument();
     expect(screen.getByText('Escrow Ref: escrow-88')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Paid' }));
-    await waitFor(() => {
-      expect(onMarkPaymentPaid).toHaveBeenCalledWith('pay-1');
+    fireEvent.change(screen.getByLabelText('Enter 12-digit UPI UTR'), {
+      target: { value: '428910445566' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit UTR' }));
+    await waitFor(() => {
+      expect(onSubmitPaymentUtr).toHaveBeenCalledWith('pay-1', '428910445566');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record voice note' }));
+    expect(screen.getByTestId('voice-recorder-bar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mic + System Audio' })).toBeInTheDocument();
 
     expect(screen.getByText('Hackathon Pitch Night')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Maybe \(1\)/ }));
