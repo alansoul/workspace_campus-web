@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import { UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
 import { workflowV2Service } from '../../services/workflowV2.service';
@@ -27,6 +28,7 @@ import {
 } from '../../services/northstar.service';
 import type {
   MarketplaceJob,
+  ProposalStatus,
   PublicTalentDetail,
   PublicTalentItem,
 } from '../../types/northstar.types';
@@ -47,6 +49,7 @@ export function PublicMarketplaceView({
   onSavedTalentChange,
 }: PublicMarketplaceViewProps) {
   const router = useRouter();
+  const { user, switchWorkspaceMode } = useAuthSession();
   const [activeTab, setActiveTab] = useState<'jobs' | 'talent'>(initialTab);
   const [search, setSearch] = useState('');
   const [skillFilter, setSkillFilter] = useState(() =>
@@ -62,6 +65,8 @@ export function PublicMarketplaceView({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [applyingJob, setApplyingJob] = useState<MarketplaceJob | null>(null);
+  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(() => new Set());
+  const [appliedJobMap, setAppliedJobMap] = useState<Record<string, ProposalStatus>>({});
   const [savedTalentIds, setSavedTalentIds] = useState<Set<string>>(() => new Set());
   const [viewingTalent, setViewingTalent] = useState<PublicTalentDetail | null>(null);
   const [coverLetter, setCoverLetter] = useState('');
@@ -69,18 +74,53 @@ export function PublicMarketplaceView({
   const [deliveryDays, setDeliveryDays] = useState('7');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const hydrateViewerJobState = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const [savedRows, myProposals] = await Promise.all([
+      typeof northstarService.listSavedJobs === 'function'
+        ? northstarService.listSavedJobs().catch(() => [])
+        : Promise.resolve([]),
+      typeof northstarService.listMyProposals === 'function'
+        ? northstarService.listMyProposals().catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    setSavedJobIds(
+      new Set(
+        savedRows
+          .map((row) => row.job?.id || (row as { jobId?: string }).jobId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const activeMap: Record<string, ProposalStatus> = {};
+    for (const p of myProposals) {
+      const targetJobId = p.jobId || p.job?.id;
+      if (
+        targetJobId &&
+        p.status !== 'WITHDRAWN' &&
+        p.status !== 'DECLINED' &&
+        p.status !== 'EXPIRED'
+      ) {
+        activeMap[targetJobId] = p.status;
+      }
+    }
+    setAppliedJobMap(activeMap);
+  }, [isAuthenticated]);
+
   const loadData = useCallback(async () => {
     setErrorMessage(null);
     try {
       if (activeTab === 'jobs') {
-        const res = await northstarService.listJobs({
-          search: search.trim() || undefined,
-          category: categoryFilter || undefined,
-          experienceLevel: experienceFilter || undefined,
-          skill: skillFilter.trim() || undefined,
-          scope: scopeFilter,
-          limit: 24,
-        });
+        const [res] = await Promise.all([
+          northstarService.listJobs({
+            search: search.trim() || undefined,
+            category: categoryFilter || undefined,
+            experienceLevel: experienceFilter || undefined,
+            skill: skillFilter.trim() || undefined,
+            scope: scopeFilter,
+            limit: 24,
+          }),
+          hydrateViewerJobState(),
+        ]);
         setJobs(res.items ?? []);
       } else {
         const res = await northstarService.listPublicTalent({
@@ -90,7 +130,7 @@ export function PublicMarketplaceView({
           scope: scopeFilter === 'CAMPUS' ? 'CAMPUS' : 'GLOBAL',
         });
         setTalent(res.items ?? []);
-        if (isAuthenticated) {
+        if (isAuthenticated && typeof northstarService.listSavedTalent === 'function') {
           const saved = await northstarService.listSavedTalent().catch(() => []);
           setSavedTalentIds(new Set(saved.map((item) => item.userId)));
         }
@@ -100,7 +140,16 @@ export function PublicMarketplaceView({
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter, isAuthenticated]);
+  }, [
+    activeTab,
+    search,
+    categoryFilter,
+    experienceFilter,
+    skillFilter,
+    scopeFilter,
+    isAuthenticated,
+    hydrateViewerJobState,
+  ]);
 
   useEffect(() => {
     let mounted = true;
@@ -119,6 +168,9 @@ export function PublicMarketplaceView({
             setJobs(res.items ?? []);
             setErrorMessage(null);
           }
+          if (mounted && isAuthenticated) {
+            await hydrateViewerJobState();
+          }
         } else {
           const res = await northstarService.listPublicTalent({
             search: search.trim() || undefined,
@@ -130,7 +182,7 @@ export function PublicMarketplaceView({
             setTalent(res.items ?? []);
             setErrorMessage(null);
           }
-          if (isAuthenticated) {
+          if (mounted && isAuthenticated && typeof northstarService.listSavedTalent === 'function') {
             const saved = await northstarService.listSavedTalent().catch(() => []);
             if (mounted) {
               setSavedTalentIds(new Set(saved.map((item) => item.userId)));
@@ -146,7 +198,16 @@ export function PublicMarketplaceView({
     return () => {
       mounted = false;
     };
-  }, [activeTab, search, categoryFilter, experienceFilter, skillFilter, scopeFilter, isAuthenticated]);
+  }, [
+    activeTab,
+    search,
+    categoryFilter,
+    experienceFilter,
+    skillFilter,
+    scopeFilter,
+    isAuthenticated,
+    hydrateViewerJobState,
+  ]);
 
   const handleToggleSaveTalent = async (person: PublicTalentItem) => {
     if (!isAuthenticated) {
@@ -193,11 +254,27 @@ export function PublicMarketplaceView({
       toast.info('Sign in to bookmark projects to your workspace.');
       return;
     }
+    const alreadySaved = savedJobIds.has(jobId);
     try {
-      await northstarService.saveJob(jobId);
-      toast.success('Project saved to your Saved Jobs list.');
+      if (alreadySaved) {
+        await northstarService.unsaveJob(jobId);
+        setSavedJobIds((prev) => {
+          const next = new Set(prev);
+          next.delete(jobId);
+          return next;
+        });
+        toast.success('Removed from Saved Jobs.');
+      } else {
+        await northstarService.saveJob(jobId);
+        setSavedJobIds((prev) => {
+          const next = new Set(prev);
+          next.add(jobId);
+          return next;
+        });
+        toast.success('Project saved to your Saved Jobs list.');
+      }
     } catch {
-      toast.error('Failed to save project.');
+      toast.error('Failed to update saved project.');
     }
   };
 
@@ -216,6 +293,10 @@ export function PublicMarketplaceView({
         coverLetter: coverLetter.trim(),
         deliveryDays: Math.max(1, Number(deliveryDays || 7)),
       });
+      setAppliedJobMap((prev) => ({
+        ...prev,
+        [applyingJob.id]: 'SUBMITTED',
+      }));
       toast.success('Proposal submitted cleanly.');
       setApplyingJob(null);
       setCoverLetter('');
@@ -441,34 +522,87 @@ export function PublicMarketplaceView({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveJob(job.id)}
-                      aria-label={`Save ${job.title}`}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                    >
-                      <Bookmark className="w-4 h-4" />
-                    </button>
+                    {(() => {
+                      const isSaved = savedJobIds.has(job.id);
+                      const isOwnJob = Boolean(
+                        user?.id && (job.clientId === user.id || job.client?.id === user.id),
+                      );
+                      const appliedStatus = appliedJobMap[job.id];
+                      const isClientMode = user?.activeWorkspaceMode === 'CLIENT';
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveJob(job.id)}
+                            aria-label={isSaved ? `Unsave ${job.title}` : `Save ${job.title}`}
+                            aria-pressed={isSaved}
+                            className={`rounded-xl border p-2 transition-colors cursor-pointer ${
+                              isSaved
+                                ? 'border-[#14A800] bg-[#EDF8EB] text-[#0F6E00]'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <Bookmark
+                              className={`w-4 h-4 ${
+                                isSaved ? 'fill-[#14A800] text-[#14A800]' : ''
+                              }`}
+                            />
+                          </button>
 
-                    {isAuthenticated ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBidRupees(String(Math.max(100, Math.round(job.budgetMinMinor / 100))));
-                          setApplyingJob(job);
-                        }}
-                        className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white transition-colors cursor-pointer"
-                      >
-                        Submit proposal
-                      </button>
-                    ) : (
-                      <Link
-                        href="/sign-in?redirect=/find-work"
-                        className="rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white transition-colors"
-                      >
-                        Sign in to apply
-                      </Link>
-                    )}
+                          {!isAuthenticated ? (
+                            <Link
+                              href="/sign-in?redirect=/find-work"
+                              className="rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white transition-colors"
+                            >
+                              Sign in to apply
+                            </Link>
+                          ) : isOwnJob ? (
+                            <Link
+                              href="/client/proposals"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EDF8EB] px-3.5 py-2 text-xs font-semibold text-[#0F6E00] hover:bg-emerald-100/70 transition-colors"
+                            >
+                              Your job post · Review applicants
+                            </Link>
+                          ) : appliedStatus ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#14A800]/30 bg-[#EDF8EB] px-3.5 py-2 text-xs font-semibold text-[#0F6E00]">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {appliedStatus === 'ACCEPTED'
+                                ? 'Hired'
+                                : appliedStatus === 'SHORTLISTED'
+                                  ? 'Shortlisted'
+                                  : 'Proposal sent'}
+                            </span>
+                          ) : isClientMode ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await switchWorkspaceMode('FREELANCER').catch(() => null);
+                                setBidRupees(
+                                  String(Math.max(100, Math.round(job.budgetMinMinor / 100))),
+                                );
+                                setApplyingJob(job);
+                              }}
+                              className="rounded-xl border border-zinc-300 bg-white hover:border-[#14A800] hover:text-[#0F6E00] px-3.5 py-2 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer"
+                            >
+                              Switch to Freelancer &amp; apply
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBidRupees(
+                                  String(Math.max(100, Math.round(job.budgetMinMinor / 100))),
+                                );
+                                setApplyingJob(job);
+                              }}
+                              className="rounded-xl bg-[#14A800] hover:bg-[#108A00] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+                            >
+                              Submit proposal
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </article>
