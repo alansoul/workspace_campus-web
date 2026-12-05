@@ -261,7 +261,17 @@ describe('Northstar Workflow Web UI & Formatters', () => {
               totalReviewsReceived: 2,
               totalReviewsGiven: 1,
               averageRatingGiven: 5,
+              milestoneBreakdown: {
+                funded: 1,
+                submitted: 1,
+                settled: 2,
+                pending: 0,
+              },
             },
+            monthlySeries: [
+              { key: '2026-07', month: 'Jul', earnedMinor: 120000, spentMinor: 0, contractsCount: 1, proposalsCount: 2 },
+              { key: '2026-08', month: 'Aug', earnedMinor: 300000, spentMinor: 100000, contractsCount: 1, proposalsCount: 2 },
+            ],
           }}
         />
       </div>,
@@ -275,5 +285,16 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText(/Clear milestones and fast escrow releases/i)).toBeInTheDocument();
     expect(screen.getByText(/50% proposal win rate/i)).toBeInTheDocument();
     expect(screen.getByText(/3\.0 hrs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Monthly Earnings Growth/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your Milestone Delivery Breakdown/i)).toBeInTheDocument();
+    expect(screen.getByText(/Proposal-to-Contract Funnel/i)).toBeInTheDocument();
+  });
+
+  it('exposes non-software universal work categories in PublicMarketplaceView filter', async () => {
+    render(<PublicMarketplaceView initialTab="jobs" />);
+    const categorySelect = await screen.findByLabelText(/Category/i);
+    expect(categorySelect).toHaveTextContent(/Video Editing, Motion & Photography/i);
+    expect(categorySelect).toHaveTextContent(/Finance, Accounting & Legal Docs/i);
+    expect(categorySelect).toHaveTextContent(/Events, Campus Logistics & General Work/i);
   });
 });

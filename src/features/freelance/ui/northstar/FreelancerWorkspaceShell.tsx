@@ -90,6 +90,21 @@ const NAV_ITEMS: Array<{
   { section: 'reviews', href: '/workspace/reviews', label: 'Reviews', icon: Star },
 ];
 
+const WORKSPACE_CACHE_TTL_MS = 30_000;
+const workspaceShellCache = new Map<
+  string,
+  {
+    ts: number;
+    contracts: MarketplaceContract[];
+    proposals: MarketplaceProposal[];
+    savedJobs: Array<{ id: string; job: MarketplaceJob }>;
+    finance: FinancialOverviewResponse | null;
+    analytics: RoleAnalyticsResponse | null;
+    reviews: ReviewLedgerResponse | null;
+    freelancerProfile?: Record<string, unknown> | null;
+  }
+>();
+
 export function FreelancerWorkspaceShell({
   section = 'overview',
 }: {
@@ -113,7 +128,7 @@ export function FreelancerWorkspaceShell({
     'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE'
   >('AVAILABLE');
   const [languagesText, setLanguagesText] = useState('English, Hindi');
-  const [skillsText, setSkillsText] = useState('TypeScript, Next.js, NestJS');
+  const [skillsText, setSkillsText] = useState('');
   const [portfolioItems, setPortfolioItems] = useState<
     Array<{ title: string; url?: string; summary?: string }>
   >([]);
@@ -129,8 +144,60 @@ export function FreelancerWorkspaceShell({
   const [bankLast4, setBankLast4] = useState('4242');
   const [withdrawRupees, setWithdrawRupees] = useState('500');
   const [isLoading, setIsLoading] = useState(true);
+  const [pendingMode, setPendingMode] = useState<'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN' | null>(null);
 
-  const loadWorkspace = useCallback(async () => {
+  const applyFreelancerProfile = useCallback((fp?: Record<string, unknown> | null) => {
+    if (!fp) return;
+    setHeadline(String(fp.headline || ''));
+    setBio(String(fp.bio || ''));
+    if (fp.experienceLevel) {
+      setExperienceLevel(fp.experienceLevel as 'ENTRY' | 'INTERMEDIATE' | 'EXPERT');
+    }
+    if (fp.availability) {
+      setAvailability(
+        fp.availability as 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE',
+      );
+    }
+    if (Array.isArray(fp.languages) && fp.languages.length > 0) {
+      setLanguagesText(fp.languages.join(', '));
+    }
+    if (Array.isArray(fp.portfolioItems)) {
+      setPortfolioItems(
+        fp.portfolioItems.filter((item): item is { title: string; url?: string; summary?: string } =>
+          Boolean(item && typeof item === 'object' && 'title' in item),
+        ),
+      );
+    }
+    if (fp.hourlyRateMinor) {
+      setHourlyRateRupees(String(Math.round(Number(fp.hourlyRateMinor) / 100)));
+    }
+    if (Array.isArray(fp.skills) && fp.skills.length > 0) {
+      setSkillsText(fp.skills.join(', '));
+    }
+  }, []);
+
+  const loadWorkspace = useCallback(async (forceRefresh = false) => {
+    const cacheKey = user?.id || 'anon';
+    const cached = !forceRefresh ? workspaceShellCache.get(cacheKey) : undefined;
+    if (cached) {
+      setContracts(cached.contracts);
+      setProposals(cached.proposals);
+      setSavedJobs(cached.savedJobs);
+      setFinance(cached.finance);
+      setAnalytics(cached.analytics);
+      setReviews(cached.reviews);
+      applyFreelancerProfile(cached.freelancerProfile);
+      if (cached.contracts.length > 0) {
+        setTimeContractId((prev) => prev || cached.contracts[0].id);
+      }
+      if (cached.finance?.providerAccounts?.length) {
+        setSelectedAccountId((prev) => prev || cached.finance!.providerAccounts[0].id);
+      }
+      setIsLoading(false);
+      if (Date.now() - cached.ts < WORKSPACE_CACHE_TTL_MS) {
+        return;
+      }
+    }
     try {
       const [ctrs, props, saved, fin, prof, analyticsRes, reviewsRes] = await Promise.all([
         northstarService.listContracts().catch(() => []),
@@ -141,6 +208,17 @@ export function FreelancerWorkspaceShell({
         northstarService.getMyAnalytics().catch(() => null),
         northstarService.getMyReviews().catch(() => null),
       ]);
+      const fp = (prof?.freelancerProfile as Record<string, unknown> | null | undefined) ?? null;
+      workspaceShellCache.set(cacheKey, {
+        ts: Date.now(),
+        contracts: ctrs,
+        proposals: props,
+        savedJobs: saved,
+        finance: fin,
+        analytics: analyticsRes,
+        reviews: reviewsRes,
+        freelancerProfile: fp,
+      });
       setContracts(ctrs);
       setProposals(props);
       setSavedJobs(saved);
@@ -153,39 +231,11 @@ export function FreelancerWorkspaceShell({
       if (fin?.providerAccounts?.length) {
         setSelectedAccountId((prev) => prev || fin.providerAccounts[0].id);
       }
-      const fp = prof?.freelancerProfile as Record<string, unknown> | null | undefined;
-      if (fp) {
-        setHeadline(String(fp.headline || ''));
-        setBio(String(fp.bio || ''));
-        if (fp.experienceLevel) {
-          setExperienceLevel(fp.experienceLevel as 'ENTRY' | 'INTERMEDIATE' | 'EXPERT');
-        }
-        if (fp.availability) {
-          setAvailability(
-            fp.availability as 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE',
-          );
-        }
-        if (Array.isArray(fp.languages) && fp.languages.length > 0) {
-          setLanguagesText(fp.languages.join(', '));
-        }
-        if (Array.isArray(fp.portfolioItems)) {
-          setPortfolioItems(
-            fp.portfolioItems.filter((item): item is { title: string; url?: string; summary?: string } =>
-              Boolean(item && typeof item === 'object' && 'title' in item),
-            ),
-          );
-        }
-        if (fp.hourlyRateMinor) {
-          setHourlyRateRupees(String(Math.round(Number(fp.hourlyRateMinor) / 100)));
-        }
-        if (Array.isArray(fp.skills) && fp.skills.length > 0) {
-          setSkillsText(fp.skills.join(', '));
-        }
-      }
+      applyFreelancerProfile(fp);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyFreelancerProfile, user?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -199,6 +249,7 @@ export function FreelancerWorkspaceShell({
   }, [loadWorkspace]);
 
   const handleModeSwitch = async (mode: 'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN') => {
+    setPendingMode(mode);
     try {
       await switchWorkspaceMode(mode);
       if (mode === 'CLIENT') router.push('/client/dashboard');
@@ -206,6 +257,7 @@ export function FreelancerWorkspaceShell({
       else if (mode === 'ADMIN') router.push('/admin');
       else router.push('/workspace');
     } catch {
+      setPendingMode(null);
       toast.error(
         mode === 'AGENCY'
           ? 'Create or join an Agency first under the Agency workspace.'
@@ -219,7 +271,7 @@ export function FreelancerWorkspaceShell({
     e.preventDefault();
     try {
       await northstarService.upsertFreelancerProfile({
-        headline: headline.trim() || 'Fullstack Product Engineer',
+        headline: headline.trim() || 'Independent Freelance Specialist',
         bio: bio.trim() || undefined,
         hourlyRateMinor: Math.max(0, Math.round(Number(hourlyRateRupees || 0) * 100)),
         experienceLevel,
@@ -235,7 +287,7 @@ export function FreelancerWorkspaceShell({
         portfolioItems,
       });
       toast.success('Freelancer profile saved cleanly.');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch {
       toast.error('Failed to save profile.');
     }
@@ -254,11 +306,11 @@ export function FreelancerWorkspaceShell({
       await northstarService.logTimeEntry(timeContractId, {
         startedAt,
         durationMinutes: mins,
-        note: timeNote.trim() || 'Development sprint work',
+        note: timeNote.trim() || 'Project work session',
       });
       setTimeNote('');
       toast.success('Time entry logged to contract ledger.');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not log contract time.'));
     }
@@ -273,7 +325,7 @@ export function FreelancerWorkspaceShell({
         maskedBankLast4: bankLast4.trim(),
       });
       toast.success('Payout account linked cleanly.');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not link payout account.'));
     }
@@ -292,7 +344,7 @@ export function FreelancerWorkspaceShell({
         amountMinor: Math.round(Number(withdrawRupees || 0) * 100),
       });
       toast.success('Withdrawal submitted and ledger debited.');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Withdrawal rejected.'));
     }
@@ -339,19 +391,16 @@ export function FreelancerWorkspaceShell({
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-start gap-6">
         {/* Navigation Sidebar */}
-        <aside className="lg:w-60 shrink-0 space-y-4">
+        <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
           <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
             <p className="text-xs font-medium text-zinc-500 px-2">
               Active mode
             </p>
             <WorkspaceModeSwitcher
               layout="grid"
-              activeMode={
-                (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
-                'FREELANCER'
-              }
+              activeMode={pendingMode ?? 'FREELANCER'}
               isAdminCapable={isAdminCapable}
               isAgencyCapable
               onSwitch={handleModeSwitch}
@@ -366,7 +415,7 @@ export function FreelancerWorkspaceShell({
                 <Link
                   key={item.section}
                   href={item.href}
-                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-[#14A800] text-white font-semibold'
                       : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
@@ -852,11 +901,12 @@ export function FreelancerWorkspaceShell({
                 type="text"
                 value={skillsText}
                 onChange={(e) => setSkillsText(e.target.value)}
+                placeholder="e.g., Video Editing, UI Design, Accounting, React, Tutoring"
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
               />
             </label>
             <label className="block space-y-1 text-xs font-medium">
-              <span>Bio & technical overview</span>
+              <span>Bio & work summary</span>
               <textarea
                 rows={3}
                 value={bio}

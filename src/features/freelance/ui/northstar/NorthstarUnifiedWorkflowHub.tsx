@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Award,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
@@ -38,6 +39,7 @@ import {
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
+  RoleAnalyticsResponse,
 } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
@@ -45,6 +47,7 @@ import { ContractRoomPanel } from './ContractRoomPanel';
 import { AgencyWorkspaceView } from './AgencyWorkspaceView';
 import { ServicesMarketplacePanel } from './ServicesMarketplacePanel';
 import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
+import { RoleAnalyticsPanel } from './RoleInsightsPanels';
 
 type HubSection =
   | 'overview'
@@ -60,10 +63,23 @@ type HubSection =
   | 'service-orders'
   | 'tracker'
   | 'consultations'
+  | 'analytics'
   | 'wallet'
   | 'reputation'
   | 'ai'
   | 'agency';
+
+const HUB_CACHE_TTL_MS = 30_000;
+const hubSummaryCache = new Map<
+  string,
+  {
+    ts: number;
+    contracts: MarketplaceContract[];
+    finance: FinancialOverviewResponse | null;
+    analytics: RoleAnalyticsResponse | null;
+    unreadAlerts: number;
+  }
+>();
 
 interface NavGroup {
   label: string;
@@ -84,29 +100,56 @@ export function NorthstarUnifiedWorkflowHub() {
   const router = useRouter();
   const { user, switchWorkspaceMode } = useAuthSession();
   const [section, setSection] = useState<HubSection>('explore-services');
+  const [optimisticMode, setOptimisticMode] = useState<'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN' | null>(null);
   const [currency, setCurrency] = useState<DisplayCurrency>('INR');
   const [scope, setScope] = useState<'GLOBAL' | 'CAMPUS_ONLY'>('GLOBAL');
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [selectedContractId, setSelectedContractId] = useState<string>('');
 
-  const loadSummary = useCallback(async () => {
-    if (!user?.id) return;
+  const activeRoleMode = (optimisticMode ||
+    user?.activeWorkspaceMode ||
+    'FREELANCER') as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN';
+
+  const userId = user?.id;
+  const loadSummary = useCallback(async (forceRefresh = false) => {
+    if (!userId) return;
+    const cached = !forceRefresh ? hubSummaryCache.get(userId) : undefined;
+    if (cached) {
+      setContracts(cached.contracts);
+      setFinance(cached.finance);
+      setAnalytics(cached.analytics);
+      setUnreadAlerts(cached.unreadAlerts);
+      setSelectedContractId((prev) => prev || cached.contracts[0]?.id || '');
+      if (Date.now() - cached.ts < HUB_CACHE_TTL_MS) {
+        return;
+      }
+    }
     try {
-      const [ctrs, fin, notifs] = await Promise.all([
+      const [ctrs, fin, notifs, analyticsRes] = await Promise.all([
         northstarService.listContracts().catch(() => []),
         northstarService.getFinancialOverview().catch(() => null),
         workflowV2Service.listNotifications().catch(() => ({ items: [], unreadCount: 0 })),
+        northstarService.getMyAnalytics().catch(() => null),
       ]);
+      hubSummaryCache.set(userId, {
+        ts: Date.now(),
+        contracts: ctrs,
+        finance: fin,
+        analytics: analyticsRes,
+        unreadAlerts: notifs.unreadCount || 0,
+      });
       setContracts(ctrs);
       setFinance(fin);
+      setAnalytics(analyticsRes);
       setUnreadAlerts(notifs.unreadCount || 0);
       setSelectedContractId((prev) => prev || ctrs[0]?.id || '');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not load workspace overview.'));
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -115,7 +158,23 @@ export function NorthstarUnifiedWorkflowHub() {
     return () => window.clearTimeout(timer);
   }, [loadSummary]);
 
-  const navGroups: NavGroup[] = [
+  const handleHubModeSwitch = async (mode: 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') => {
+    setOptimisticMode(mode);
+    if (mode === 'CLIENT') setSection('hire-talent');
+    else if (mode === 'AGENCY') setSection('agency');
+    else if (mode === 'FREELANCER') setSection('explore-services');
+    try {
+      await switchWorkspaceMode(mode);
+    } catch {
+      toast.error(
+        mode === 'AGENCY'
+          ? 'Create an Agency workspace first under Agency Studio.'
+          : 'Could not switch mode.',
+      );
+    }
+  };
+
+  const allNavGroups: NavGroup[] = [
     {
       label: 'Workspace',
       items: [
@@ -130,21 +189,32 @@ export function NorthstarUnifiedWorkflowHub() {
     },
     {
       label: 'Discover',
-      items: [
-        { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
-        { id: 'find-jobs', label: 'Find Jobs', icon: Compass },
-        { id: 'hire-talent', label: 'Hire Talent', icon: Users },
-      ],
+      items:
+        activeRoleMode === 'CLIENT'
+          ? [
+              { id: 'hire-talent', label: 'Hire Talent', icon: Users },
+              { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
+              { id: 'find-jobs', label: 'Browse All Jobs', icon: Compass },
+            ]
+          : [
+              { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
+              { id: 'find-jobs', label: 'Find Jobs', icon: Compass },
+              { id: 'hire-talent', label: 'Hire Talent', icon: Users },
+            ],
     },
-    {
-      label: 'Freelancer Studio',
-      items: [
-        { id: 'my-services', label: 'My Services', icon: Package },
-        { id: 'portfolio', label: 'Portfolio & Badges', icon: FolderKanban },
-        { id: 'custom-offers', label: 'Custom Offers', icon: Handshake },
-        { id: 'invitations', label: 'Invitations & Alerts', icon: Briefcase },
-      ],
-    },
+    ...(activeRoleMode !== 'CLIENT'
+      ? [
+          {
+            label: 'Freelancer Studio',
+            items: [
+              { id: 'my-services' as HubSection, label: 'My Services', icon: Package },
+              { id: 'portfolio' as HubSection, label: 'Portfolio & Badges', icon: FolderKanban },
+              { id: 'custom-offers' as HubSection, label: 'Custom Offers', icon: Handshake },
+              { id: 'invitations' as HubSection, label: 'Invitations & Alerts', icon: Briefcase },
+            ],
+          },
+        ]
+      : []),
     {
       label: 'Project Management',
       items: [
@@ -157,6 +227,7 @@ export function NorthstarUnifiedWorkflowHub() {
     {
       label: 'Growth & Finance',
       items: [
+        { id: 'analytics', label: 'Analytics & Charts', icon: BarChart3 },
         { id: 'wallet', label: 'Financial Centre', icon: Wallet },
         { id: 'reputation', label: 'Reputation Levels', icon: Award },
         { id: 'ai', label: 'Workflow AI Copilot', icon: Sparkles },
@@ -164,6 +235,7 @@ export function NorthstarUnifiedWorkflowHub() {
       ],
     },
   ];
+  const navGroups = allNavGroups;
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
@@ -240,8 +312,8 @@ export function NorthstarUnifiedWorkflowHub() {
             </select>
 
             <WorkspaceModeSwitcher
-              activeMode={user?.activeWorkspaceMode || 'FREELANCER'}
-              onSwitch={(mode) => void switchWorkspaceMode(mode)}
+              activeMode={activeRoleMode}
+              onSwitch={handleHubModeSwitch}
             />
 
             <Link
@@ -255,7 +327,7 @@ export function NorthstarUnifiedWorkflowHub() {
       </div>
 
       {/* Main Responsive Grid: Crisp Left Navigation + Pure White Content Stage */}
-      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row gap-6 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-start gap-6 px-4 py-6 sm:px-6">
         {/* Mobile Horizontal Pill Bar */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
           {navGroups.flatMap((g) => g.items).map((item) => {
@@ -280,7 +352,7 @@ export function NorthstarUnifiedWorkflowHub() {
         </div>
 
         {/* Desktop Left Navigation Rail */}
-        <aside className="hidden lg:block w-60 shrink-0 space-y-5">
+        <aside className="hidden lg:block w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
               <p className="px-3 text-[11px] font-semibold text-zinc-400">
@@ -294,7 +366,7 @@ export function NorthstarUnifiedWorkflowHub() {
                     key={item.id}
                     type="button"
                     onClick={() => setSection(item.id)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-[13px] font-medium transition cursor-pointer ${
                       active
                         ? 'bg-[#EDF8EB] font-semibold text-[#0F6E00]'
                         : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
@@ -480,6 +552,34 @@ export function NorthstarUnifiedWorkflowHub() {
                   No active contracts yet. Order a service or accept a job proposal to launch your first escrow room.
                 </div>
               )}
+            </div>
+          )}
+
+          {section === 'analytics' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-zinc-900">
+                    {activeRoleMode === 'CLIENT'
+                      ? 'Client Hiring & Spend Analytics'
+                      : 'Freelancer Earnings & Growth Analytics'}
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Visual trends across monthly cashflow, milestone settlement distribution, conversion funnel, and top work categories.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadSummary(true)}
+                  className="rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] cursor-pointer"
+                >
+                  Refresh charts
+                </button>
+              </div>
+              <RoleAnalyticsPanel
+                analytics={analytics}
+                mode={activeRoleMode === 'CLIENT' ? 'CLIENT' : 'FREELANCER'}
+              />
             </div>
           )}
 

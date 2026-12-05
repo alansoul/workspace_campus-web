@@ -240,77 +240,270 @@ export function RoleAnalyticsPanel({
     return <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />;
   }
 
+  const monthly = analytics?.monthlySeries ?? [
+    { key: '1', month: 'Jul', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+    { key: '2', month: 'Aug', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+    { key: '3', month: 'Sep', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+    { key: '4', month: 'Oct', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+    { key: '5', month: 'Nov', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+    { key: '6', month: 'Dec', earnedMinor: 0, spentMinor: 0, contractsCount: 0, proposalsCount: 0 },
+  ];
+
+  const renderTrendChart = (field: 'spentMinor' | 'earnedMinor', title: string) => {
+    const maxVal = Math.max(
+      100,
+      ...monthly.map((m) => (field === 'spentMinor' ? m.spentMinor : m.earnedMinor)),
+    );
+    const barW = 36;
+    const gap = 22;
+    const height = 130;
+    return (
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-zinc-800">{title}</p>
+          <span className="text-[11px] font-medium text-zinc-500">Last 6 months</span>
+        </div>
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${monthly.length * (barW + gap)} ${height + 28}`}
+            className="w-full h-40 min-w-[300px]"
+            role="img"
+            aria-label={title}
+          >
+            {[0.25, 0.5, 0.75, 1].map((ratio) => {
+              const y = height - ratio * (height - 18);
+              return (
+                <line
+                  key={ratio}
+                  x1={0}
+                  x2={monthly.length * (barW + gap)}
+                  y1={y}
+                  y2={y}
+                  stroke="#F4F4F5"
+                  strokeWidth="1"
+                />
+              );
+            })}
+            {monthly.map((pt, i) => {
+              const val = field === 'spentMinor' ? pt.spentMinor : pt.earnedMinor;
+              const barH = Math.max(val > 0 ? 8 : 3, Math.round((val / maxVal) * (height - 24)));
+              const x = i * (barW + gap) + 10;
+              const y = height - barH;
+              return (
+                <g key={pt.key}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={barW}
+                    height={barH}
+                    rx={6}
+                    fill={val > 0 ? '#14A800' : '#E4E4E7'}
+                  />
+                  {val > 0 && (
+                    <text
+                      x={x + barW / 2}
+                      y={y - 5}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight="600"
+                      fill="#0F6E00"
+                    >
+                      ₹{Math.round(val / 100)}
+                    </text>
+                  )}
+                  <text
+                    x={x + barW / 2}
+                    y={height + 16}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fill="#71717A"
+                  >
+                    {pt.month}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+    );
+  };
+
+  const renderMilestoneDonut = (
+    ms: { funded: number; submitted: number; settled: number; pending: number } | undefined,
+    title: string,
+  ) => {
+    const counts = ms ?? { funded: 0, submitted: 0, settled: 0, pending: 0 };
+    const total = Math.max(1, counts.funded + counts.submitted + counts.settled + counts.pending);
+    const items = [
+      { label: 'Settled', value: counts.settled, color: '#14A800' },
+      { label: 'In Review', value: counts.submitted, color: '#F59E0B' },
+      { label: 'Escrow Funded', value: counts.funded, color: '#0284C7' },
+      { label: 'Planned', value: counts.pending, color: '#D4D4D8' },
+    ];
+    const r = 40;
+    const c = 2 * Math.PI * r;
+    const segments = items.reduce<
+      Array<{ label: string; value: number; color: string; dash: number; offset: number }>
+    >((acc, item) => {
+      const prevDashSum = acc.reduce((sum, x) => sum + x.dash, 0);
+      const dash = (item.value / total) * c;
+      acc.push({ ...item, dash, offset: -prevDashSum });
+      return acc;
+    }, []);
+    return (
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
+        <p className="text-xs font-semibold text-zinc-800">{title}</p>
+        <div className="flex flex-wrap items-center gap-5">
+          <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={title}>
+            <circle cx="52" cy="52" r={r} fill="none" stroke="#F4F4F5" strokeWidth="14" />
+            <g transform="rotate(-90 52 52)">
+              {segments.map((seg) =>
+                seg.value > 0 ? (
+                  <circle
+                    key={seg.label}
+                    cx="52"
+                    cy="52"
+                    r={r}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth="14"
+                    strokeDasharray={`${seg.dash} ${c}`}
+                    strokeDashoffset={seg.offset}
+                  />
+                ) : null,
+              )}
+            </g>
+            <text x="52" y="50" textAnchor="middle" fontSize="14" fontWeight="700" fill="#18181B">
+              {counts.funded + counts.submitted + counts.settled + counts.pending}
+            </text>
+            <text x="52" y="63" textAnchor="middle" fontSize="9" fill="#71717A">
+              milestones
+            </text>
+          </svg>
+          <div className="flex-1 min-w-[140px] space-y-1.5 text-xs">
+            {items.map((item) => (
+              <div key={item.label} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-zinc-600">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  {item.label}
+                </span>
+                <span className="font-semibold tabular-nums text-zinc-900">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (mode === 'CLIENT') {
     const c = analytics?.client;
     const totalCat = Math.max(
       1,
       (c?.categoryBreakdown ?? []).reduce((sum, item) => sum + item.count, 0),
     );
+    const funnelMax = Math.max(1, c?.proposalsReceived ?? 0, c?.jobsPosted ?? 0);
+    const funnelRows = [
+      { label: 'Jobs Published', value: c?.jobsPosted ?? 0, color: '#14A800' },
+      { label: 'Proposals Received', value: c?.proposalsReceived ?? 0, color: '#16A34A' },
+      { label: 'Shortlisted', value: c?.shortlistedApplicants ?? 0, color: '#0284C7' },
+      { label: 'Hired Contracts', value: c?.hiredContractsCount ?? 0, color: '#0F6E00' },
+    ];
     return (
       <div className="space-y-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-              Client Hiring Funnel & Escrow Spend
+            <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-[#14A800]" />
+              Client Hiring Funnel &amp; Escrow Spend Analytics
             </h2>
-            <span className="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
               {c?.conversionRatePct ?? 0}% hire rate
             </span>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-              <p className="text-[11px] text-slate-500">Jobs / Open</p>
-              <p className="text-lg font-semibold tabular-nums mt-0.5">
+            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+              <p className="text-[11px] text-zinc-500">Jobs / Open</p>
+              <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
                 {c?.jobsPosted ?? 0} / {c?.openJobs ?? 0}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-              <p className="text-[11px] text-slate-500">Proposals / Shortlisted</p>
-              <p className="text-lg font-semibold tabular-nums mt-0.5">
+            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+              <p className="text-[11px] text-zinc-500">Proposals / Shortlisted</p>
+              <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
                 {c?.proposalsReceived ?? 0} / {c?.shortlistedApplicants ?? 0}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-              <p className="text-[11px] text-slate-500">Total Escrow Released</p>
-              <p className="text-lg font-semibold tabular-nums text-emerald-600 mt-0.5">
+            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+              <p className="text-[11px] text-zinc-500">Total Escrow Released</p>
+              <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
                 {formatMinorCurrency(c?.totalSpentMinor ?? 0)}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-              <p className="text-[11px] text-slate-500">Active Escrow Held</p>
-              <p className="text-lg font-semibold tabular-nums text-blue-600 mt-0.5">
+            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+              <p className="text-[11px] text-zinc-500">Active Escrow Held</p>
+              <p className="text-lg font-semibold tabular-nums text-zinc-900 mt-0.5">
                 {formatMinorCurrency(c?.escrowHeldMinor ?? 0)}
               </p>
             </div>
           </div>
 
-          <div className="space-y-2 pt-2">
-            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Category Demand Breakdown
-            </p>
-            {(c?.categoryBreakdown ?? []).length === 0 ? (
-              <p className="text-xs text-slate-500">Publish projects to see category analytics.</p>
-            ) : (
-              c!.categoryBreakdown.map((item) => {
-                const pct = Math.max(6, Math.round((item.count / totalCat) * 100));
-                return (
-                  <div key={item.category} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span>{item.category}</span>
-                      <span className="font-semibold tabular-nums">{item.count}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-blue-600"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {renderTrendChart('spentMinor', 'Monthly Escrow Spend Trend')}
+            {renderMilestoneDonut(c?.milestoneBreakdown, 'Escrow Milestone Status')}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-zinc-800">Hiring Conversion Funnel</p>
+              {funnelRows.map((row) => (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-zinc-600">{row.label}</span>
+                    <span className="font-semibold tabular-nums text-zinc-900">{row.value}</span>
                   </div>
-                );
-              })
-            )}
+                  <div className="h-2.5 rounded-full bg-zinc-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.max(row.value > 0 ? 8 : 2, Math.round((row.value / funnelMax) * 100))}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
+              <p className="text-xs font-semibold text-zinc-800">Work Category Demand Breakdown</p>
+              {(c?.categoryBreakdown ?? []).length === 0 ? (
+                <p className="text-xs text-zinc-500">Publish projects across any field to see category graphs.</p>
+              ) : (
+                c!.categoryBreakdown.map((item) => {
+                  const pct = Math.max(6, Math.round((item.count / totalCat) * 100));
+                  return (
+                    <div key={item.category} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="truncate">{item.category}</span>
+                        <span className="font-semibold tabular-nums">{item.count}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#14A800]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -319,43 +512,77 @@ export function RoleAnalyticsPanel({
 
   const f = analytics?.freelancer;
   const loggedHours = ((f?.loggedMinutes ?? 0) / 60).toFixed(1);
+  const fFunnelMax = Math.max(1, f?.proposalsSent ?? 0);
+  const fFunnel = [
+    { label: 'Proposals Sent', value: f?.proposalsSent ?? 0, color: '#14A800' },
+    { label: 'Shortlisted', value: f?.shortlistedProposals ?? 0, color: '#0284C7' },
+    { label: 'Won / Contracts', value: f?.acceptedProposals ?? 0, color: '#0F6E00' },
+    { label: 'Completed Contracts', value: f?.completedContracts ?? 0, color: '#16A34A' },
+  ];
+
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-emerald-600" />
-          Specialist Performance & Earnings Analytics
+        <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-[#14A800]" />
+          Specialist Performance &amp; Earnings Analytics
         </h2>
-        <span className="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+        <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
           {f?.winRatePct ?? 0}% proposal win rate
         </span>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-          <p className="text-[11px] text-slate-500">Proposals Sent / Accepted</p>
-          <p className="text-lg font-semibold tabular-nums mt-0.5">
+        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+          <p className="text-[11px] text-zinc-500">Proposals Sent / Accepted</p>
+          <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
             {f?.proposalsSent ?? 0} / {f?.acceptedProposals ?? 0}
           </p>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-          <p className="text-[11px] text-slate-500">Verified Lifetime Earned</p>
-          <p className="text-lg font-semibold tabular-nums text-emerald-600 mt-0.5">
+        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+          <p className="text-[11px] text-zinc-500">Verified Lifetime Earned</p>
+          <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
             {formatMinorCurrency(f?.totalEarnedMinor ?? 0)}
           </p>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-          <p className="text-[11px] text-slate-500 flex items-center gap-1">
+        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+          <p className="text-[11px] text-zinc-500 flex items-center gap-1">
             <Clock className="w-3 h-3" /> Tracked Contract Time
           </p>
-          <p className="text-lg font-semibold tabular-nums mt-0.5">{loggedHours} hrs</p>
+          <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">{loggedHours} hrs</p>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5">
-          <p className="text-[11px] text-slate-500">Rating ({f?.totalReviewsReceived ?? 0} reviews)</p>
+        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
+          <p className="text-[11px] text-zinc-500">Rating ({f?.totalReviewsReceived ?? 0} reviews)</p>
           <p className="text-lg font-semibold tabular-nums text-amber-600 mt-0.5">
             {(f?.averageRating ?? 0).toFixed(2)} ★
           </p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {renderTrendChart('earnedMinor', 'Monthly Earnings Growth')}
+        {renderMilestoneDonut(f?.milestoneBreakdown, 'Your Milestone Delivery Breakdown')}
+      </div>
+
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
+        <p className="text-xs font-semibold text-zinc-800">Proposal-to-Contract Funnel</p>
+        {fFunnel.map((row) => (
+          <div key={row.label} className="space-y-1">
+            <div className="flex justify-between text-xs">
+              <span className="text-zinc-600">{row.label}</span>
+              <span className="font-semibold tabular-nums text-zinc-900">{row.value}</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-zinc-100 overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.max(row.value > 0 ? 8 : 2, Math.round((row.value / fFunnelMax) * 100))}%`,
+                  backgroundColor: row.color,
+                }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

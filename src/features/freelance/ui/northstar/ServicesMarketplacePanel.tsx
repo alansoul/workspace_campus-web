@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
 import {
   workflowV2Service,
   formatDisplayMoney,
@@ -31,15 +32,7 @@ import {
 } from '../../services/workflowV2.service';
 import { getApiErrorMessage } from '../../services/northstar.service';
 
-const SERVICE_CATEGORIES = [
-  'All',
-  'Development',
-  'Design',
-  'AI & Automation',
-  'Writing',
-  'Video & Animation',
-  'Consulting',
-];
+const SERVICE_CATEGORIES = ['All', ...UNIVERSAL_WORK_CATEGORIES];
 
 interface ServicesMarketplacePanelProps {
   mode: 'explore' | 'my-services' | 'orders' | 'offers';
@@ -80,9 +73,10 @@ export function ServicesMarketplacePanel({
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newCategory, setNewCategory] = useState('Development');
+  const [newCategory, setNewCategory] = useState<string>(UNIVERSAL_WORK_CATEGORIES[0]);
+  const [customCategory, setCustomCategory] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newSkills, setNewSkills] = useState('React, Next.js, Tailwind');
+  const [newSkills, setNewSkills] = useState('');
   const [newThumb, setNewThumb] = useState('');
   const [basicPrice, setBasicPrice] = useState('999');
   const [stdPrice, setStdPrice] = useState('2999');
@@ -208,9 +202,14 @@ export function ServicesMarketplacePanel({
       const sPrice = Math.max(100, Number(stdPrice) || 2999) * 100;
       const pPrice = Math.max(100, Number(premPrice) || 7999) * 100;
 
+      const resolvedCategory =
+        newCategory === 'CUSTOM'
+          ? customCategory.trim() || 'Events, Campus Logistics & General Work'
+          : newCategory;
+
       await workflowV2Service.createService({
         title: newTitle,
-        category: newCategory,
+        category: resolvedCategory,
         visibilityScope: scope,
         description: newDesc,
         skills: newSkills
@@ -1123,12 +1122,12 @@ export function ServicesMarketplacePanel({
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="I will build a modern React & Next.js website"
+                  placeholder="e.g., I will edit a crisp YouTube video, design a UI kit, or build your Next.js app"
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-zinc-700">Category</label>
+                <label className="text-xs font-medium text-zinc-700">Category (any work type)</label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
@@ -1139,13 +1138,23 @@ export function ServicesMarketplacePanel({
                       {c}
                     </option>
                   ))}
+                  <option value="CUSTOM">Other (Enter custom work type)</option>
                 </select>
+                {newCategory === 'CUSTOM' && (
+                  <input
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Type your exact work field (e.g., Podcast Editing, CAD Drafting, GST Filing)"
+                    className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                  />
+                )}
               </div>
               <div>
                 <label className="text-xs font-medium text-zinc-700">Skills (comma separated)</label>
                 <input
                   value={newSkills}
                   onChange={(e) => setNewSkills(e.target.value)}
+                  placeholder="e.g., Figma, Premiere Pro, Excel, NestJS, Tutoring"
                   className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
               </div>
