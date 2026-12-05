@@ -160,6 +160,11 @@ export function useChat(activeUser?: {
         let loadedChannels: Channel[] = [];
         let loadedDirects: Channel[] = [];
 
+        const requestedChannelId =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('channel')
+            : null;
+
         try {
           const conv = await circleApi.listConversations();
           if (conv && (Array.isArray(conv.channels) || Array.isArray(conv.directs))) {
@@ -181,12 +186,56 @@ export function useChat(activeUser?: {
           loadedDirects = directRes?.data || [];
         }
 
+        // If navigated directly to /chat?channel=<id> (e.g., freshly hired contract room) and the
+        // 8s circle:convs cache didn't contain it yet, bypass cache via /chat/channels & /chat/direct.
+        let requestedMatch = requestedChannelId
+          ? loadedChannels.find((c) => c.id === requestedChannelId) ??
+            loadedDirects.find((d) => d.id === requestedChannelId) ??
+            null
+          : null;
+
+        if (requestedChannelId && !requestedMatch) {
+          try {
+            const [freshChannelsRes, freshDirectRes] = await Promise.all([
+              axiosInstance.get<Channel[]>('/chat/channels', {
+                params: userId ? { userId } : undefined,
+              }),
+              userId
+                ? axiosInstance.get<Channel[]>('/chat/direct', {
+                    params: { userId },
+                  })
+                : Promise.resolve(null),
+            ]);
+            const freshChannels = freshChannelsRes?.data || [];
+            const freshDirects = freshDirectRes?.data || [];
+            const matchInCh = freshChannels.find((c) => c.id === requestedChannelId);
+            const matchInDm = freshDirects.find((d) => d.id === requestedChannelId);
+            if (matchInCh) {
+              loadedChannels = [
+                matchInCh,
+                ...loadedChannels.filter((c) => c.id !== matchInCh.id),
+              ];
+              requestedMatch = matchInCh;
+            } else if (matchInDm) {
+              loadedDirects = [
+                matchInDm,
+                ...loadedDirects.filter((d) => d.id !== matchInDm.id),
+              ];
+              requestedMatch = matchInDm;
+            }
+          } catch {
+            // Keep initial conversation list cleanly
+          }
+        }
+
         if (isMounted) {
           setChannels(loadedChannels);
-          if (loadedChannels.length > 0) {
+          setDirectChats(loadedDirects);
+          if (requestedMatch) {
+            setCurrentChannel(requestedMatch);
+          } else if (loadedChannels.length > 0) {
             setCurrentChannel((prev) => prev ?? loadedChannels[0]);
           }
-          setDirectChats(loadedDirects);
         }
       } catch (err) {
         console.error('Failed to load chat data:', err);

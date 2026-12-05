@@ -551,8 +551,13 @@ export function ChatSidebar({
                             <Hash className="h-3.5 w-3.5" />
                           </span>
 
-                          <div className="flex min-w-0 flex-1 items-center gap-1">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
                             <span className="truncate">{channel.name}</span>
+                            {channel.name.startsWith('contract-') && (
+                              <span className="shrink-0 rounded-full bg-[#EDF8EB] px-1.5 py-0.5 text-[9px] font-semibold text-[#0F6E00]">
+                                Contract
+                              </span>
+                            )}
                             {channel.userState?.isPinned && (
                               <Pin className="h-3 w-3 shrink-0 text-[#008069] dark:text-[#00A884]" />
                             )}

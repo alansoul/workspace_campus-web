@@ -53,6 +53,10 @@ vi.mock('../../src/features/freelance/services/northstar.service', async (import
       }),
       listPublicTalent: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 }),
       listCategories: vi.fn().mockResolvedValue([]),
+      saveJob: vi.fn().mockResolvedValue(undefined),
+      unsaveJob: vi.fn().mockResolvedValue(undefined),
+      listSavedJobs: vi.fn().mockResolvedValue([]),
+      listMyProposals: vi.fn().mockResolvedValue([{ id: 'prop-existing', jobId: 'job-live-1', status: 'SUBMITTED' }]),
     },
   };
 });
@@ -313,5 +317,23 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       headers: { cookie: `token=${expiredJwt}` },
     });
     expect(proxy(reqWithoutRefresh).headers.get('location')).toContain('/sign-in');
+  });
+
+  it('toggles bookmark highlight color and marks already-applied jobs as Proposal sent', async () => {
+    render(<PublicMarketplaceView initialTab="jobs" isAuthenticated />);
+
+    const saveBtn = await screen.findByRole('button', {
+      name: /Save NestJS \+ PostgreSQL Microservices API/i,
+    });
+    expect(saveBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(saveBtn);
+
+    const savedBtn = await screen.findByRole('button', {
+      name: /Unsave NestJS \+ PostgreSQL Microservices API/i,
+    });
+    expect(savedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(savedBtn.className).toContain('bg-[#EDF8EB]');
+
+    expect(await screen.findByText(/Proposal sent/i)).toBeInTheDocument();
   });
 });
