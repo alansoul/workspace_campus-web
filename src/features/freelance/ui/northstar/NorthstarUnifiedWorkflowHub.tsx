@@ -1,0 +1,528 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Award,
+  Bell,
+  Briefcase,
+  Building2,
+  Clock,
+  Compass,
+  FolderKanban,
+  Globe2,
+  GraduationCap,
+  Handshake,
+  LayoutDashboard,
+  MessageSquare,
+  Package,
+  ShoppingBag,
+  Sparkles,
+  Users,
+  Video,
+  Wallet,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import {
+  northstarService,
+  getApiErrorMessage,
+} from '../../services/northstar.service';
+import {
+  workflowV2Service,
+  formatDisplayMoney,
+  type DisplayCurrency,
+} from '../../services/workflowV2.service';
+import type {
+  FinancialOverviewResponse,
+  MarketplaceContract,
+} from '../../types/northstar.types';
+import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
+import { PublicMarketplaceView } from './PublicMarketplaceView';
+import { ContractRoomPanel } from './ContractRoomPanel';
+import { AgencyWorkspaceView } from './AgencyWorkspaceView';
+import { ServicesMarketplacePanel } from './ServicesMarketplacePanel';
+import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
+
+type HubSection =
+  | 'overview'
+  | 'notifications'
+  | 'explore-services'
+  | 'find-jobs'
+  | 'hire-talent'
+  | 'my-services'
+  | 'portfolio'
+  | 'custom-offers'
+  | 'invitations'
+  | 'contracts'
+  | 'service-orders'
+  | 'tracker'
+  | 'consultations'
+  | 'wallet'
+  | 'reputation'
+  | 'ai'
+  | 'agency';
+
+interface NavGroup {
+  label: string;
+  items: Array<{
+    id: HubSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }>;
+}
+
+/**
+ * Upwork × Fiverr Pure White-Theme Unified Northstar Workflow Hub.
+ * Combines Job Marketplace + Fiverr Service Storefront + Escrow Contracts +
+ * Hourly Tracker + Change Orders + Portfolios + Consultations + Workflow AI.
+ */
+export function NorthstarUnifiedWorkflowHub() {
+  const router = useRouter();
+  const { user, switchWorkspaceMode } = useAuthSession();
+  const [section, setSection] = useState<HubSection>('explore-services');
+  const [currency, setCurrency] = useState<DisplayCurrency>('INR');
+  const [scope, setScope] = useState<'GLOBAL' | 'CAMPUS_ONLY'>('GLOBAL');
+  const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
+  const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [selectedContractId, setSelectedContractId] = useState<string>('');
+
+  const loadSummary = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const [ctrs, fin, notifs] = await Promise.all([
+        northstarService.listContracts().catch(() => []),
+        northstarService.getFinancialOverview().catch(() => null),
+        workflowV2Service.listNotifications().catch(() => ({ items: [], unreadCount: 0 })),
+      ]);
+      setContracts(ctrs);
+      setFinance(fin);
+      setUnreadAlerts(notifs.unreadCount || 0);
+      setSelectedContractId((prev) => prev || ctrs[0]?.id || '');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not load workspace overview.'));
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadSummary();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSummary]);
+
+  const navGroups: NavGroup[] = [
+    {
+      label: 'Workspace',
+      items: [
+        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge: unreadAlerts > 0 ? String(unreadAlerts) : undefined,
+        },
+      ],
+    },
+    {
+      label: 'Discover',
+      items: [
+        { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
+        { id: 'find-jobs', label: 'Find Jobs', icon: Compass },
+        { id: 'hire-talent', label: 'Hire Talent', icon: Users },
+      ],
+    },
+    {
+      label: 'Freelancer Studio',
+      items: [
+        { id: 'my-services', label: 'My Services', icon: Package },
+        { id: 'portfolio', label: 'Portfolio & Badges', icon: FolderKanban },
+        { id: 'custom-offers', label: 'Custom Offers', icon: Handshake },
+        { id: 'invitations', label: 'Invitations & Alerts', icon: Briefcase },
+      ],
+    },
+    {
+      label: 'Project Management',
+      items: [
+        { id: 'contracts', label: 'Active Contracts', icon: Briefcase },
+        { id: 'service-orders', label: 'Service Orders', icon: ShoppingBag },
+        { id: 'tracker', label: 'Time Tracker & Changes', icon: Clock },
+        { id: 'consultations', label: 'Consultations & Retainers', icon: Video },
+      ],
+    },
+    {
+      label: 'Growth & Finance',
+      items: [
+        { id: 'wallet', label: 'Financial Centre', icon: Wallet },
+        { id: 'reputation', label: 'Reputation Levels', icon: Award },
+        { id: 'ai', label: 'Workflow AI Copilot', icon: Sparkles },
+        { id: 'agency', label: 'Agency Studio', icon: Building2 },
+      ],
+    },
+  ];
+
+  const activeContract =
+    contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
+
+  const escrowHeldMinor = contracts.reduce(
+    (sum, c) =>
+      sum +
+      (c.milestones || [])
+        .filter((m) => m.status === 'FUNDED' || m.status === 'SUBMITTED')
+        .reduce((ms, m) => ms + (m.amountMinor || 0), 0),
+    0,
+  );
+  const withdrawnTotalMinor = finance?.balances?.withdrawnTotalMinor || 0;
+
+  return (
+    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
+      {/* Crisp White Upwork × Fiverr Top Utility Header */}
+      <div className="border-b border-zinc-200 bg-white">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <CircleAvatar
+              src={user?.avatarUrl}
+              name={user?.fullName || user?.name || 'Member'}
+              sizeClass="h-9 w-9 text-xs"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight text-zinc-900">
+                  Northstar Workflow
+                </h1>
+                <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
+                  Jobs + Services
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500">
+                Unified campus & global freelance marketplace
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Campus vs Global Scope Pill */}
+            <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setScope('GLOBAL')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer ${
+                  scope === 'GLOBAL' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500'
+                }`}
+              >
+                <Globe2 className="h-3.5 w-3.5" /> Global
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('CAMPUS_ONLY')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer ${
+                  scope === 'CAMPUS_ONLY' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500'
+                }`}
+              >
+                <GraduationCap className="h-3.5 w-3.5" /> My Campus
+              </button>
+            </div>
+
+            {/* Multi-Currency Switcher */}
+            <select
+              aria-label="Display currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none focus:border-[#14A800]"
+            >
+              <option value="INR">INR (₹)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+
+            <WorkspaceModeSwitcher
+              activeMode={user?.activeWorkspaceMode || 'FREELANCER'}
+              onSwitch={(mode) => void switchWorkspaceMode(mode)}
+            />
+
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-[#14A800]" /> Messages
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Responsive Grid: Crisp Left Navigation + Pure White Content Stage */}
+      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row gap-6 px-4 py-6 sm:px-6">
+        {/* Mobile Horizontal Pill Bar */}
+        <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+          {navGroups.flatMap((g) => g.items).map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                  active
+                    ? 'bg-[#14A800] text-white'
+                    : 'border border-zinc-200 bg-white text-zinc-700'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop Left Navigation Rail */}
+        <aside className="hidden lg:block w-60 shrink-0 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <p className="px-3 text-[11px] font-semibold text-zinc-400">
+                {group.label}
+              </p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[#EDF8EB] font-semibold text-[#0F6E00]'
+                        : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && (
+                      <span className="rounded-full bg-[#14A800] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+          {/* Quick Role Hub Links */}
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2">
+            <p className="text-xs font-semibold text-zinc-800">Dedicated Role Views</p>
+            <div className="flex flex-col gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => router.push('/client')}
+                className="text-left text-zinc-600 hover:text-[#14A800] cursor-pointer"
+              >
+                Client Hiring Console →
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/workspace')}
+                className="text-left text-zinc-600 hover:text-[#14A800] cursor-pointer"
+              >
+                Freelancer Proposals & Ledger →
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Primary White-Theme Stage */}
+        <main className="min-w-0 flex-1 space-y-6">
+          {section === 'overview' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">
+                    Welcome back, {user?.fullName || user?.name || 'Builder'}
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    Win projects via job proposals OR publish Fiverr-style service packages — all backed by unified escrow.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSection('explore-services')}
+                    className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                  >
+                    Explore Services
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSection('find-jobs')}
+                    className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                  >
+                    Browse Jobs
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Active Contracts</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {contracts.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Available Wallet</p>
+                  <p className="mt-1 text-2xl font-bold text-[#14A800] tabular-nums">
+                    {formatDisplayMoney(finance?.balances?.availableBalanceMinor || 0, currency)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Escrow Held</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {formatDisplayMoney(escrowHeldMinor, currency)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Unread Alerts</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {unreadAlerts}
+                  </p>
+                </div>
+              </div>
+
+              <ServicesMarketplacePanel
+                mode="explore"
+                currentUserId={user?.id || ''}
+                currency={currency}
+                scope={scope}
+                universityId={user?.universityId}
+                onRefreshCounts={() => void loadSummary()}
+              />
+            </div>
+          )}
+
+          {(section === 'explore-services' ||
+            section === 'my-services' ||
+            section === 'service-orders' ||
+            section === 'custom-offers') && (
+            <ServicesMarketplacePanel
+              mode={
+                section === 'explore-services'
+                  ? 'explore'
+                  : section === 'my-services'
+                    ? 'my-services'
+                    : section === 'service-orders'
+                      ? 'orders'
+                      : 'offers'
+              }
+              currentUserId={user?.id || ''}
+              currency={currency}
+              scope={scope}
+              universityId={user?.universityId}
+              onRefreshCounts={() => void loadSummary()}
+            />
+          )}
+
+          {section === 'find-jobs' && (
+            <PublicMarketplaceView initialTab="jobs" isAuthenticated />
+          )}
+
+          {section === 'hire-talent' && (
+            <PublicMarketplaceView initialTab="talent" isAuthenticated />
+          )}
+
+          {section === 'contracts' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold text-zinc-900">
+                  Active Escrow Contracts ({contracts.length})
+                </h2>
+                {contracts.length > 1 && (
+                  <select
+                    value={activeContract?.id || ''}
+                    onChange={(e) => setSelectedContractId(e.target.value)}
+                    className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium"
+                  >
+                    {contracts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {activeContract ? (
+                <ContractRoomPanel
+                  contract={activeContract}
+                  viewerRole={
+                    activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
+                  }
+                  payments={finance?.payments || []}
+                  onRefresh={() => void loadSummary()}
+                />
+              ) : (
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
+                  No active contracts yet. Order a service or accept a job proposal to launch your first escrow room.
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === 'wallet' && (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4">
+              <h2 className="text-xl font-semibold text-zinc-900">Financial Centre</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-zinc-200 p-4">
+                  <p className="text-xs text-zinc-500">Available Balance</p>
+                  <p className="mt-1 text-2xl font-bold text-[#14A800] tabular-nums">
+                    {formatDisplayMoney(finance?.balances?.availableBalanceMinor || 0, currency)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-200 p-4">
+                  <p className="text-xs text-zinc-500">Protected Escrow Held</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {formatDisplayMoney(escrowHeldMinor, currency)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-200 p-4">
+                  <p className="text-xs text-zinc-500">Total Withdrawn</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {formatDisplayMoney(withdrawnTotalMinor, currency)}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/workspace/earnings"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00]"
+              >
+                Manage Payout Accounts & Withdrawals →
+              </Link>
+            </div>
+          )}
+
+          {section === 'agency' && <AgencyWorkspaceView />}
+
+          {(section === 'portfolio' ||
+            section === 'tracker' ||
+            section === 'consultations' ||
+            section === 'reputation' ||
+            section === 'ai' ||
+            section === 'invitations' ||
+            section === 'notifications') && (
+            <PortfolioGrowthPanel
+              mode={section}
+              currentUserId={user?.id || ''}
+              currency={currency}
+              contracts={contracts}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

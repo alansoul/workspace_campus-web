@@ -54,6 +54,36 @@ function normalizeUserSession(u: UserSession): UserSession {
   };
 }
 
+const SESSION_CACHE_KEY = 'northstar_session_user_v1';
+
+function readCachedUserSession(): UserSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_CACHE_KEY) || window.localStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserSession | null;
+    return parsed && parsed.id ? normalizeUserSession(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUserSession(user: UserSession | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!user) {
+      window.sessionStorage.removeItem(SESSION_CACHE_KEY);
+      window.localStorage.removeItem(SESSION_CACHE_KEY);
+      return;
+    }
+    const serialized = JSON.stringify(user);
+    window.sessionStorage.setItem(SESSION_CACHE_KEY, serialized);
+    window.localStorage.setItem(SESSION_CACHE_KEY, serialized);
+  } catch {
+    // Ignore storage quota / private-mode restrictions
+  }
+}
+
 export const AuthContext = createContext<AuthContextType>(defaultAuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -62,55 +92,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const router = useRouter();
 
-  // Stable session refresher for manual calls
+  // Stable session refresher for manual calls — preserves cached user on transient Render cold-boot timeouts
   const refreshSession = useCallback(async () => {
     try {
       const res = await authService.getCurrentSession();
-      setUser(res?.user ? normalizeUserSession(res.user) : null);
+      const normalized = res?.user ? normalizeUserSession(res.user) : null;
+      setUser(normalized);
+      writeCachedUserSession(normalized);
       setSessionError(null);
     } catch (err: unknown) {
-      setUser(null);
       const status =
         err && typeof err === 'object' && 'status' in err
           ? Number((err as { status?: number }).status)
           : 0;
-      setSessionError(
-        status === 401 || status === 403
-          ? null
-          : err instanceof Error
+      if (status === 401 || status === 403) {
+        setUser(null);
+        writeCachedUserSession(null);
+        setSessionError(null);
+      } else {
+        const cached = readCachedUserSession();
+        if (cached) {
+          setUser((prev) => prev ?? cached);
+        }
+        setSessionError(
+          err instanceof Error
             ? err.message
             : 'Unable to load workspace profile.',
-      );
+        );
+      }
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  // Safe async hydration on mount
+  // Safe async hydration on mount — restores cached session on mobile cold starts while verifying in background
   useEffect(() => {
     let isSubscribed = true;
 
     async function initializeSession() {
+      const cached = readCachedUserSession();
+      if (cached && isSubscribed) {
+        setUser(cached);
+        setIsLoading(false);
+      }
       try {
         const res = await authService.getCurrentSession();
         if (isSubscribed) {
-          setUser(res?.user ? normalizeUserSession(res.user) : null);
+          const normalized = res?.user ? normalizeUserSession(res.user) : null;
+          setUser(normalized);
+          writeCachedUserSession(normalized);
           setSessionError(null);
         }
       } catch (err: unknown) {
         if (isSubscribed) {
-          setUser(null);
           const status =
             err && typeof err === 'object' && 'status' in err
               ? Number((err as { status?: number }).status)
               : 0;
-          setSessionError(
-            status === 401 || status === 403
-              ? null
-              : err instanceof Error
+          if (status === 401 || status === 403) {
+            setUser(null);
+            writeCachedUserSession(null);
+            setSessionError(null);
+          } else {
+            if (!cached) {
+              setUser(null);
+            }
+            setSessionError(
+              err instanceof Error
                 ? err.message
                 : 'Unable to load workspace profile.',
-          );
+            );
+          }
         }
       } finally {
         if (isSubscribed) {
@@ -119,13 +171,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    initializeSession();
+    void initializeSession();
 
     const onAvatarUpdated = (ev: Event) => {
       const nextAvatar = (ev as CustomEvent<string | null>).detail ?? null;
-      setUser((prev) =>
-        prev ? { ...prev, avatarUrl: nextAvatar || undefined } : prev,
-      );
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, avatarUrl: nextAvatar || undefined };
+        writeCachedUserSession(next);
+        return next;
+      });
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('northstar:avatar-updated', onAvatarUpdated);
@@ -141,7 +196,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     const res = await authService.login(payload);
-    setUser(res?.user ? normalizeUserSession(res.user) : null);
+    const normalized = res?.user ? normalizeUserSession(res.user) : null;
+    setUser(normalized);
+    writeCachedUserSession(normalized);
     setSessionError(null);
   }, []);
 
@@ -152,6 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Ignore network errors during sign-out cleanup
     } finally {
       setUser(null);
+      writeCachedUserSession(null);
 
       if (typeof document !== 'undefined') {
         document.cookie =

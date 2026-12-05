@@ -22,10 +22,10 @@ const RAW_API_URL =
   'https://workspace-campus-api.onrender.com/api';
 const API_URL = RAW_API_URL.replace(/\/+$/, '');
 
-// Create pre-configured Axios instance
+// Create pre-configured Axios instance (60s timeout accommodates Render free-tier cold boots)
 export const axiosInstance = axios.create({
   baseURL: API_URL,
-  timeout: 25000,
+  timeout: 60000,
   withCredentials: true, // Always include HttpOnly session cookies
   headers: {
     'Content-Type': 'application/json',
@@ -112,10 +112,10 @@ axiosInstance.interceptors.response.use(
     if (
       isTransient &&
       config &&
-      (!config._retryCount || config._retryCount < 1)
+      (!config._retryCount || config._retryCount < 2)
     ) {
       config._retryCount = (config._retryCount || 0) + 1;
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2500));
       return axiosInstance(config);
     }
 
