@@ -60,10 +60,10 @@ export function WorkspaceModeSwitcher({
             disabled={isBusy}
             aria-pressed={active}
             onClick={() => onSwitch(item.mode)}
-            className={`inline-flex items-center ${isGrid ? 'justify-center w-full' : ''} gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`inline-flex items-center ${isGrid ? 'justify-center w-full' : ''} gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14A800] ${
               active
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-800/50'
+                ? 'bg-[#14A800] text-white shadow-xs border border-[#14A800]'
+                : 'text-zinc-600 hover:text-zinc-900 hover:bg-white'
             } ${isBusy ? 'opacity-60 cursor-wait' : ''}`}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" />
