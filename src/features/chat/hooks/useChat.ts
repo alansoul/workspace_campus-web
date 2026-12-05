@@ -962,8 +962,49 @@ export function useChat(activeUser?: {
       );
       return created;
     },
+    submitPaymentUtr: async (paymentId: string, utrNumber: string) => {
+      const updated = await circleApi.submitPaymentUtr(paymentId, utrNumber);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,
+        ),
+      );
+      return updated;
+    },
     markPaymentPaid: async (paymentId: string) => {
       const updated = await circleApi.markPaymentPaid(paymentId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    rejectPaymentUtr: async (paymentId: string) => {
+      const updated = await circleApi.rejectPaymentUtr(paymentId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,
+        ),
+      );
+      return updated;
+    },
+    createChatGatewayOrder: async (
+      paymentId: string,
+      provider: 'RAZORPAY_ROUTE' | 'CASHFREE_EASY_SPLIT' = 'RAZORPAY_ROUTE',
+    ) => {
+      const res = await circleApi.createChatGatewayOrder(paymentId, provider);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.paymentRequest?.id === paymentId
+            ? { ...m, paymentRequest: res.paymentRequest }
+            : m,
+        ),
+      );
+      return res;
+    },
+    captureSandboxChatGatewayOrder: async (paymentId: string) => {
+      const updated = await circleApi.captureSandboxChatGatewayOrder(paymentId);
       setMessages((prev) =>
         prev.map((m) =>
           m.paymentRequest?.id === paymentId ? { ...m, paymentRequest: updated } : m,

@@ -938,12 +938,68 @@ export const circleApi = {
     return data;
   },
 
+  async submitPaymentUtr(
+    paymentId: string,
+    utrNumber: string,
+  ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatPaymentRequestSummary
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/submit-utr`, {
+      utrNumber,
+    });
+    return data;
+  },
+
   async markPaymentPaid(
     paymentId: string,
   ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
     const { data } = await axiosInstance.post<
       import('../types/chat.types').ChatPaymentRequestSummary
-    >(`/circle/payments/${encodeURIComponent(paymentId)}/mark-paid`);
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/confirm`);
+    return data;
+  },
+
+  async rejectPaymentUtr(
+    paymentId: string,
+  ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatPaymentRequestSummary
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/reject-utr`);
+    return data;
+  },
+
+  async createChatGatewayOrder(
+    paymentId: string,
+    provider: 'RAZORPAY_ROUTE' | 'CASHFREE_EASY_SPLIT' = 'RAZORPAY_ROUTE',
+  ): Promise<{
+    paymentRequest: import('../types/chat.types').ChatPaymentRequestSummary;
+    order: {
+      provider: string;
+      providerOrderId: string;
+      isSandbox: boolean;
+      checkoutPayload: Record<string, unknown>;
+    };
+  }> {
+    const { data } = await axiosInstance.post<{
+      paymentRequest: import('../types/chat.types').ChatPaymentRequestSummary;
+      order: {
+        provider: string;
+        providerOrderId: string;
+        isSandbox: boolean;
+        checkoutPayload: Record<string, unknown>;
+      };
+    }>(`/circle/payments/${encodeURIComponent(paymentId)}/gateway-order`, {
+      provider,
+    });
+    return data;
+  },
+
+  async captureSandboxChatGatewayOrder(
+    paymentId: string,
+  ): Promise<import('../types/chat.types').ChatPaymentRequestSummary> {
+    const { data } = await axiosInstance.post<
+      import('../types/chat.types').ChatPaymentRequestSummary
+    >(`/circle/payments/${encodeURIComponent(paymentId)}/sandbox-capture`);
     return data;
   },
 

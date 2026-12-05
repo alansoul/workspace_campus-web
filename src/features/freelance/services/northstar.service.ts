@@ -187,6 +187,16 @@ export const northstarService = {
     return data;
   },
 
+  async getGatewayStatus() {
+    const { data } = await axiosInstance.get<{
+      sandboxModeForced: boolean;
+      upiP2pReady: boolean;
+      razorpay: { mode: 'LIVE' | 'SANDBOX'; keysConfigured: boolean; webhookConfigured: boolean };
+      cashfree: { mode: 'LIVE' | 'SANDBOX'; keysConfigured: boolean; webhookConfigured: boolean };
+    }>('/finance/gateway-status');
+    return data;
+  },
+
   async createFundingOrder(milestoneId: string, provider: PaymentProviderType) {
     const { data } = await axiosInstance.post<{
       payment: { id: string; provider: PaymentProviderType; providerOrderId: string; isSandbox: boolean };

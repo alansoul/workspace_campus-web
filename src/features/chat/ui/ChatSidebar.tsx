@@ -286,7 +286,7 @@ export function ChatSidebar({
           <div
             role="tablist"
             aria-label="Filter conversations"
-            className="chat-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            className="flex flex-wrap items-center gap-1.5"
           >
             {(
               [
