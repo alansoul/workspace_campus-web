@@ -2,6 +2,11 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import {
+  compressImageToAvatarDataUrl,
+  notifyAvatarUpdated,
+} from '@/features/chat/ui/CircleAvatar';
+import { circleApi } from '@/features/chat/services/circle.api';
 import { getDayName } from '../utils/academics-date.utils';
 import type {
   StudentProfile,
@@ -126,6 +131,7 @@ export function useAcademicsProfile() {
     return {
       ...INITIAL_STUDENT_PROFILE,
       ...profileCustomizations,
+      avatarUrl: activeUser?.avatarUrl || profileCustomizations.avatarUrl,
       name: resolvedName,
       avatarText: resolvedName
         .split(' ')
@@ -219,12 +225,22 @@ export function useAcademicsProfile() {
   );
 
   const handleAvatarUpload = (file: File) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64Url = reader.result as string;
-      updateProfile({ avatarUrl: base64Url });
-    };
-    reader.readAsDataURL(file);
+    void compressImageToAvatarDataUrl(file).then(async (compressed) => {
+      if (compressed) {
+        updateProfile({ avatarUrl: compressed });
+        notifyAvatarUpdated(compressed);
+        if (activeUser?.id) {
+          await circleApi.updateProfile({ avatarUrl: compressed }).catch(() => {});
+        }
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64Url = reader.result as string;
+        updateProfile({ avatarUrl: base64Url });
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
   const currentDay = getDayName();

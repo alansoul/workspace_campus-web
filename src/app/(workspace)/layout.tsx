@@ -115,8 +115,8 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
           isChatWorkspace ? 'h-dvh overflow-hidden' : 'min-h-screen overflow-x-clip'
         } bg-[#F8FAFD] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased`}
       >
-        {/* Universal Workspace Header Bar — Responsive & Collision-Free */}
-        <header className="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B101E]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs">
+        {/* Universal Workspace Header Bar — Responsive, Flicker-Free on Mobile & Collision-Free */}
+        <header className="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0B101E] sm:bg-white/95 sm:dark:bg-[#0B101E]/95 sm:backdrop-blur-md text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-40 select-none shadow-xs transform-gpu">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group cursor-pointer">
               <span className="shrink-0">

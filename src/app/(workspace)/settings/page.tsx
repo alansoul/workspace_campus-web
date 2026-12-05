@@ -11,6 +11,9 @@ import { MochiCustomizationPanel } from '@/features/copilot/ui/components/MochiC
 import { ObsidianMoonToggle } from '@/components/ui/ObsidianMoonToggle';
 import { ACCENT_PALETTES, type ToggleAccent } from '@/features/theme/theme-config';
 import { useThemeSettings } from '@/features/theme/ThemeProvider';
+import { AvatarDpUploader } from '@/features/chat/ui/CallsAndStatusPanels';
+import { notifyAvatarUpdated } from '@/features/chat/ui/CircleAvatar';
+import { circleApi } from '@/features/chat/services/circle.api';
 import { axiosInstance } from '@/lib/api';
 import { toast } from 'sonner';
 import {
@@ -136,6 +139,24 @@ export default function SettingsPage() {
             <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
           </div>
         </div>
+
+        {/* Universal Display Picture (DP) — synced across Chat, Dashboard, Academics & Freelance */}
+        <section className="bg-white dark:bg-slate-900/70 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
+          <AvatarDpUploader
+            userName={user.fullName || user.name || user.email}
+            avatarUrl={user.avatarUrl ?? null}
+            onSaveAvatarUrl={async (nextUrl) => {
+              const updated = await circleApi.updateProfile({ avatarUrl: nextUrl });
+              const saved = updated?.user?.avatarUrl ?? (nextUrl || null);
+              notifyAvatarUpdated(saved);
+              toast.success(
+                saved
+                  ? 'Display picture updated across the platform.'
+                  : 'Display picture removed.',
+              );
+            }}
+          />
+        </section>
 
         {/* Obsidian Chrome Theme & Hardware Toggle Customization Studio */}
         <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">

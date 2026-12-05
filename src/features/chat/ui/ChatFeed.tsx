@@ -60,6 +60,7 @@ import {
   isAudioAttachment,
   parseReplyPayload,
   resolveChatAssetUrl,
+  toAxiosAssetPath,
 } from '../utils/messageFormat';
 import {
   EmojiPickerPopover,
@@ -129,7 +130,7 @@ function ResilientChatImage({
         failed: false,
       });
       try {
-        const res = await axiosInstance.get<Blob>(src, {
+        const res = await axiosInstance.get<Blob>(toAxiosAssetPath(src), {
           responseType: 'blob',
         });
         if (res.data && res.data.size > 0) {
@@ -1995,7 +1996,7 @@ export function ChatFeed({
                 </div>
                 {isMe && (
                   <CircleAvatar
-                    src={msg.senderAvatarUrl || currentUserAvatarUrl}
+                    src={currentUserAvatarUrl ?? msg.senderAvatarUrl}
                     name={currentUserName || msg.senderName}
                     initials={getInitials(currentUserName || msg.senderName)}
                     sizeClass="h-7 w-7 text-[10px]"

@@ -20,6 +20,7 @@ import {
   northstarService,
 } from '../../services/northstar.service';
 import { openRazorpayCheckout } from '../../services/gatewayCheckout';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
@@ -306,9 +307,25 @@ export function ContractRoomPanel({
                 {gatewayMode === 'LIVE' ? 'Live Gateway Ready' : 'Sandbox Payment Mode'}
               </span>
             )}
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {contract.contractType} · Client: {contract.client.fullName} · Specialist:{' '}
-              {contract.freelancer.fullName}
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>{contract.contractType} · Client:</span>
+              <CircleAvatar
+                src={contract.client.avatarUrl}
+                name={contract.client.fullName}
+                sizeClass="h-5 w-5 text-[9px]"
+              />
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                {contract.client.fullName}
+              </span>
+              <span>· Specialist:</span>
+              <CircleAvatar
+                src={contract.freelancer.avatarUrl}
+                name={contract.freelancer.fullName}
+                sizeClass="h-5 w-5 text-[9px]"
+              />
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                {contract.freelancer.fullName}
+              </span>
             </span>
           </div>
           <h3 className="text-lg font-semibold text-slate-900 dark:text-white truncate">

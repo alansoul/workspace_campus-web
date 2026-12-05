@@ -11,6 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { axiosInstance } from '@/lib/api';
+import { toAxiosAssetPath } from '../utils/messageFormat';
 
 const audioBlobCache = new Map<string, string>();
 const audioPendingCache = new Map<string, Promise<string | null>>();
@@ -23,7 +24,7 @@ async function fetchAuthenticatedAudioBlob(resolvedUrl: string): Promise<string 
   if (inflight) return inflight;
 
   const task = axiosInstance
-    .get<Blob>(resolvedUrl, { responseType: 'blob' })
+    .get<Blob>(toAxiosAssetPath(resolvedUrl), { responseType: 'blob' })
     .then((res) => {
       if (res.data && res.data.size > 0) {
         const objectUrl = URL.createObjectURL(res.data);
@@ -226,15 +227,57 @@ export function VoiceRecorderBar({
   const [peakSeen, setPeakSeen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [micDevices, setMicDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>('');
   const recordedBlobRef = useRef<Blob | null>(null);
+  const recordedExtRef = useRef<{ ext: string; mime: string }>({ ext: 'wav', mime: 'audio/wav' });
   const durationRef = useRef(0);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const backupRecorderRef = useRef<MediaRecorder | null>(null);
+  const backupChunksRef = useRef<Blob[]>([]);
   const streamsRef = useRef<MediaStream[]>([]);
   const pcmChunksRef = useRef<Float32Array[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rafRef = useRef<number | null>(null);
+
+  const refreshMicDevices = async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices
+        .filter((d) => d.kind === 'audioinput')
+        .map((d, idx) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Microphone ${idx + 1}`,
+        }));
+      setMicDevices(inputs);
+    } catch {
+      // Ignore permission-gated enumeration errors
+    }
+  };
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let active = true;
+    void navigator.mediaDevices
+      .enumerateDevices()
+      .then((devices) => {
+        if (!active) return;
+        const inputs = devices
+          .filter((d) => d.kind === 'audioinput')
+          .map((d, idx) => ({
+            deviceId: d.deviceId,
+            label: d.label || `Microphone ${idx + 1}`,
+          }));
+        setMicDevices(inputs);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stopStreamsAndAudioGraph = () => {
     if (timerRef.current) {
@@ -245,6 +288,12 @@ export function VoiceRecorderBar({
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    try {
+      if (backupRecorderRef.current && backupRecorderRef.current.state !== 'inactive') {
+        backupRecorderRef.current.stop();
+      }
+    } catch {}
+    backupRecorderRef.current = null;
     try {
       processorRef.current?.disconnect();
     } catch {}
@@ -264,6 +313,11 @@ export function VoiceRecorderBar({
   useEffect(() => {
     return () => {
       stopStreamsAndAudioGraph();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
@@ -274,6 +328,7 @@ export function VoiceRecorderBar({
     setElapsedSec(0);
     durationRef.current = 0;
     pcmChunksRef.current = [];
+    backupChunksRef.current = [];
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
@@ -286,14 +341,27 @@ export function VoiceRecorderBar({
     }
 
     try {
-      const micStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1,
-        },
-      });
+      let micStream: MediaStream;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: selectedMicId
+            ? {
+                deviceId: { exact: selectedMicId },
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              }
+            : {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+        });
+      } catch {
+        // Fallback to unconstrained audio (fixes Bluetooth/stereo-only Windows microphones)
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      void refreshMicDevices();
       const activeStreams: MediaStream[] = [micStream];
 
       let systemStream: MediaStream | null = null;
@@ -333,7 +401,7 @@ export function VoiceRecorderBar({
 
       const micSource = ctx.createMediaStreamSource(micStream);
       const micGain = ctx.createGain();
-      micGain.gain.value = 1.15;
+      micGain.gain.value = 1.25;
       micSource.connect(micGain);
       micGain.connect(mixer);
 
@@ -350,10 +418,34 @@ export function VoiceRecorderBar({
       analyser.fftSize = 256;
       mixer.connect(analyser);
 
-      // Capture raw Float32 PCM chunks directly -> zero codec/duration issues
+      // Parallel MediaRecorder backup in case a browser throttles ScriptProcessorNode
+      if (typeof MediaRecorder !== 'undefined' && typeof ctx.createMediaStreamDestination === 'function') {
+        try {
+          const dest = ctx.createMediaStreamDestination();
+          mixer.connect(dest);
+          const preferredMime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(
+            (m) => MediaRecorder.isTypeSupported(m),
+          );
+          const mr = preferredMime
+            ? new MediaRecorder(dest.stream, { mimeType: preferredMime })
+            : new MediaRecorder(dest.stream);
+          mr.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+              backupChunksRef.current.push(ev.data);
+            }
+          };
+          mr.start(250);
+          backupRecorderRef.current = mr;
+        } catch {
+          // Optional fallback only
+        }
+      }
+
+      // Capture raw Float32 PCM chunks directly -> exact WAV duration header.
+      // Use sub-audible gain (0.00001, NOT 0) so Chromium never optimizes away the graph branch.
       const processor = ctx.createScriptProcessor(4096, 1, 1);
       const silentSink = ctx.createGain();
-      silentSink.gain.value = 0; // Prevents mic feedback echo through speakers
+      silentSink.gain.value = 0.00001;
       mixer.connect(processor);
       processor.connect(silentSink);
       silentSink.connect(ctx.destination);
@@ -374,9 +466,9 @@ export function VoiceRecorderBar({
           const dev = Math.abs(freqData[i] - 128) / 128;
           if (dev > maxDev) maxDev = dev;
         }
-        const normalized = Math.min(1, maxDev * 2.8);
+        const normalized = Math.min(1, maxDev * 3.2);
         setLevel(normalized);
-        if (normalized > 0.04) setPeakSeen(true);
+        if (normalized > 0.03) setPeakSeen(true);
         rafRef.current = requestAnimationFrame(pollLevel);
       };
       rafRef.current = requestAnimationFrame(pollLevel);
@@ -388,7 +480,9 @@ export function VoiceRecorderBar({
       }, 1000);
     } catch {
       stopStreamsAndAudioGraph();
-      setError('Microphone permission denied or no mic device detected.');
+      setError(
+        'Microphone blocked or unavailable. Allow Mic in Chrome site settings (lock icon) & Windows Privacy → Microphone.',
+      );
       setPhase('ready');
     }
   };
@@ -396,19 +490,47 @@ export function VoiceRecorderBar({
   const stopRecordingToPreview = () => {
     const sampleRate = audioCtxRef.current?.sampleRate || 44100;
     const chunks = pcmChunksRef.current;
+    const backupChunks = [...backupChunksRef.current];
+    const backupMime = backupRecorderRef.current?.mimeType || 'audio/webm';
     stopStreamsAndAudioGraph();
 
-    if (chunks.length === 0) {
-      setError('No audio was captured. Check your microphone input in OS settings.');
-      setPhase('ready');
+    let pcmMax = 0;
+    for (let c = 0; c < chunks.length; c += 1) {
+      const ch = chunks[c];
+      for (let i = 0; i < ch.length; i += 32) {
+        const a = Math.abs(ch[i]);
+        if (a > pcmMax) pcmMax = a;
+      }
+    }
+
+    if (chunks.length > 0 && (pcmMax > 0.0002 || backupChunks.length === 0)) {
+      const wavBlob = encodePcmChunksToWav(chunks, sampleRate, 22050);
+      recordedBlobRef.current = wavBlob;
+      recordedExtRef.current = { ext: 'wav', mime: 'audio/wav' };
+      const url = URL.createObjectURL(wavBlob);
+      setPreviewUrl(url);
+      setPhase('preview');
       return;
     }
 
-    const wavBlob = encodePcmChunksToWav(chunks, sampleRate, 22050);
-    recordedBlobRef.current = wavBlob;
-    const url = URL.createObjectURL(wavBlob);
-    setPreviewUrl(url);
-    setPhase('preview');
+    if (backupChunks.length > 0) {
+      const cleanMime = backupMime.split(';')[0] || 'audio/webm';
+      const fallbackBlob = new Blob(backupChunks, { type: cleanMime });
+      recordedBlobRef.current = fallbackBlob;
+      recordedExtRef.current = {
+        ext: cleanMime.includes('mp4') ? 'm4a' : 'webm',
+        mime: cleanMime,
+      };
+      const url = URL.createObjectURL(fallbackBlob);
+      setPreviewUrl(url);
+      setPhase('preview');
+      return;
+    }
+
+    setError(
+      'No audio was captured. Pick another microphone above or check Windows Sound Input / Chrome Mic permission.',
+    );
+    setPhase('ready');
   };
 
   const handleSend = async () => {
@@ -416,8 +538,9 @@ export function VoiceRecorderBar({
     if (!blob) return;
     setPhase('sending');
     try {
-      const file = new File([blob], `voice-note-${Date.now()}.wav`, {
-        type: 'audio/wav',
+      const { ext, mime } = recordedExtRef.current;
+      const file = new File([blob], `voice-note-${Date.now()}.${ext}`, {
+        type: mime,
       });
       await onSendVoiceFile(file, Math.max(1, durationRef.current || elapsedSec));
       onClose();
@@ -482,12 +605,29 @@ export function VoiceRecorderBar({
       </div>
 
       {phase === 'ready' && (
-        <div className="mt-2.5 flex items-center justify-between gap-3">
-          <p className="text-[11px] text-[#54656F] dark:text-[#AEBAC1]">
-            {captureMode === 'mic_and_system'
-              ? 'Records your microphone mixed with shared tab/system audio as lossless WAV.'
-              : 'Records your microphone with echo cancellation & noise suppression as WAV.'}
-          </p>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="text-[11px] text-[#54656F] dark:text-[#AEBAC1]">
+              {captureMode === 'mic_and_system'
+                ? 'Records your microphone mixed with shared tab/system audio as lossless WAV.'
+                : 'Records your microphone with echo cancellation & noise suppression as WAV.'}
+            </p>
+            {micDevices.length > 0 && (
+              <select
+                aria-label="Select microphone input"
+                value={selectedMicId}
+                onChange={(e) => setSelectedMicId(e.target.value)}
+                className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 outline-none focus:border-[#008069] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="">Default System Microphone</option>
+                {micDevices.map((d) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
           <button
             type="button"
             disabled={disabled}
