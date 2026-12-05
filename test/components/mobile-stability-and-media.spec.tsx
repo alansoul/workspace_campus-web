@@ -5,7 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { resolveChatAssetUrl } from '../../src/features/chat/utils/messageFormat';
 import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
 import { FloatingSegmentBar } from '../../src/features/marketing/ui/FloatingSegmentBar';
-import { axiosInstance } from '../../src/lib/api';
+import { axiosInstance, isSessionExpiry401 } from '../../src/lib/api';
 import { authService } from '../../src/features/auth/services/auth.service';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../src/proxy';
@@ -168,5 +168,16 @@ describe('Mobile stability, throttler recovery, Dashboard back nav, and chat ima
     expect(expiredDashRes.status).toBe(307);
     expect(expiredDashRes.headers.get('location')).toContain('/sign-in');
     expect(expiredDashRes.headers.get('location')).toContain('session_expired=1');
+  });
+
+  it('isSessionExpiry401 distinguishes session token errors from domain 401 errors', () => {
+    const build401 = (message: string) =>
+      ({
+        response: { status: 401, data: { message } },
+      }) as Parameters<typeof isSessionExpiry401>[0];
+
+    expect(isSessionExpiry401(build401('Invalid payment provider webhook signature'))).toBe(false);
+    expect(isSessionExpiry401(build401('Invalid or expired authentication token'))).toBe(true);
+    expect(isSessionExpiry401(build401('Authentication token required'))).toBe(true);
   });
 });

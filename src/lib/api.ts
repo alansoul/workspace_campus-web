@@ -100,6 +100,25 @@ export function isPublicAppRoute(pathname: string): boolean {
   );
 }
 
+const SESSION_AUTH_ERROR_PATTERN =
+  /(authentication token|expired|session has been revoked|deactivated|suspended|refresh token|unauthorized session)/i;
+
+/**
+ * Distinguishes session/JWT expiry 401s from domain-level 401 errors (e.g. webhook signature checks).
+ */
+export function isSessionExpiry401(error: AxiosError): boolean {
+  const data = error.response?.data as { message?: unknown } | undefined;
+  const rawMessage = Array.isArray(data?.message)
+    ? data?.message.join(' ')
+    : typeof data?.message === 'string'
+      ? data.message
+      : '';
+  if (!rawMessage) {
+    return true;
+  }
+  return SESSION_AUTH_ERROR_PATTERN.test(rawMessage);
+}
+
 // ---------------------------------------------------------------------------
 // Response Interceptor: 502 Cold Boot Retries & 401 Protected Route Redirects
 // ---------------------------------------------------------------------------
@@ -137,6 +156,11 @@ axiosInstance.interceptors.response.use(
         requestUrl.includes('/auth/refresh') ||
         requestUrl.includes('/auth/otp') ||
         (requestUrl.includes('/auth/me') && (isAuthRoute || isPublic));
+
+      // Non-session domain 401s (such as webhook signature errors) must reject normally without logging out.
+      if (!isAuthEndpoint && !isSessionExpiry401(error)) {
+        return Promise.reject(error);
+      }
 
       // If the 401 occurred directly on /auth/refresh or retry after refresh, handle carefully
       if (isAuthEndpoint || config._isRetry) {
