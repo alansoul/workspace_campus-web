@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import {
   formatMinorCurrency,
   getApiErrorMessage,
@@ -488,13 +489,20 @@ export function PublicMarketplaceView({
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4 shadow-2xs"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">
-                    {person.user.fullName}
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                    {person.headline || 'Verified Specialist'}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <CircleAvatar
+                    src={person.user.avatarUrl}
+                    name={person.user.fullName}
+                    sizeClass="h-10 w-10 text-xs"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                      {person.user.fullName}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                      {person.headline || 'Verified Specialist'}
+                    </p>
+                  </div>
                 </div>
                 {person.kycStatus === 'VERIFIED' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 shrink-0">
@@ -562,19 +570,26 @@ export function PublicMarketplaceView({
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  {viewingTalent.user.fullName}
-                  {viewingTalent.kycStatus === 'VERIFIED' && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                      <ShieldCheck className="w-3 h-3" /> KYC Verified
-                    </span>
-                  )}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {viewingTalent.headline} · {viewingTalent.experienceLevel} ·{' '}
-                  {viewingTalent.availability}
-                </p>
+              <div className="flex items-center gap-3">
+                <CircleAvatar
+                  src={viewingTalent.user.avatarUrl}
+                  name={viewingTalent.user.fullName}
+                  sizeClass="h-12 w-12 text-sm"
+                />
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    {viewingTalent.user.fullName}
+                    {viewingTalent.kycStatus === 'VERIFIED' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                        <ShieldCheck className="w-3 h-3" /> KYC Verified
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {viewingTalent.headline} · {viewingTalent.experienceLevel} ·{' '}
+                    {viewingTalent.availability}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

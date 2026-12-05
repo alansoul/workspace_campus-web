@@ -306,6 +306,18 @@ export function PaymentRequestCard({
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <a
               href={payment.upiUri}
+              onClick={(e) => {
+                const isMobileUa =
+                  typeof navigator !== 'undefined' &&
+                  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+                if (!isMobileUa) {
+                  e.preventDefault();
+                  setShowQr(true);
+                  setUtrError(
+                    'Desktop browsers cannot launch Paytm/GPay directly — scan the QR above with your phone UPI app, or use Gateway Checkout below.',
+                  );
+                }
+              }}
               className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#008069] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#017561] dark:bg-[#00A884] dark:text-[#0B141A]"
             >
               <ExternalLink className="h-3 w-3" />

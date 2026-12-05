@@ -9,6 +9,8 @@ import { ChatFeed } from '../../src/features/chat/ui/ChatFeed';
 import { CommunitySidebar } from '../../src/features/chat/ui/CommunitySidebar';
 import { CommunityWorkbench } from '../../src/features/chat/ui/CommunityWorkbench';
 import { EmojiPickerPopover } from '../../src/features/chat/ui/EmojiPickerPopover';
+import { CircleAvatar } from '../../src/features/chat/ui/CircleAvatar';
+import { resolveChatAssetUrl, toAxiosAssetPath } from '../../src/features/chat/utils/messageFormat';
 
 vi.mock('@/lib/socket', () => ({
   getSocket: () => ({
@@ -1723,5 +1725,23 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
     await waitFor(() => {
       expect(onChangeChatWallpaper).toHaveBeenCalledWith('dm-dp-1', 'midnight');
     });
+  });
+
+  it('normalizes protected /api/chat/files URLs without double /api and renders persistent data-URL DPs directly', () => {
+    const resolved = resolveChatAssetUrl(
+      'https://workspace-campus-api.onrender.com/api/chat/files/dp-123.jpg',
+      'https://workspace-campus-api.onrender.com',
+    );
+    expect(resolved).toBe('/api/chat/files/dp-123.jpg');
+    expect(toAxiosAssetPath(resolved)).toBe('/chat/files/dp-123.jpg');
+    expect(toAxiosAssetPath('https://cdn.example.com/a.png')).toBe(
+      'https://cdn.example.com/a.png',
+    );
+
+    const dataUri =
+      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+    render(<CircleAvatar src={dataUri} name="Alan Soul" />);
+    const img = screen.getByRole('img', { name: 'Alan Soul' });
+    expect(img).toHaveAttribute('src', dataUri);
   });
 });

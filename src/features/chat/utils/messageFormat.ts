@@ -65,3 +65,19 @@ export function resolveChatAssetUrl(
   const cleanPath = raw.replace(/^\/+/, '');
   return base ? `${base}/${cleanPath}` : `/${cleanPath}`;
 }
+
+/**
+ * Converts a resolved asset URL (such as `/api/chat/files/foo.jpg`) into a path
+ * safe for `axiosInstance.get(...)`, whose `baseURL` already ends with `/api`.
+ * Prevents accidental `/api/api/chat/files/...` 404 requests.
+ */
+export function toAxiosAssetPath(resolvedUrl: string): string {
+  const clean = resolvedUrl.trim();
+  if (!clean) return '';
+  if (/^https?:\/\//i.test(clean)) return clean;
+  if (/^\/api(?=\/|$)/i.test(clean)) {
+    const stripped = clean.replace(/^\/api/i, '');
+    return stripped.startsWith('/') ? stripped : `/${stripped}`;
+  }
+  return clean;
+}

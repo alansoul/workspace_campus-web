@@ -25,7 +25,7 @@ import {
 import { toast } from 'sonner';
 import { circleApi } from '../services/circle.api';
 import { resolveChatAssetUrl } from '../utils/messageFormat';
-import { CircleAvatar } from './CircleAvatar';
+import { CircleAvatar, compressImageToAvatarDataUrl } from './CircleAvatar';
 import type {
   CallHistoryItem,
   CallLinkItem,
@@ -940,11 +940,18 @@ export function AvatarDpUploader({
 
   const handleSelectPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !onUploadFile) return;
+    if (!file) return;
     setBusy(true);
     try {
-      const uploaded = await onUploadFile(file);
-      await onSaveAvatarUrl(uploaded.fileUrl);
+      const compressedDataUrl = await compressImageToAvatarDataUrl(file);
+      if (compressedDataUrl) {
+        await onSaveAvatarUrl(compressedDataUrl);
+      } else if (onUploadFile) {
+        const uploaded = await onUploadFile(file);
+        await onSaveAvatarUrl(uploaded.fileUrl);
+      } else {
+        toast.error('Please pick a smaller image (JPG, PNG, or WebP).');
+      }
     } catch {
       toast.error('Failed to upload display picture.');
     } finally {
@@ -976,7 +983,7 @@ export function AvatarDpUploader({
           />
           <button
             type="button"
-            disabled={busy || !onUploadFile}
+            disabled={busy}
             onClick={() => inputRef.current?.click()}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >

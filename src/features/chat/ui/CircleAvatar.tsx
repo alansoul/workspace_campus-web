@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { axiosInstance } from '@/lib/api';
-import { resolveChatAssetUrl } from '../utils/messageFormat';
+import { resolveChatAssetUrl, toAxiosAssetPath } from '../utils/messageFormat';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -19,6 +19,56 @@ export function notifyAvatarUpdated(avatarUrl: string | null) {
   }
 }
 
+/**
+ * Center-crops and compresses an uploaded image file to a crisp 256×256 JPEG
+ * data URL (~12–28 KB) so profile pictures persist directly in PostgreSQL
+ * across Render redeploys and render with zero extra auth requests.
+ */
+export async function compressImageToAvatarDataUrl(
+  file: File,
+  targetSize = 256,
+): Promise<string | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return null;
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = objectUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetSize;
+    canvas.height = targetSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+    const sx = Math.max(0, Math.floor(((img.naturalWidth || img.width) - minSide) / 2));
+    const sy = Math.max(0, Math.floor(((img.naturalHeight || img.height) - minSide) / 2));
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetSize, targetSize);
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (dataUrl.length > 130_000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+    }
+    if (dataUrl.length > 140_000) {
+      return null;
+    }
+    return dataUrl;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function fetchAuthenticatedAvatarBlob(resolvedUrl: string): Promise<string | null> {
   const cached = avatarBlobCache.get(resolvedUrl);
   if (cached) return cached;
@@ -26,8 +76,9 @@ async function fetchAuthenticatedAvatarBlob(resolvedUrl: string): Promise<string
   const inflight = avatarPendingCache.get(resolvedUrl);
   if (inflight) return inflight;
 
+  const requestPath = toAxiosAssetPath(resolvedUrl);
   const task = axiosInstance
-    .get<Blob>(resolvedUrl, { responseType: 'blob' })
+    .get<Blob>(requestPath, { responseType: 'blob' })
     .then((res) => {
       if (res.data && res.data.size > 0) {
         const objectUrl = URL.createObjectURL(res.data);

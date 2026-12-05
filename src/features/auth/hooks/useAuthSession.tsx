@@ -121,8 +121,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initializeSession();
 
+    const onAvatarUpdated = (ev: Event) => {
+      const nextAvatar = (ev as CustomEvent<string | null>).detail ?? null;
+      setUser((prev) =>
+        prev ? { ...prev, avatarUrl: nextAvatar || undefined } : prev,
+      );
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('northstar:avatar-updated', onAvatarUpdated);
+    }
+
     return () => {
       isSubscribed = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('northstar:avatar-updated', onAvatarUpdated);
+      }
     };
   }, []);
 

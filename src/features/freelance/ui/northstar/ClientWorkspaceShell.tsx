@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import {
   formatMinorCurrency,
   getApiErrorMessage,
@@ -763,6 +764,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     >
                       <div className="space-y-2 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
+                          <CircleAvatar
+                            src={prop.freelancer?.avatarUrl}
+                            name={prop.freelancer?.fullName || 'Applicant'}
+                            sizeClass="h-7 w-7 text-[10px]"
+                          />
                           <span className="font-semibold text-sm">
                             {prop.freelancer?.fullName || 'Applicant'}
                           </span>
@@ -895,11 +901,18 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     key={person.savedId}
                     className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 space-y-3"
                   >
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {person.user.fullName}
-                      </h3>
-                      <p className="text-xs text-slate-500 truncate">{person.headline}</p>
+                    <div className="flex items-center gap-2.5">
+                      <CircleAvatar
+                        src={person.user.avatarUrl}
+                        name={person.user.fullName}
+                        sizeClass="h-9 w-9 text-xs"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {person.user.fullName}
+                        </h3>
+                        <p className="text-xs text-slate-500 truncate">{person.headline}</p>
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {person.skills.slice(0, 4).map((skill) => (
