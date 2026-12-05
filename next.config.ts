@@ -2,12 +2,12 @@ import type { NextConfig } from "next";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.sentry.io",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.sentry.io https://checkout.razorpay.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://workspace-campus-api.onrender.com https://lh3.googleusercontent.com",
-  "connect-src 'self' https://workspace-campus-api.onrender.com wss://workspace-campus-api.onrender.com https://challenges.cloudflare.com wss://northstar-workspace-1d4bpd9g.livekit.cloud https://*.livekit.cloud https://*.ingest.sentry.io https://*.ingest.us.sentry.io http://localhost:4000 ws://localhost:4000",
-  "frame-src 'self' https://challenges.cloudflare.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://workspace-campus-api.onrender.com https://lh3.googleusercontent.com https://cdn.razorpay.com",
+  "connect-src 'self' https://workspace-campus-api.onrender.com wss://workspace-campus-api.onrender.com https://challenges.cloudflare.com wss://northstar-workspace-1d4bpd9g.livekit.cloud https://*.livekit.cloud https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api.razorpay.com https://lumberjack.razorpay.com http://localhost:4000 ws://localhost:4000",
+  "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
   "media-src 'self' blob: https://workspace-campus-api.onrender.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -45,7 +45,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(self), microphone=(self), geolocation=()',
+            value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()',
           },
           {
             key: 'X-DNS-Prefetch-Control',
