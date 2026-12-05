@@ -139,6 +139,7 @@ axiosInstance.interceptors.response.use(
             'redirect',
             currentPath + window.location.search,
           );
+          loginUrl.searchParams.set('session_expired', '1');
           window.location.replace(loginUrl.toString());
         }
 
@@ -177,6 +178,7 @@ axiosInstance.interceptors.response.use(
             'redirect',
             latestPath + window.location.search,
           );
+          loginUrl.searchParams.set('session_expired', '1');
           window.location.replace(loginUrl.toString());
         }
 

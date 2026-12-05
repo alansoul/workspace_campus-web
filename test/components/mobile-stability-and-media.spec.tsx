@@ -7,6 +7,8 @@ import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
 import { FloatingSegmentBar } from '../../src/features/marketing/ui/FloatingSegmentBar';
 import { axiosInstance } from '../../src/lib/api';
 import { authService } from '../../src/features/auth/services/auth.service';
+import { NextRequest } from 'next/server';
+import { proxy } from '../../src/proxy';
 
 vi.mock('next/link', () => ({
   default: ({
@@ -124,5 +126,47 @@ describe('Mobile stability, throttler recovery, Dashboard back nav, and chat ima
     for (const link of dashboardLinks) {
       expect(link).toHaveAttribute('href', '/dashboard');
     }
+  });
+
+  it('proxy breaks Mobile Chrome /sign-in <-> /dashboard redirect loop on expired JWT or session_expired=1', () => {
+    const encodeJwt = (payload: Record<string, unknown>) =>
+      `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.sig`;
+
+    const expiredJwt = encodeJwt({
+      sub: 'u-1',
+      exp: Math.floor(Date.now() / 1000) - 600,
+    });
+    const activeJwt = encodeJwt({
+      sub: 'u-1',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    // 1) Expired token on /sign-in must NOT redirect back to /dashboard
+    const expiredSignInReq = new NextRequest(
+      'https://workspace-campus-web.vercel.app/sign-in?redirect=%2Fdashboard',
+      { headers: { cookie: `token=${expiredJwt}` } },
+    );
+    const expiredSignInRes = proxy(expiredSignInReq);
+    expect(expiredSignInRes.status).toBe(200);
+    expect(expiredSignInRes.headers.get('location')).toBeNull();
+
+    // 2) Active token with session_expired=1 (revoked by API) must NOT bounce back to /dashboard
+    const revokedSignInReq = new NextRequest(
+      'https://workspace-campus-web.vercel.app/sign-in?redirect=%2Fdashboard&session_expired=1',
+      { headers: { cookie: `token=${activeJwt}` } },
+    );
+    const revokedSignInRes = proxy(revokedSignInReq);
+    expect(revokedSignInRes.status).toBe(200);
+    expect(revokedSignInRes.headers.get('location')).toBeNull();
+
+    // 3) Expired token on /dashboard redirects to /sign-in with session_expired=1
+    const expiredDashReq = new NextRequest(
+      'https://workspace-campus-web.vercel.app/dashboard',
+      { headers: { cookie: `token=${expiredJwt}` } },
+    );
+    const expiredDashRes = proxy(expiredDashReq);
+    expect(expiredDashRes.status).toBe(307);
+    expect(expiredDashRes.headers.get('location')).toContain('/sign-in');
+    expect(expiredDashRes.headers.get('location')).toContain('session_expired=1');
   });
 });
