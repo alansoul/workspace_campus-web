@@ -39,6 +39,7 @@ function clearStaleSessionCookies(res: NextResponse): NextResponse {
 
 export function proxy(request: NextRequest) {
   const token = request.cookies.get('token')?.value;
+  const refreshToken = request.cookies.get('refresh_token')?.value;
   const cookieAccountType = request.cookies.get('account_type')?.value;
   const userRole = request.cookies.get('user_role')?.value;
   const { pathname, search } = request.nextUrl;
@@ -52,6 +53,7 @@ export function proxy(request: NextRequest) {
   const hasValidToken = Boolean(
     token && payload && !isTokenExpired && !sessionExpiredFlag,
   );
+  const canSilentlyRefresh = Boolean(refreshToken && !sessionExpiredFlag);
   const isAuthPage =
     pathname === '/login' ||
     pathname === '/register' ||
@@ -63,10 +65,10 @@ export function proxy(request: NextRequest) {
     cookieAccountType === 'INSTITUTIONAL';
 
   // 1. Auth pages:
-  //    - If redirected here due to expired/invalid session (or token JWT is expired/malformed),
+  //    - If redirected here due to expired/invalid session (or no active token/refresh),
   //      NEVER bounce back to /dashboard — clear stale cookies and render login cleanly.
   if (isAuthPage) {
-    if (sessionExpiredFlag || (token && !hasValidToken)) {
+    if (sessionExpiredFlag || (token && !hasValidToken && !canSilentlyRefresh)) {
       return clearStaleSessionCookies(NextResponse.next());
     }
     if (hasValidToken) {
@@ -86,11 +88,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Private routes: ONLY /dashboard and /admin strictly require a valid non-expired token
+  // 2. Private routes: ONLY kick to /sign-in when NEITHER a valid access JWT NOR a refresh_token exists.
+  //    If only `token` expired while `refresh_token` exists, let client Axios silently refresh instead of logging out.
   const isStrictlyPrivate =
     pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
 
-  if (isStrictlyPrivate && !hasValidToken) {
+  if (isStrictlyPrivate && !hasValidToken && !canSilentlyRefresh) {
     const loginUrl = new URL('/sign-in', request.url);
     loginUrl.searchParams.set('redirect', pathname + search);
     if (token) {
