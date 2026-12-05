@@ -316,22 +316,32 @@ export function NorthstarUnifiedWorkflowHub() {
           ))}
 
           {/* Quick Role Hub Links */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
             <p className="text-xs font-semibold text-zinc-800">Dedicated Role Views</p>
-            <div className="flex flex-col gap-1.5 text-xs">
+            <div className="flex flex-col gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => router.push('/client')}
-                className="text-left text-zinc-600 hover:text-[#14A800] cursor-pointer"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 transition cursor-pointer"
               >
-                Client Hiring Console →
+                <span className="block font-semibold text-zinc-800">
+                  Client Hiring Console →
+                </span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                  4-step job wizard, applicants & company billing
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => router.push('/workspace')}
-                className="text-left text-zinc-600 hover:text-[#14A800] cursor-pointer"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 transition cursor-pointer"
               >
-                Freelancer Proposals & Ledger →
+                <span className="block font-semibold text-zinc-800">
+                  Freelancer Proposals & Ledger →
+                </span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                  Payout bank/UPI setup, withdrawals & proposals
+                </span>
               </button>
             </div>
           </div>

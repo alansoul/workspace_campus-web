@@ -281,48 +281,81 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
-      <aside className="lg:w-60 shrink-0 space-y-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-3 space-y-2">
-          <p className="text-xs font-medium text-slate-500 px-2">Active mode</p>
-          <WorkspaceModeSwitcher
-            layout="grid"
-            activeMode={
-              (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
-              'CLIENT'
-            }
-            isAdminCapable={Boolean(
-              user?.capabilities?.isAdminCapable ||
-                ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
-                  user?.role || '',
-                ),
-            )}
-            isAgencyCapable
-            onSwitch={handleModeSwitch}
-          />
+    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
+      <div className="border-b border-zinc-200 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold tracking-tight text-zinc-900">
+                Client Hiring Console
+              </h1>
+              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
+                Jobs & Escrow
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500">
+              Publish project briefs, shortlist applicants, and manage milestones & invoices
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/freelance"
+              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] hover:text-[#0F6E00]"
+            >
+              ← Northstar Workflow (Jobs + Services)
+            </Link>
+            <Link
+              href="/workspace"
+              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+            >
+              Freelancer Ledger
+            </Link>
+          </div>
         </div>
+      </div>
 
-        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
-          {CLIENT_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = section === item.section;
-            return (
-              <Link
-                key={item.section}
-                href={item.href}
-                className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </aside>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
+        <aside className="lg:w-60 shrink-0 space-y-4">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
+            <p className="text-xs font-medium text-zinc-500 px-2">Active mode</p>
+            <WorkspaceModeSwitcher
+              layout="grid"
+              activeMode={
+                (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
+                'CLIENT'
+              }
+              isAdminCapable={Boolean(
+                user?.capabilities?.isAdminCapable ||
+                  ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
+                    user?.role || '',
+                  ),
+              )}
+              isAgencyCapable
+              onSwitch={handleModeSwitch}
+            />
+          </div>
+
+          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
+            {CLIENT_NAV.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.section;
+              return (
+                <Link
+                  key={item.section}
+                  href={item.href}
+                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-[#14A800] text-white font-semibold'
+                      : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
 
       <div className="flex-1 min-w-0 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -367,8 +400,8 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     onClick={() => setWizardStep(step)}
                     className={`h-7 w-7 rounded-full text-xs font-medium cursor-pointer ${
                       wizardStep === step
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
+                        ? 'bg-[#14A800] text-white'
+                        : 'bg-zinc-100 text-zinc-600'
                     }`}
                   >
                     {step}
@@ -578,7 +611,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 <button
                   type="button"
                   onClick={() => setWizardStep((s) => Math.min(4, s + 1))}
-                  className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                  className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
                   Continue
                 </button>
@@ -623,7 +656,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               <button
                 type="submit"
                 disabled={isSavingProfile}
-                className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer disabled:opacity-60"
+                className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
               >
                 {isSavingProfile ? 'Saving...' : 'Save profile'}
               </button>
@@ -669,7 +702,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               </h2>
               <Link
                 href="/client/post-job"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-medium text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
               >
                 <PlusCircle className="w-3.5 h-3.5" /> New project
               </Link>
@@ -682,8 +715,8 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     key={job.id}
                     className={`rounded-2xl border p-4 transition-colors space-y-2 ${
                       selectedJobId === job.id
-                        ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525]'
+                        ? 'border-[#14A800] bg-[#EDF8EB]/60'
+                        : 'border-zinc-200 bg-white'
                     }`}
                   >
                     <button
@@ -719,7 +752,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                           <button
                             type="button"
                             onClick={() => handleUpdateJobStatus(job.id, 'OPEN')}
-                            className="rounded-lg border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-600 cursor-pointer"
+                            className="rounded-lg border border-[#14A800]/30 bg-[#EDF8EB] px-2.5 py-1 text-[11px] font-semibold text-[#0F6E00] cursor-pointer"
                           >
                             Reopen Hiring
                           </button>
@@ -907,7 +940,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               </div>
               <Link
                 href="/client/talent"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-medium text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
               >
                 <Search className="w-3.5 h-3.5" /> Discover specialists
               </Link>
@@ -1146,6 +1179,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <RoleAnalyticsPanel analytics={analytics} mode="CLIENT" isLoading={isLoading} />
         )}
       </div>
+    </div>
     </div>
   );
 }
