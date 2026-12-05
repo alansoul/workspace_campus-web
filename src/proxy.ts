@@ -14,8 +14,10 @@ function getSafeRedirectUrl(target: string | null): string {
   return '/dashboard';
 }
 
-// Helper to inspect the real-time token payload at the edge
-function parseJwtPayload(token?: string): { universityId?: string; role?: string } | null {
+// Helper to inspect the real-time token payload & expiry at the edge
+function parseJwtPayload(
+  token?: string,
+): { universityId?: string; role?: string; exp?: number } | null {
   if (!token) return null;
   try {
     const parts = token.split('.');
@@ -27,43 +29,75 @@ function parseJwtPayload(token?: string): { universityId?: string; role?: string
   }
 }
 
+function clearStaleSessionCookies(res: NextResponse): NextResponse {
+  res.cookies.delete('token');
+  res.cookies.delete('refresh_token');
+  res.cookies.delete('user_role');
+  res.cookies.delete('account_type');
+  return res;
+}
+
 export function proxy(request: NextRequest) {
   const token = request.cookies.get('token')?.value;
   const cookieAccountType = request.cookies.get('account_type')?.value;
   const userRole = request.cookies.get('user_role')?.value;
   const { pathname, search } = request.nextUrl;
+  const sessionExpiredFlag =
+    request.nextUrl.searchParams.get('session_expired') === '1';
 
   const payload = parseJwtPayload(token);
+  const isTokenExpired = Boolean(
+    payload?.exp && payload.exp * 1000 <= Date.now() + 5000,
+  );
+  const hasValidToken = Boolean(
+    token && payload && !isTokenExpired && !sessionExpiredFlag,
+  );
+  const isAuthPage =
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/sign-in' ||
+    pathname === '/sign-up';
+
   const isInstitutional =
     Boolean(payload?.universityId && payload.universityId.trim() !== '') ||
     cookieAccountType === 'INSTITUTIONAL';
 
-  // 1. Authenticated users visiting login/register/sign-in/sign-up are redirected to dashboard
-  if (
-    (pathname === '/login' ||
-      pathname === '/register' ||
-      pathname === '/sign-in' ||
-      pathname === '/sign-up') &&
-    token
-  ) {
-    const redirectParam = request.nextUrl.searchParams.get('redirect');
-    const safeTarget = getSafeRedirectUrl(redirectParam);
-
-    if (safeTarget === '/academics' || safeTarget === '/chat' || safeTarget === '/freelance') {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+  // 1. Auth pages:
+  //    - If redirected here due to expired/invalid session (or token JWT is expired/malformed),
+  //      NEVER bounce back to /dashboard — clear stale cookies and render login cleanly.
+  if (isAuthPage) {
+    if (sessionExpiredFlag || (token && !hasValidToken)) {
+      return clearStaleSessionCookies(NextResponse.next());
     }
+    if (hasValidToken) {
+      const redirectParam = request.nextUrl.searchParams.get('redirect');
+      const safeTarget = getSafeRedirectUrl(redirectParam);
 
-    return NextResponse.redirect(new URL(safeTarget, request.url));
+      if (
+        safeTarget === '/academics' ||
+        safeTarget === '/chat' ||
+        safeTarget === '/freelance'
+      ) {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+
+      return NextResponse.redirect(new URL(safeTarget, request.url));
+    }
+    return NextResponse.next();
   }
 
-  // 2. Private routes: ONLY /dashboard and /admin strictly require a token
+  // 2. Private routes: ONLY /dashboard and /admin strictly require a valid non-expired token
   const isStrictlyPrivate =
     pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
 
-  if (isStrictlyPrivate && !token) {
-    const loginUrl = new URL('/login', request.url);
+  if (isStrictlyPrivate && !hasValidToken) {
+    const loginUrl = new URL('/sign-in', request.url);
     loginUrl.searchParams.set('redirect', pathname + search);
-    return NextResponse.redirect(loginUrl);
+    if (token) {
+      loginUrl.searchParams.set('session_expired', '1');
+    }
+    const redirectRes = NextResponse.redirect(loginUrl);
+    return token ? clearStaleSessionCookies(redirectRes) : redirectRes;
   }
 
   // 3. STRICT ACADEMICS GATE:
@@ -71,14 +105,14 @@ export function proxy(request: NextRequest) {
   const isAcademicsRoute =
     pathname === '/academics' || pathname.startsWith('/academics/');
 
-  if (token && isAcademicsRoute && !isInstitutional) {
+  if (hasValidToken && isAcademicsRoute && !isInstitutional) {
     return NextResponse.redirect(
       new URL('/dashboard?modal=link-campus&from=academics', request.url),
     );
   }
 
   // 4. Admin role gate: Only verified Admin & Operator roles can enter /admin
-  if (pathname.startsWith('/admin') && token) {
+  if (pathname.startsWith('/admin') && hasValidToken) {
     const allowedRoles = [
       'ADMIN',
       'CAMPUS_ADMIN',
