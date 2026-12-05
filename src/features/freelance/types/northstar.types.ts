@@ -290,6 +290,22 @@ export interface PublicTalentDetail extends PublicTalentItem {
   createdAt?: string;
 }
 
+export interface AnalyticsMonthlyPoint {
+  key: string;
+  month: string;
+  earnedMinor: number;
+  spentMinor: number;
+  contractsCount: number;
+  proposalsCount: number;
+}
+
+export interface MilestoneBreakdownCounts {
+  funded: number;
+  submitted: number;
+  settled: number;
+  pending: number;
+}
+
 export interface RoleAnalyticsResponse {
   client: {
     jobsPosted: number;
@@ -302,6 +318,7 @@ export interface RoleAnalyticsResponse {
     conversionRatePct: number;
     totalSpentMinor: number;
     escrowHeldMinor: number;
+    milestoneBreakdown?: MilestoneBreakdownCounts;
     categoryBreakdown: Array<{ category: string; count: number }>;
   };
   freelancer: {
@@ -317,7 +334,9 @@ export interface RoleAnalyticsResponse {
     totalReviewsReceived: number;
     totalReviewsGiven: number;
     averageRatingGiven: number;
+    milestoneBreakdown?: MilestoneBreakdownCounts;
   };
+  monthlySeries?: AnalyticsMonthlyPoint[];
 }
 
 export interface MarketplaceReviewEntry {

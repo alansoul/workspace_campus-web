@@ -43,6 +43,22 @@ import {
   ReviewsLedgerPanel,
   RoleAnalyticsPanel,
 } from './RoleInsightsPanels';
+import { CLIENT_INDUSTRIES, UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
+
+const CLIENT_CACHE_TTL_MS = 30_000;
+const clientShellCache = new Map<
+  string,
+  {
+    ts: number;
+    myJobs: MarketplaceJob[];
+    contracts: MarketplaceContract[];
+    finance: FinancialOverviewResponse | null;
+    savedTalent: SavedTalentEntry[];
+    analytics: RoleAnalyticsResponse | null;
+    reviews: ReviewLedgerResponse | null;
+    clientProfile?: Record<string, unknown> | null;
+  }
+>();
 
 export type ClientSection =
   | 'dashboard'
@@ -93,7 +109,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [reviews, setReviews] = useState<ReviewLedgerResponse | null>(null);
   const [companyName, setCompanyName] = useState('');
   const [companyWebsite, setCompanyWebsite] = useState('');
-  const [companyIndustry, setCompanyIndustry] = useState('Software & AI');
+  const [companyIndustry, setCompanyIndustry] = useState('');
   const [companyDescription, setCompanyDescription] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,9 +117,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
 
   // 10-step Post a Job form state
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Fullstack & Backend Engineering');
+  const [category, setCategory] = useState<string>(UNIVERSAL_WORK_CATEGORIES[0]);
+  const [customCategory, setCustomCategory] = useState('');
   const [description, setDescription] = useState('');
-  const [skillsCsv, setSkillsCsv] = useState('TypeScript, NestJS, PostgreSQL');
+  const [skillsCsv, setSkillsCsv] = useState('');
   const [visibilityScope, setVisibilityScope] = useState<'GLOBAL' | 'CAMPUS'>('GLOBAL');
   const [contractType, setContractType] = useState<'MILESTONE' | 'FIXED' | 'HOURLY'>('MILESTONE');
   const [experienceLevel, setExperienceLevel] = useState<'ENTRY' | 'INTERMEDIATE' | 'EXPERT'>('INTERMEDIATE');
@@ -111,12 +128,38 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [budgetMaxRupees, setBudgetMaxRupees] = useState('15000');
   const [estimatedDuration, setEstimatedDuration] = useState('2-4 weeks');
   const [location, setLocation] = useState('Remote');
-  const [screeningQuestion, setScreeningQuestion] = useState('Share 1 shipped system architecture you led.');
-  const [milestoneOneTitle, setMilestoneOneTitle] = useState('Architecture & Core Implementation');
+  const [screeningQuestion, setScreeningQuestion] = useState('Share 1 relevant sample or project you completed.');
+  const [milestoneOneTitle, setMilestoneOneTitle] = useState('Phase 1 Deliverable');
   const [milestoneOneRupees, setMilestoneOneRupees] = useState('5000');
   const [isPublishing, setIsPublishing] = useState(false);
 
-  const loadClientData = useCallback(async () => {
+  const applyClientProfile = useCallback((cp?: Record<string, unknown> | null) => {
+    if (!cp) return;
+    if (cp.companyName) setCompanyName(String(cp.companyName));
+    if (cp.website) setCompanyWebsite(String(cp.website));
+    if (cp.industry) setCompanyIndustry(String(cp.industry));
+    if (cp.companyDescription) setCompanyDescription(String(cp.companyDescription));
+  }, []);
+
+  const loadClientData = useCallback(async (forceRefresh = false) => {
+    const cacheKey = user?.id || 'anon';
+    const cached = !forceRefresh ? clientShellCache.get(cacheKey) : undefined;
+    if (cached) {
+      setMyJobs(cached.myJobs);
+      setContracts(cached.contracts);
+      setFinance(cached.finance);
+      setSavedTalent(cached.savedTalent);
+      setAnalytics(cached.analytics);
+      setReviews(cached.reviews);
+      applyClientProfile(cached.clientProfile);
+      if (cached.myJobs.length > 0) {
+        setSelectedJobId((prev) => prev || cached.myJobs[0].id);
+      }
+      setIsLoading(false);
+      if (Date.now() - cached.ts < CLIENT_CACHE_TTL_MS) {
+        return;
+      }
+    }
     try {
       const [jobsRes, ctrs, fin, savedRes, analyticsRes, reviewsRes, profilesRes] =
         await Promise.all([
@@ -129,26 +172,31 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           northstarService.getMyProfiles().catch(() => null),
         ]);
       const loadedJobs = jobsRes.items ?? [];
+      const cp = (profilesRes?.clientProfile as Record<string, unknown> | null | undefined) ?? null;
+      clientShellCache.set(cacheKey, {
+        ts: Date.now(),
+        myJobs: loadedJobs,
+        contracts: ctrs,
+        finance: fin,
+        savedTalent: savedRes,
+        analytics: analyticsRes,
+        reviews: reviewsRes,
+        clientProfile: cp,
+      });
       setMyJobs(loadedJobs);
       setContracts(ctrs);
       setFinance(fin);
       setSavedTalent(savedRes);
       setAnalytics(analyticsRes);
       setReviews(reviewsRes);
-      const cp = profilesRes?.clientProfile as Record<string, unknown> | null | undefined;
-      if (cp) {
-        if (cp.companyName) setCompanyName(String(cp.companyName));
-        if (cp.website) setCompanyWebsite(String(cp.website));
-        if (cp.industry) setCompanyIndustry(String(cp.industry));
-        if (cp.companyDescription) setCompanyDescription(String(cp.companyDescription));
-      }
+      applyClientProfile(cp);
       if (loadedJobs.length > 0) {
         setSelectedJobId((prev) => prev || loadedJobs[0].id);
       }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyClientProfile, user?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -176,7 +224,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     };
   }, [selectedJobId]);
 
+  const [pendingMode, setPendingMode] = useState<'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN' | null>(null);
+
   const handleModeSwitch = async (mode: 'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN') => {
+    setPendingMode(mode);
     try {
       await switchWorkspaceMode(mode);
       if (mode === 'FREELANCER') router.push('/workspace');
@@ -184,6 +235,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       else if (mode === 'ADMIN') router.push('/admin');
       else router.push('/client/dashboard');
     } catch {
+      setPendingMode(null);
       toast.error(mode === 'AGENCY' ? 'Create an Agency workspace first.' : 'Could not switch mode.');
       if (mode === 'AGENCY') router.push('/agency');
     }
@@ -194,11 +246,15 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       toast.error('Provide a title (5+ chars) and project brief (20+ chars).');
       return;
     }
+    const resolvedCategory =
+      category === 'CUSTOM'
+        ? customCategory.trim() || 'Events, Campus Logistics & General Work'
+        : category;
     setIsPublishing(true);
     try {
       await northstarService.createJob({
         title: title.trim(),
-        category,
+        category: resolvedCategory,
         description: description.trim(),
         requiredSkills: skillsCsv
           .split(',')
@@ -223,8 +279,9 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       toast.success(targetStatus === 'DRAFT' ? 'Project saved to drafts.' : 'Project published live.');
       setTitle('');
       setDescription('');
+      setCustomCategory('');
       setWizardStep(1);
-      await loadClientData();
+      await loadClientData(true);
       router.push('/client/jobs');
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not publish project.'));
@@ -248,7 +305,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         companyDescription: companyDescription.trim() || undefined,
       });
       toast.success('Client company profile updated.');
-      await loadClientData();
+      await loadClientData(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not update client profile.'));
     } finally {
@@ -263,7 +320,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     try {
       await northstarService.updateJob(jobId, { status });
       toast.success(`Project moved to ${status}.`);
-      await loadClientData();
+      await loadClientData(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Could not update project status.'));
     }
@@ -273,7 +330,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     try {
       await northstarService.acceptProposalToContract(proposalId, {});
       toast.success('Proposal accepted. Contract, milestones, and private chat room created.');
-      await loadClientData();
+      await loadClientData(true);
       router.push('/client/contracts');
     } catch {
       toast.error('Could not hire proposal.');
@@ -314,16 +371,13 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
-        <aside className="lg:w-60 shrink-0 space-y-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-start gap-6">
+        <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
           <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
             <p className="text-xs font-medium text-zinc-500 px-2">Active mode</p>
             <WorkspaceModeSwitcher
               layout="grid"
-              activeMode={
-                (user?.activeWorkspaceMode as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') ||
-                'CLIENT'
-              }
+              activeMode={pendingMode ?? 'CLIENT'}
               isAdminCapable={Boolean(
                 user?.capabilities?.isAdminCapable ||
                   ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
@@ -424,18 +478,28 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block space-y-1 text-xs font-medium">
-                    <span>Category</span>
+                    <span>Category (any work type)</span>
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                     >
-                      <option>Fullstack & Backend Engineering</option>
-                      <option>Mobile & Cross-Platform</option>
-                      <option>AI & Data Systems</option>
-                      <option>UI/UX & Product Design</option>
-                      <option>Cloud, DevOps & Security</option>
+                      {UNIVERSAL_WORK_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                      <option value="CUSTOM">Other — enter any custom work field</option>
                     </select>
+                    {category === 'CUSTOM' && (
+                      <input
+                        type="text"
+                        value={customCategory}
+                        onChange={(e) => setCustomCategory(e.target.value)}
+                        placeholder="e.g., Architecture Drafting, Voiceover, GST & Bookkeeping"
+                        className="mt-2 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    )}
                   </label>
                   <label className="block space-y-1 text-xs font-medium">
                     <span>Visibility scope</span>
@@ -455,7 +519,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     rows={4}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Describe architecture expectations, deliverables, and testing bar..."
+                    placeholder="Describe goals, expected deliverables, timeline, and quality criteria..."
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm"
                   />
                 </label>
@@ -470,6 +534,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     type="text"
                     value={skillsCsv}
                     onChange={(e) => setSkillsCsv(e.target.value)}
+                    placeholder="e.g., Figma, Video Editing, Accounting, Python, Copywriting"
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                   />
                 </label>
@@ -671,11 +736,17 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               />
               <input
                 type="text"
+                list="client-industries-list"
                 value={companyIndustry}
                 onChange={(e) => setCompanyIndustry(e.target.value)}
-                placeholder="Industry (e.g., FinTech, AI)"
+                placeholder="Industry (e.g., Media & Creators, Education, Retail, Tech)"
                 className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
               />
+              <datalist id="client-industries-list">
+                {CLIENT_INDUSTRIES.map((ind) => (
+                  <option key={ind} value={ind} />
+                ))}
+              </datalist>
               <input
                 type="url"
                 value={companyWebsite}

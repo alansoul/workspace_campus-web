@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
 import { workflowV2Service } from '../../services/workflowV2.service';
 import {
   formatMinorCurrency,
@@ -289,14 +290,14 @@ export function PublicMarketplaceView({
           onChange={(e) => setCategoryFilter(e.target.value)}
           disabled={activeTab === 'talent'}
           aria-label="Filter by category"
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200 disabled:opacity-50"
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-800 disabled:opacity-50"
         >
           <option value="">All categories</option>
-          <option value="Fullstack & Backend Engineering">Fullstack & Backend</option>
-          <option value="Mobile & Cross-Platform">Mobile & Flutter</option>
-          <option value="AI & Data Systems">AI & Data Systems</option>
-          <option value="UI/UX & Product Design">UI/UX & Design</option>
-          <option value="Cloud, DevOps & Security">Cloud & Security</option>
+          {UNIVERSAL_WORK_CATEGORIES.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
         </select>
 
         <select
