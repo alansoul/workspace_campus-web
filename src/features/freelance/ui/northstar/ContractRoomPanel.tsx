@@ -20,6 +20,7 @@ import {
   northstarService,
 } from '../../services/northstar.service';
 import { openRazorpayCheckout } from '../../services/gatewayCheckout';
+import { workflowV2Service } from '../../services/workflowV2.service';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import type {
   FinancialOverviewResponse,
@@ -505,6 +506,31 @@ export function ContractRoomPanel({
                           placeholder="Deliverable summary, PR link, or test evidence..."
                           className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                         />
+                        <label className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+                          <span>Attach file</span>
+                          <input
+                            type="file"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!f) return;
+                              setBusyId(ms.id);
+                              try {
+                                const uploaded = await workflowV2Service.uploadAttachment(f);
+                                setDeliverableNotes((prev) => ({
+                                  ...prev,
+                                  [ms.id]: `${prev[ms.id] ? `${prev[ms.id]} ` : ''}[${uploaded.fileName}](${uploaded.fileUrl})`,
+                                }));
+                                toast.success(`Attached ${uploaded.fileName}`);
+                              } catch (err) {
+                                toast.error(getApiErrorMessage(err, 'File upload failed.'));
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                          />
+                        </label>
                         <button
                           type="button"
                           disabled={busyId === ms.id}
@@ -516,6 +542,33 @@ export function ContractRoomPanel({
                       </div>
                     </div>
                   )}
+
+                {viewerRole === 'FREELANCER' && ms.status === 'SUBMITTED' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-800">
+                    <span>
+                      7-day anti-ghosting protection active: if client does not respond or dispute within 7 days, you can claim auto-approval.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busyId === ms.id}
+                      onClick={async () => {
+                        setBusyId(ms.id);
+                        try {
+                          await workflowV2Service.autoApproveMilestone(ms.id);
+                          toast.success('Milestone auto-approved!');
+                          await onRefresh();
+                        } catch (err) {
+                          toast.error(getApiErrorMessage(err, 'Auto-approve window not elapsed yet.'));
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="rounded-full border border-emerald-600 px-2.5 py-0.5 font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      Check Auto-Approve
+                    </button>
+                  </div>
+                )}
 
                 {viewerRole === 'CLIENT' &&
                   (ms.status === 'SUBMITTED' || ms.status === 'UNDER_REVIEW') && (

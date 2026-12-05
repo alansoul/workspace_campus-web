@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { workflowV2Service } from '../../services/workflowV2.service';
 import {
   formatMinorCurrency,
   getApiErrorMessage,
@@ -809,6 +810,28 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                       </div>
 
                       <div className="flex flex-wrap gap-2 shrink-0">
+                        {prop.freelancer?.id && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await workflowV2Service.startPreHireChat(
+                                  prop.freelancer!.id,
+                                );
+                                router.push(
+                                  `/chat?channel=${encodeURIComponent(res.channelId)}`,
+                                );
+                              } catch (err) {
+                                toast.error(
+                                  getApiErrorMessage(err, 'Could not open pre-hire chat.'),
+                                );
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" /> Message
+                          </button>
+                        )}
                         {prop.status !== 'SHORTLISTED' && prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
                           <button
                             type="button"

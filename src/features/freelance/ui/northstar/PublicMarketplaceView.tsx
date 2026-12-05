@@ -16,7 +16,9 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { workflowV2Service } from '../../services/workflowV2.service';
 import {
   formatMinorCurrency,
   getApiErrorMessage,
@@ -43,6 +45,7 @@ export function PublicMarketplaceView({
   onApplied,
   onSavedTalentChange,
 }: PublicMarketplaceViewProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'jobs' | 'talent'>(initialTab);
   const [search, setSearch] = useState('');
   const [skillFilter, setSkillFilter] = useState(() =>
@@ -545,6 +548,22 @@ export function PublicMarketplaceView({
                 >
                   View profile
                 </button>
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await workflowV2Service.startPreHireChat(person.userId);
+                        router.push(`/chat?channel=${encodeURIComponent(res.channelId)}`);
+                      } catch (err) {
+                        toast.error(getApiErrorMessage(err, 'Could not start pre-hire chat.'));
+                      }
+                    }}
+                    className="rounded-xl bg-[#14A800] hover:bg-[#108A00] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Message
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleToggleSaveTalent(person)}
