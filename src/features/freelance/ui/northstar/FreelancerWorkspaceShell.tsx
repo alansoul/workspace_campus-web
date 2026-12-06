@@ -118,6 +118,7 @@ export function FreelancerWorkspaceShell({
   const [proposals, setProposals] = useState<MarketplaceProposal[]>([]);
   const [savedJobs, setSavedJobs] = useState<Array<{ id: string; job: MarketplaceJob }>>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [financeError, setFinanceError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
   const [reviews, setReviews] = useState<ReviewLedgerResponse | null>(null);
   const [headline, setHeadline] = useState('');
@@ -201,15 +202,17 @@ export function FreelancerWorkspaceShell({
       }
     }
     try {
-      const [ctrs, props, saved, fin, prof, analyticsRes, reviewsRes] = await Promise.all([
+      const [ctrs, props, saved, finRes, prof, analyticsRes, reviewsRes] = await Promise.all([
         northstarService.listContracts().catch(() => []),
         northstarService.listMyProposals().catch(() => []),
         northstarService.listSavedJobs().catch(() => []),
-        northstarService.getFinancialOverview().catch(() => null),
+        northstarService.getFinancialOverviewSafe(),
         northstarService.getMyProfiles().catch(() => null),
         northstarService.getMyAnalytics().catch(() => null),
         northstarService.getMyReviews().catch(() => null),
       ]);
+      const fin = finRes.data;
+      setFinanceError(finRes.error);
       const fp = (prof?.freelancerProfile as Record<string, unknown> | null | undefined) ?? null;
       workspaceShellCache.set(cacheKey, {
         ts: Date.now(),
@@ -457,6 +460,11 @@ export function FreelancerWorkspaceShell({
             <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
               {contracts.filter((c) => c.status === 'ACTIVE').length}
             </p>
+            {contracts.length > 0 && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                {contracts.filter((c) => c.status === 'COMPLETED').length} completed · {contracts.length} total
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Proposals sent</p>
@@ -791,6 +799,7 @@ export function FreelancerWorkspaceShell({
             <BillingAndInvoicesPanel
               finance={finance}
               mode="FREELANCER"
+              error={financeError}
               onRefresh={() => loadWorkspace(true)}
             />
           </div>

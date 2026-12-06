@@ -374,6 +374,23 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText(/Net Specialist Settlement/i)).toBeInTheDocument();
   });
 
+  it('surfaces live ledger sync error banner with Retry Sync when BillingAndInvoicesPanel receives an error', () => {
+    const onRefresh = vi.fn();
+    render(
+      <BillingAndInvoicesPanel
+        finance={null}
+        mode="CLIENT"
+        error="504 Gateway Timeout"
+        onRefresh={onRefresh}
+      />,
+    );
+
+    expect(screen.getByText(/Live ledger sync encountered a connection issue/i)).toBeInTheDocument();
+    expect(screen.getByText(/504 Gateway Timeout/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Retry Sync/i }));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {
     const onSwitch = vi.fn();
     render(

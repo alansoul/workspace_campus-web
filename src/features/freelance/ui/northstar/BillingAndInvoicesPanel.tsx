@@ -26,6 +26,7 @@ interface BillingAndInvoicesPanelProps {
   finance: FinancialOverviewResponse | null;
   mode: 'CLIENT' | 'FREELANCER' | 'UNIFIED';
   escrowHeldMinor?: number;
+  error?: string | null;
   onRefresh?: () => void | Promise<void>;
 }
 
@@ -72,6 +73,7 @@ export function BillingAndInvoicesPanel({
   finance,
   mode,
   escrowHeldMinor = 0,
+  error = null,
   onRefresh,
 }: BillingAndInvoicesPanelProps) {
   const [selectedInvoice, setSelectedInvoice] = useState<FinancialInvoiceItem | null>(null);
@@ -133,8 +135,35 @@ export function BillingAndInvoicesPanel({
     URL.revokeObjectURL(url);
   };
 
+  const degradedSections = finance?.diagnostics?.degradedSections ?? [];
+
   return (
     <div className="space-y-5">
+      {(error || degradedSections.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              {error
+                ? 'Live ledger sync encountered a connection issue'
+                : `Partial ledger sync (${degradedSections.join(', ')})`}
+            </p>
+            <p className="text-amber-800">
+              {error ||
+                'Some ledger sub-queries returned a fallback. Click Retry Sync to refresh live escrow orders and GST invoices.'}
+            </p>
+          </div>
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={() => void onRefresh()}
+              className="rounded-full bg-amber-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-800 cursor-pointer"
+            >
+              Retry Sync
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Top KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 shadow-2xs">

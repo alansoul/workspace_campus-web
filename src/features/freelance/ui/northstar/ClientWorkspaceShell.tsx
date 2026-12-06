@@ -106,6 +106,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [jobProposals, setJobProposals] = useState<MarketplaceProposal[]>([]);
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [financeError, setFinanceError] = useState<string | null>(null);
   const [savedTalent, setSavedTalent] = useState<SavedTalentEntry[]>([]);
   const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
   const [reviews, setReviews] = useState<ReviewLedgerResponse | null>(null);
@@ -163,16 +164,18 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       }
     }
     try {
-      const [jobsRes, ctrs, fin, savedRes, analyticsRes, reviewsRes, profilesRes] =
+      const [jobsRes, ctrs, finRes, savedRes, analyticsRes, reviewsRes, profilesRes] =
         await Promise.all([
           northstarService.listJobs({ mine: true, limit: 30 }).catch(() => ({ items: [] as MarketplaceJob[] })),
           northstarService.listContracts().catch(() => []),
-          northstarService.getFinancialOverview().catch(() => null),
+          northstarService.getFinancialOverviewSafe(),
           northstarService.listSavedTalent().catch(() => []),
           northstarService.getMyAnalytics().catch(() => null),
           northstarService.getMyReviews().catch(() => null),
           northstarService.getMyProfiles().catch(() => null),
         ]);
+      const fin = finRes.data;
+      setFinanceError(finRes.error);
       const loadedJobs = jobsRes.items ?? [];
       const cp = (profilesRes?.clientProfile as Record<string, unknown> | null | undefined) ?? null;
       clientShellCache.set(cacheKey, {
@@ -429,6 +432,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             <p className="text-xl font-semibold mt-1 tabular-nums">
               {contracts.filter((c) => c.status === 'ACTIVE').length}
             </p>
+            {contracts.length > 0 && (
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                {contracts.filter((c) => c.status === 'COMPLETED').length} completed · {contracts.length} total
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
             <p className="text-xs text-slate-500">Applicants loaded</p>
@@ -1200,6 +1208,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <BillingAndInvoicesPanel
             finance={finance}
             mode="CLIENT"
+            error={financeError}
             onRefresh={() => loadClientData(true)}
           />
         )}

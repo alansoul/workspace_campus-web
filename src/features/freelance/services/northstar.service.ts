@@ -377,6 +377,28 @@ export const northstarService = {
     return data;
   },
 
+  async getFinancialOverviewSafe(): Promise<{
+    data: FinancialOverviewResponse | null;
+    error: string | null;
+  }> {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const data = await this.getFinancialOverview();
+        return { data, error: null };
+      } catch (err) {
+        lastError = err;
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      }
+    }
+    return {
+      data: null,
+      error: getApiErrorMessage(lastError, 'Could not sync ledger and GST invoices from server.'),
+    };
+  },
+
   async registerProviderAccount(payload: {
     provider: PaymentProviderType;
     externalAccountId: string;

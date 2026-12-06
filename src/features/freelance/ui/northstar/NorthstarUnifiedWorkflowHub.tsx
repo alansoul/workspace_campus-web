@@ -107,6 +107,7 @@ export function NorthstarUnifiedWorkflowHub() {
   const [scope, setScope] = useState<'GLOBAL' | 'CAMPUS_ONLY'>('GLOBAL');
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
   const [finance, setFinance] = useState<FinancialOverviewResponse | null>(null);
+  const [financeError, setFinanceError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [selectedContractId, setSelectedContractId] = useState<string>('');
@@ -130,12 +131,14 @@ export function NorthstarUnifiedWorkflowHub() {
       }
     }
     try {
-      const [ctrs, fin, notifs, analyticsRes] = await Promise.all([
+      const [ctrs, finRes, notifs, analyticsRes] = await Promise.all([
         northstarService.listContracts().catch(() => []),
-        northstarService.getFinancialOverview().catch(() => null),
+        northstarService.getFinancialOverviewSafe(),
         workflowV2Service.listNotifications().catch(() => ({ items: [], unreadCount: 0 })),
         northstarService.getMyAnalytics().catch(() => null),
       ]);
+      const fin = finRes.data;
+      setFinanceError(finRes.error);
       hubSummaryCache.set(userId, {
         ts: Date.now(),
         contracts: ctrs,
@@ -608,6 +611,7 @@ export function NorthstarUnifiedWorkflowHub() {
                 finance={finance}
                 mode="UNIFIED"
                 escrowHeldMinor={escrowHeldMinor}
+                error={financeError}
                 onRefresh={() => loadSummary(true)}
               />
             </div>
