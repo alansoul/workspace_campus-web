@@ -315,6 +315,9 @@ export interface FinancialOverviewResponse {
     kycStatus: string;
     isSandbox: boolean;
   }>;
+  diagnostics?: {
+    degradedSections: string[];
+  };
 }
 
 export interface SavedTalentEntry extends PublicTalentItem {
