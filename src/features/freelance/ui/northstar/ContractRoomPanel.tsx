@@ -96,6 +96,7 @@ export function ContractRoomPanel({
   const [timeMinutes, setTimeMinutes] = useState('60');
   const [timeNote, setTimeNote] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [reviewComment, setReviewComment] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeEvidence, setDisputeEvidence] = useState('');
@@ -514,11 +515,48 @@ export function ContractRoomPanel({
                     </div>
                   )}
 
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'FUNDED' ||
+                    ms.status === 'IN_PROGRESS' ||
+                    ms.status === 'REVISION_REQUESTED') && (
+                    <div
+                      className={`rounded-lg border px-3 py-2 text-xs ${
+                        ms.status === 'REVISION_REQUESTED'
+                          ? 'border-amber-200 bg-amber-50/70 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                          : 'border-slate-200 bg-white/80 text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300'
+                      }`}
+                    >
+                      {ms.status === 'FUNDED' &&
+                        'Escrow funded — waiting for the specialist to start work and submit a deliverable.'}
+                      {ms.status === 'IN_PROGRESS' &&
+                        'Specialist is working — Approve deliverable and Release Escrow buttons will appear here once work is submitted.'}
+                      {ms.status === 'REVISION_REQUESTED' &&
+                        'Revision requested — waiting for specialist to submit updated work. Once they submit, Approve deliverable will appear here.'}
+                    </div>
+                  )}
+
+                {viewerRole === 'FREELANCER' &&
+                  (ms.status === 'CREATED' ||
+                    ms.status === 'FUNDING_PENDING' ||
+                    ms.status === 'APPROVED') && (
+                    <div className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+                      {(ms.status === 'CREATED' || ms.status === 'FUNDING_PENDING') &&
+                        'Waiting for client to fund milestone escrow before work begins.'}
+                      {ms.status === 'APPROVED' &&
+                        'Deliverable approved by client — waiting for final escrow payout release to your Available Balance.'}
+                    </div>
+                  )}
+
                 {viewerRole === 'FREELANCER' &&
                   (ms.status === 'FUNDED' ||
                     ms.status === 'IN_PROGRESS' ||
                     ms.status === 'REVISION_REQUESTED') && (
                     <div className="space-y-2">
+                      {ms.status === 'REVISION_REQUESTED' && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                          Revision requested — upload your updated file or summary below and click Submit deliverable so the client can approve &amp; release escrow.
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         {ms.status === 'FUNDED' && (
                           <button
@@ -816,38 +854,119 @@ export function ContractRoomPanel({
           )}
 
           {/* Verified Review Box */}
-          <form onSubmit={handleSubmitReview} className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
-              <span>Verified Contract Review</span>
-              <select
-                value={reviewRating}
-                onChange={(e) => setReviewRating(Number(e.target.value))}
-                aria-label="Rating"
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs"
-              >
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} Stars
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Share verified delivery feedback..."
-                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
-              >
-                <Star className="w-3.5 h-3.5" /> Review
-              </button>
-            </div>
-          </form>
+          {(() => {
+            const expectedAuthorId =
+              viewerRole === 'CLIENT' ? contract.client?.id : contract.freelancer?.id;
+            const targetName =
+              viewerRole === 'CLIENT'
+                ? contract.freelancer?.fullName || 'specialist'
+                : contract.client?.fullName || 'client';
+            const myReview = (contract.reviews ?? []).find(
+              (r) =>
+                (r.authorId && r.authorId === expectedAuthorId) ||
+                r.author?.id === expectedAuthorId,
+            );
+            const canLeaveReview =
+              contract.status === 'COMPLETED' ||
+              contract.milestones.some(
+                (m) => m.status === 'APPROVED' || m.status === 'SETTLED',
+              );
+            const activeStar = hoverRating ?? reviewRating;
+
+            return (
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  <span>
+                    {myReview
+                      ? `Your verified rating for ${targetName}`
+                      : `Verified Contract Review (${targetName})`}
+                  </span>
+                  {myReview ? (
+                    <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-3.5 h-3.5 ${
+                            n <= myReview.rating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      ))}
+                      <span className="ml-1 text-slate-700 dark:text-slate-300">
+                        {myReview.rating}/5
+                      </span>
+                    </span>
+                  ) : (
+                    <div
+                      className="inline-flex items-center gap-1"
+                      role="group"
+                      aria-label="Star rating selector"
+                      onMouseLeave={() => setHoverRating(null)}
+                    >
+                      {[1, 2, 3, 4, 5].map((n) => {
+                        const filled = n <= activeStar;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            disabled={!canLeaveReview}
+                            onMouseEnter={() => canLeaveReview && setHoverRating(n)}
+                            onClick={() => setReviewRating(n)}
+                            aria-label={`Rate ${n} ${n === 1 ? 'star' : 'stars'}`}
+                            aria-pressed={reviewRating === n}
+                            className={`p-0.5 rounded transition-transform ${
+                              canLeaveReview
+                                ? 'cursor-pointer hover:scale-110'
+                                : 'cursor-not-allowed opacity-50'
+                            }`}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                filled
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-300 dark:text-slate-600'
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ml-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                        {reviewRating}/5
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {myReview ? (
+                  <p className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
+                    “{myReview.comment}”
+                  </p>
+                ) : !canLeaveReview ? (
+                  <p className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-[11px] text-slate-500">
+                    Verified 1–5★ review unlocks once at least one milestone is approved or settled.
+                  </p>
+                ) : (
+                  <form onSubmit={handleSubmitReview} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      placeholder={`Share verified feedback for ${targetName}...`}
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={reviewComment.trim().length < 5}
+                      className="inline-flex items-center gap-1 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-current" /> Publish Review
+                    </button>
+                  </form>
+                )}
+              </div>
+            );
+          })()}
 
           {(contract.timeEntries?.length ?? 0) > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
