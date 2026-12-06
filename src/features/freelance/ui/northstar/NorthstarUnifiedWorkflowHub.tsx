@@ -48,6 +48,8 @@ import { AgencyWorkspaceView } from './AgencyWorkspaceView';
 import { ServicesMarketplacePanel } from './ServicesMarketplacePanel';
 import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
 import { RoleAnalyticsPanel } from './RoleInsightsPanels';
+import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 type HubSection =
   | 'overview'
@@ -142,8 +144,8 @@ export function NorthstarUnifiedWorkflowHub() {
         unreadAlerts: notifs.unreadCount || 0,
       });
       setContracts(ctrs);
-      setFinance(fin);
-      setAnalytics(analyticsRes);
+      if (fin) setFinance(fin);
+      if (analyticsRes) setAnalytics(analyticsRes);
       setUnreadAlerts(notifs.unreadCount || 0);
       setSelectedContractId((prev) => prev || ctrs[0]?.id || '');
     } catch (err) {
@@ -157,6 +159,8 @@ export function NorthstarUnifiedWorkflowHub() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadSummary]);
+
+  useAutoRefresh(() => loadSummary(true), { enabled: Boolean(userId), intervalMs: 12_000 });
 
   const handleHubModeSwitch = async (mode: 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') => {
     setOptimisticMode(mode);
@@ -248,7 +252,6 @@ export function NorthstarUnifiedWorkflowHub() {
         .reduce((ms, m) => ms + (m.amountMinor || 0), 0),
     0,
   );
-  const withdrawnTotalMinor = finance?.balances?.withdrawnTotalMinor || 0;
 
   return (
     <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
@@ -483,7 +486,7 @@ export function NorthstarUnifiedWorkflowHub() {
                 currency={currency}
                 scope={scope}
                 universityId={user?.universityId}
-                onRefreshCounts={() => void loadSummary()}
+                onRefreshCounts={() => loadSummary(true)}
               />
             </div>
           )}
@@ -506,7 +509,7 @@ export function NorthstarUnifiedWorkflowHub() {
               currency={currency}
               scope={scope}
               universityId={user?.universityId}
-              onRefreshCounts={() => void loadSummary()}
+              onRefreshCounts={() => loadSummary(true)}
             />
           )}
 
@@ -545,7 +548,7 @@ export function NorthstarUnifiedWorkflowHub() {
                     activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
                   }
                   payments={finance?.payments || []}
-                  onRefresh={() => void loadSummary()}
+                  onRefresh={() => loadSummary(true)}
                 />
               ) : (
                 <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
@@ -584,34 +587,29 @@ export function NorthstarUnifiedWorkflowHub() {
           )}
 
           {section === 'wallet' && (
-            <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4">
-              <h2 className="text-xl font-semibold text-zinc-900">Financial Centre</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-xl border border-zinc-200 p-4">
-                  <p className="text-xs text-zinc-500">Available Balance</p>
-                  <p className="mt-1 text-2xl font-bold text-[#14A800] tabular-nums">
-                    {formatDisplayMoney(finance?.balances?.availableBalanceMinor || 0, currency)}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-zinc-900">
+                    Financial Centre, 10% Commission &amp; GST Invoices
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Real-time double-entry ledger balances, escrow holds, 10% platform commission receipts, and payout history.
                   </p>
                 </div>
-                <div className="rounded-xl border border-zinc-200 p-4">
-                  <p className="text-xs text-zinc-500">Protected Escrow Held</p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {formatDisplayMoney(escrowHeldMinor, currency)}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-zinc-200 p-4">
-                  <p className="text-xs text-zinc-500">Total Withdrawn</p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {formatDisplayMoney(withdrawnTotalMinor, currency)}
-                  </p>
-                </div>
+                <Link
+                  href="/workspace/withdrawals"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00]"
+                >
+                  Manage Payout Accounts &amp; Withdrawals →
+                </Link>
               </div>
-              <Link
-                href="/workspace/earnings"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00]"
-              >
-                Manage Payout Accounts & Withdrawals →
-              </Link>
+              <BillingAndInvoicesPanel
+                finance={finance}
+                mode="UNIFIED"
+                escrowHeldMinor={escrowHeldMinor}
+                onRefresh={() => loadSummary(true)}
+              />
             </div>
           )}
 

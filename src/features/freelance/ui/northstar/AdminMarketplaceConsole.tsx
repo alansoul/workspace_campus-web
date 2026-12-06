@@ -18,6 +18,7 @@ import {
   northstarService,
 } from '../../services/northstar.service';
 import type { PaymentProviderType } from '../../types/northstar.types';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 export function AdminMarketplaceConsole() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
@@ -52,6 +53,8 @@ export function AdminMarketplaceConsole() {
       mounted = false;
     };
   }, [loadGovernance]);
+
+  useAutoRefresh(loadGovernance, { enabled: true, intervalMs: 15_000 });
 
   const metrics = (overview?.metrics as Record<string, number> | undefined) ?? {};
   const pendingKyc =

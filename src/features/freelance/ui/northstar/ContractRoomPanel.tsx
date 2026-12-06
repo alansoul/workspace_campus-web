@@ -27,6 +27,8 @@ import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
+  MilestoneDeliverable,
+  MilestoneStatus,
   PaymentProviderType,
 } from '../../types/northstar.types';
 
@@ -109,6 +111,49 @@ export function ContractRoomPanel({
   >({});
   const [gatewayMode, setGatewayMode] = useState<'LIVE' | 'SANDBOX' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [optimisticSnapshot, setOptimisticSnapshot] = useState<{
+    baseRef: MarketplaceContract;
+    patched: MarketplaceContract;
+  } | null>(null);
+
+  const liveContract =
+    optimisticSnapshot && optimisticSnapshot.baseRef === contract
+      ? optimisticSnapshot.patched
+      : contract;
+
+  const updateLiveContract = (updater: (prev: MarketplaceContract) => MarketplaceContract) => {
+    setOptimisticSnapshot((curr) => {
+      const source = curr && curr.baseRef === contract ? curr.patched : contract;
+      return { baseRef: contract, patched: updater(source) };
+    });
+  };
+
+  const patchLocalMilestone = (
+    milestoneId: string,
+    status: MilestoneStatus,
+    extra?: { newDeliverable?: MilestoneDeliverable; feedback?: string },
+  ) => {
+    updateLiveContract((prev) => {
+      const updatedMilestones = prev.milestones.map((m) => {
+        if (m.id !== milestoneId) return m;
+        const existing = m.deliverables ?? [];
+        const nextDeliverables = extra?.newDeliverable
+          ? [extra.newDeliverable, ...existing]
+          : extra?.feedback !== undefined && existing[0]
+            ? [{ ...existing[0], reviewFeedback: extra.feedback, status: status === 'APPROVED' ? 'ACCEPTED' : 'REVISION_REQUESTED' }, ...existing.slice(1)]
+            : existing;
+        return { ...m, status, deliverables: nextDeliverables };
+      });
+      const allSettled =
+        updatedMilestones.length > 0 &&
+        updatedMilestones.every((m) => m.status === 'SETTLED');
+      return {
+        ...prev,
+        status: allSettled ? 'COMPLETED' : prev.status,
+        milestones: updatedMilestones,
+      };
+    });
+  };
 
   useEffect(() => {
     if (typeof northstarService.getGatewayStatus !== 'function') return;
@@ -201,6 +246,7 @@ export function ContractRoomPanel({
         delete next[milestoneId];
         return next;
       });
+      patchLocalMilestone(milestoneId, 'FUNDED');
       await onRefresh();
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, 'Sandbox capture verification failed.'));
@@ -220,6 +266,14 @@ export function ContractRoomPanel({
       await northstarService.submitDeliverable(milestoneId, notes);
       toast.success('Deliverable submitted for client review.');
       setDeliverableNotes((prev) => ({ ...prev, [milestoneId]: '' }));
+      patchLocalMilestone(milestoneId, 'SUBMITTED', {
+        newDeliverable: {
+          id: `temp-${Date.now()}`,
+          notes,
+          status: 'SUBMITTED',
+          createdAt: new Date().toISOString(),
+        },
+      });
       await onRefresh();
     } catch {
       toast.error('Could not submit deliverable.');
@@ -235,15 +289,21 @@ export function ContractRoomPanel({
   ) => {
     setBusyId(milestoneId);
     try {
+      const fb = revisionFeedback[milestoneId]?.trim();
       await northstarService.reviewDeliverable(milestoneId, {
         deliverableId,
         decision,
-        feedback: revisionFeedback[milestoneId],
+        feedback: fb,
       });
       toast.success(
         decision === 'APPROVE'
           ? 'Deliverable approved. Ready for escrow release.'
           : 'Revision requested.',
+      );
+      patchLocalMilestone(
+        milestoneId,
+        decision === 'APPROVE' ? 'APPROVED' : 'REVISION_REQUESTED',
+        fb ? { feedback: fb } : undefined,
       );
       await onRefresh();
     } catch {
@@ -258,6 +318,7 @@ export function ContractRoomPanel({
     try {
       await northstarService.releaseMilestoneEscrow(milestoneId);
       toast.success('Escrow released and ledger settled cleanly.');
+      patchLocalMilestone(milestoneId, 'SETTLED');
       await onRefresh();
     } catch {
       toast.error('Escrow release failed.');
@@ -301,11 +362,28 @@ export function ContractRoomPanel({
     e.preventDefault();
     if (reviewComment.trim().length < 5) return;
     try {
-      await northstarService.submitReview(contract.id, {
+      const comment = reviewComment.trim();
+      await northstarService.submitReview(liveContract.id, {
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment,
       });
       setReviewComment('');
+      const authorObj =
+        viewerRole === 'CLIENT' ? liveContract.client : liveContract.freelancer;
+      updateLiveContract((prev) => ({
+        ...prev,
+        reviews: [
+          {
+            id: `temp-rev-${Date.now()}`,
+            authorId: authorObj?.id,
+            rating: reviewRating,
+            comment,
+            createdAt: new Date().toISOString(),
+            author: { id: authorObj?.id || 'me', fullName: authorObj?.fullName || 'You' },
+          },
+          ...(prev.reviews ?? []),
+        ],
+      }));
       await onRefresh();
       toast.success('Verified review published.');
     } catch (err: unknown) {
@@ -345,7 +423,7 @@ export function ContractRoomPanel({
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-              {contract.status}
+              {liveContract.status}
             </span>
             {gatewayMode && (
               <span
@@ -359,38 +437,38 @@ export function ContractRoomPanel({
               </span>
             )}
             <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <span>{contract.contractType} · Client:</span>
+              <span>{liveContract.contractType} · Client:</span>
               <CircleAvatar
-                src={contract.client.avatarUrl}
-                name={contract.client.fullName}
+                src={liveContract.client.avatarUrl}
+                name={liveContract.client.fullName}
                 sizeClass="h-5 w-5 text-[9px]"
               />
               <span className="font-medium text-slate-700 dark:text-slate-200">
-                {contract.client.fullName}
+                {liveContract.client.fullName}
               </span>
               <span>· Specialist:</span>
               <CircleAvatar
-                src={contract.freelancer.avatarUrl}
-                name={contract.freelancer.fullName}
+                src={liveContract.freelancer.avatarUrl}
+                name={liveContract.freelancer.fullName}
                 sizeClass="h-5 w-5 text-[9px]"
               />
               <span className="font-medium text-slate-700 dark:text-slate-200">
-                {contract.freelancer.fullName}
+                {liveContract.freelancer.fullName}
               </span>
             </span>
           </div>
           <h3 className="text-lg font-semibold text-slate-900 dark:text-white truncate">
-            {contract.title}
+            {liveContract.title}
           </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums mr-2">
-            {formatMinorCurrency(contract.agreedPriceMinor, contract.currency)}
+            {formatMinorCurrency(liveContract.agreedPriceMinor, liveContract.currency)}
           </span>
-          {contract.chatChannelId && (
+          {liveContract.chatChannelId && (
             <Link
-              href={`/chat?channel=${encodeURIComponent(contract.chatChannelId)}`}
+              href={`/chat?channel=${encodeURIComponent(liveContract.chatChannelId)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <MessageSquare className="w-3.5 h-3.5" /> Contract chat
@@ -452,7 +530,7 @@ export function ContractRoomPanel({
           Milestones & Escrow Lifecycle
         </h4>
         <div className="space-y-3">
-          {contract.milestones.map((ms) => {
+          {liveContract.milestones.map((ms) => {
             const pendingOrder = resolvePendingOrder(ms.id);
             const latestDeliverable = ms.deliverables?.[0];
             return (
@@ -567,6 +645,7 @@ export function ContractRoomPanel({
                               try {
                                 await northstarService.startMilestone(ms.id);
                                 toast.success('Milestone marked IN_PROGRESS.');
+                                patchLocalMilestone(ms.id, 'IN_PROGRESS');
                                 await onRefresh();
                               } catch (err: unknown) {
                                 toast.error(getApiErrorMessage(err, 'Could not start milestone work.'));
@@ -774,7 +853,7 @@ export function ContractRoomPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
         <div className="space-y-3">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Delivery Tasks ({contract.tasks?.length ?? 0})
+            Delivery Tasks ({liveContract.tasks?.length ?? 0})
           </h4>
           <form onSubmit={handleAddTask} className="flex gap-2">
             <input
@@ -792,7 +871,7 @@ export function ContractRoomPanel({
             </button>
           </form>
           <div className="space-y-1.5">
-            {(contract.tasks ?? []).map((task) => (
+            {(liveContract.tasks ?? []).map((task) => (
               <div
                 key={task.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs"
@@ -804,7 +883,7 @@ export function ContractRoomPanel({
                   value={task.status}
                   onChange={async (e) => {
                     try {
-                      await northstarService.updateTaskStatus(contract.id, task.id, e.target.value);
+                      await northstarService.updateTaskStatus(liveContract.id, task.id, e.target.value);
                       await onRefresh();
                     } catch (err: unknown) {
                       toast.error(getApiErrorMessage(err, 'Could not update task status.'));
@@ -825,7 +904,7 @@ export function ContractRoomPanel({
 
         <div className="space-y-3">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Time Logs ({contract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0} mins)
+            Time Logs ({liveContract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0} mins)
           </h4>
           {viewerRole === 'FREELANCER' && (
             <form onSubmit={handleLogTime} className="flex flex-wrap gap-2">
@@ -856,19 +935,19 @@ export function ContractRoomPanel({
           {/* Verified Review Box */}
           {(() => {
             const expectedAuthorId =
-              viewerRole === 'CLIENT' ? contract.client?.id : contract.freelancer?.id;
+              viewerRole === 'CLIENT' ? liveContract.client?.id : liveContract.freelancer?.id;
             const targetName =
               viewerRole === 'CLIENT'
-                ? contract.freelancer?.fullName || 'specialist'
-                : contract.client?.fullName || 'client';
-            const myReview = (contract.reviews ?? []).find(
+                ? liveContract.freelancer?.fullName || 'specialist'
+                : liveContract.client?.fullName || 'client';
+            const myReview = (liveContract.reviews ?? []).find(
               (r) =>
                 (r.authorId && r.authorId === expectedAuthorId) ||
                 r.author?.id === expectedAuthorId,
             );
             const canLeaveReview =
-              contract.status === 'COMPLETED' ||
-              contract.milestones.some(
+              liveContract.status === 'COMPLETED' ||
+              liveContract.milestones.some(
                 (m) => m.status === 'APPROVED' || m.status === 'SETTLED',
               );
             const activeStar = hoverRating ?? reviewRating;
@@ -968,9 +1047,9 @@ export function ContractRoomPanel({
             );
           })()}
 
-          {(contract.timeEntries?.length ?? 0) > 0 && (
+          {(liveContract.timeEntries?.length ?? 0) > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
-              {contract.timeEntries?.slice(0, 3).map((entry) => (
+              {liveContract.timeEntries?.slice(0, 3).map((entry) => (
                 <div key={entry.id} className="flex justify-between gap-2">
                   <span className="truncate">{entry.note || 'Tracked session'}</span>
                   <span className="shrink-0 font-medium">{entry.durationMinutes}m</span>
@@ -979,9 +1058,9 @@ export function ContractRoomPanel({
             </div>
           )}
 
-          {(contract.reviews?.length ?? 0) > 0 && (
+          {(liveContract.reviews?.length ?? 0) > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-              {contract.reviews?.map((rev) => (
+              {liveContract.reviews?.map((rev) => (
                 <div key={rev.id} className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 px-2.5 py-1.5">
                   <span className="font-semibold">{rev.rating}★</span> by {rev.author?.fullName}: {rev.comment}
                 </div>
@@ -989,9 +1068,9 @@ export function ContractRoomPanel({
             </div>
           )}
 
-          {(contract.disputes?.length ?? 0) > 0 && (
+          {(liveContract.disputes?.length ?? 0) > 0 && (
             <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-              {contract.disputes?.map((d) => (
+              {liveContract.disputes?.map((d) => (
                 <div key={d.id} className="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 px-2.5 py-1.5 text-rose-700 dark:text-rose-300">
                   <span className="font-semibold">{d.status}:</span> {d.reason}
                 </div>

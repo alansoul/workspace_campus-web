@@ -31,6 +31,7 @@ import {
   type CustomOfferItem,
 } from '../../services/workflowV2.service';
 import { getApiErrorMessage } from '../../services/northstar.service';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const SERVICE_CATEGORIES = ['All', ...UNIVERSAL_WORK_CATEGORIES];
 
@@ -138,6 +139,8 @@ export function ServicesMarketplacePanel({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  useAutoRefresh(loadData, { enabled: true, intervalMs: 15_000 });
 
   const handleOpenService = (svc: ServiceListingItem) => {
     setActiveService(svc);

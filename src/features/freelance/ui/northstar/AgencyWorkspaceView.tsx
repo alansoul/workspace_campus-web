@@ -12,6 +12,7 @@ import {
 } from '../../services/northstar.service';
 import type { AgencyOrganization } from '../../types/northstar.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 export function AgencyWorkspaceView() {
   const router = useRouter();
@@ -51,6 +52,8 @@ export function AgencyWorkspaceView() {
       mounted = false;
     };
   }, [loadOrganizations]);
+
+  useAutoRefresh(loadOrganizations, { enabled: true, intervalMs: 15_000 });
 
   const handleCreateOrg = async (e: React.FormEvent) => {
     e.preventDefault();
