@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Bookmark,
   Check,
@@ -30,7 +30,7 @@ import {
   type ServiceOrderItem,
   type CustomOfferItem,
 } from '../../services/workflowV2.service';
-import { getApiErrorMessage } from '../../services/northstar.service';
+import { getApiErrorMessage, northstarService } from '../../services/northstar.service';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const SERVICE_CATEGORIES = ['All', ...UNIVERSAL_WORK_CATEGORIES];
@@ -42,6 +42,7 @@ interface ServicesMarketplacePanelProps {
   scope: 'GLOBAL' | 'CAMPUS_ONLY';
   universityId?: string | null;
   onRefreshCounts?: () => void;
+  onOpenContracts?: () => void;
 }
 
 export function ServicesMarketplacePanel({
@@ -51,6 +52,7 @@ export function ServicesMarketplacePanel({
   scope,
   universityId,
   onRefreshCounts,
+  onOpenContracts,
 }: ServicesMarketplacePanelProps) {
   const router = useRouter();
   const [services, setServices] = useState<ServiceListingItem[]>([]);
@@ -94,6 +96,11 @@ export function ServicesMarketplacePanel({
   const [offerDesc, setOfferDesc] = useState('');
   const [offerPrice, setOfferPrice] = useState('3500');
   const [offerDays, setOfferDays] = useState('5');
+  const [recentContacts, setRecentContacts] = useState<
+    Array<{ id: string; fullName: string; username?: string | null }>
+  >([]);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
 
   // Order delivery / requirements inline states
   const [deliveryNotes, setDeliveryNotes] = useState<Record<string, string>>({});
@@ -104,6 +111,7 @@ export function ServicesMarketplacePanel({
   const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    const reqId = ++loadSeqRef.current;
     setLoading(true);
     try {
       if (mode === 'explore' || mode === 'my-services') {
@@ -117,19 +125,56 @@ export function ServicesMarketplacePanel({
           }),
           workflowV2Service.listSavedServices().catch(() => []),
         ]);
+        if (reqId !== loadSeqRef.current) return;
         setServices(list);
         setSavedIds(new Set(saved.map((s) => s.id)));
       } else if (mode === 'orders') {
         const list = await workflowV2Service.listServiceOrders();
+        if (reqId !== loadSeqRef.current) return;
         setOrders(list);
       } else if (mode === 'offers') {
-        const list = await workflowV2Service.listCustomOffers();
+        const [list, ctrs, orderList] = await Promise.all([
+          workflowV2Service.listCustomOffers(),
+          typeof northstarService.listContracts === 'function'
+            ? northstarService.listContracts().catch(() => [])
+            : Promise.resolve([]),
+          typeof workflowV2Service.listServiceOrders === 'function'
+            ? workflowV2Service.listServiceOrders().catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        if (reqId !== loadSeqRef.current) return;
         setOffers(list);
+        const map = new Map<string, { id: string; fullName: string; username?: string | null }>();
+        for (const c of ctrs) {
+          for (const party of [c.client, c.freelancer]) {
+            if (party?.id && party.id !== currentUserId) {
+              map.set(party.id, {
+                id: party.id,
+                fullName: party.fullName,
+                username: party.username,
+              });
+            }
+          }
+        }
+        for (const o of orderList) {
+          for (const party of [o.buyer, o.seller]) {
+            if (party?.id && party.id !== currentUserId) {
+              if (!map.has(party.id)) {
+                map.set(party.id, { id: party.id, fullName: party.fullName });
+              }
+            }
+          }
+        }
+        setRecentContacts(Array.from(map.values()));
       }
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not load services data.'));
+      if (reqId === loadSeqRef.current) {
+        toast.error(getApiErrorMessage(err, 'Could not load services data.'));
+      }
     } finally {
-      setLoading(false);
+      if (reqId === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [mode, category, search, scope, currentUserId, universityId]);
 
@@ -472,7 +517,9 @@ export function ServicesMarketplacePanel({
                           </label>
                           <button
                             type="button"
+                            disabled={busyActionId === order.id}
                             onClick={async () => {
+                              setBusyActionId(order.id);
                               try {
                                 await workflowV2Service.deliverServiceOrder(order.id, {
                                   notes: deliveryNotes[order.id] || 'Completed as requested.',
@@ -480,13 +527,16 @@ export function ServicesMarketplacePanel({
                                 });
                                 toast.success('Delivery sent to client for review!');
                                 await loadData();
+                                onRefreshCounts?.();
                               } catch (err) {
                                 toast.error(getApiErrorMessage(err, 'Could not deliver order.'));
+                              } finally {
+                                setBusyActionId(null);
                               }
                             }}
-                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                           >
-                            Deliver Order
+                            {busyActionId === order.id ? 'Delivering...' : 'Deliver Order'}
                           </button>
                         </div>
                         {(deliveryFiles[order.id] || []).length > 0 && (
@@ -532,26 +582,44 @@ export function ServicesMarketplacePanel({
                         <div className="flex flex-wrap gap-2 pt-1">
                           <button
                             type="button"
+                            disabled={busyActionId === order.id}
                             onClick={async () => {
-                              await workflowV2Service.reviewServiceOrder(order.id, 'APPROVE');
-                              toast.success('Order approved & completed!');
-                              await loadData();
+                              setBusyActionId(order.id);
+                              try {
+                                await workflowV2Service.reviewServiceOrder(order.id, 'APPROVE');
+                                toast.success('Order approved & completed!');
+                                await loadData();
+                                onRefreshCounts?.();
+                              } catch (err) {
+                                toast.error(getApiErrorMessage(err, 'Could not approve delivery.'));
+                              } finally {
+                                setBusyActionId(null);
+                              }
                             }}
-                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                           >
-                            Approve Delivery
+                            {busyActionId === order.id ? 'Processing...' : 'Approve Delivery'}
                           </button>
                           <button
                             type="button"
+                            disabled={busyActionId === order.id}
                             onClick={async () => {
-                              await workflowV2Service.reviewServiceOrder(
-                                order.id,
-                                'REQUEST_REVISION',
-                              );
-                              toast.success('Revision requested.');
-                              await loadData();
+                              setBusyActionId(order.id);
+                              try {
+                                await workflowV2Service.reviewServiceOrder(
+                                  order.id,
+                                  'REQUEST_REVISION',
+                                );
+                                toast.success('Revision requested.');
+                                await loadData();
+                                onRefreshCounts?.();
+                              } catch (err) {
+                                toast.error(getApiErrorMessage(err, 'Could not request revision.'));
+                              } finally {
+                                setBusyActionId(null);
+                              }
                             }}
-                            className="rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                            className="rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
                           >
                             Request Revision
                           </button>
@@ -594,6 +662,7 @@ export function ServicesMarketplacePanel({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              setBusyActionId('create-offer');
               try {
                 await workflowV2Service.createCustomOffer({
                   recipientId: offerRecipientId.trim(),
@@ -608,18 +677,48 @@ export function ServicesMarketplacePanel({
                 setOfferTitle('');
                 setOfferDesc('');
                 await loadData();
+                onRefreshCounts?.();
               } catch (err) {
                 toast.error(getApiErrorMessage(err, 'Could not send custom offer.'));
+              } finally {
+                setBusyActionId(null);
               }
             }}
             className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3"
           >
+            {recentContacts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-zinc-500">
+                  Quick-select client:
+                </span>
+                {recentContacts.map((contact) => {
+                  const selected =
+                    offerRecipientId.trim() === contact.id ||
+                    (contact.username && offerRecipientId.trim() === `@${contact.username}`);
+                  return (
+                    <button
+                      key={contact.id}
+                      type="button"
+                      onClick={() => setOfferRecipientId(contact.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? 'bg-[#14A800] text-white'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-[#14A800]'
+                      }`}
+                    >
+                      {contact.fullName}
+                      {contact.username ? ` (@${contact.username})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 required
                 value={offerRecipientId}
                 onChange={(e) => setOfferRecipientId(e.target.value)}
-                placeholder="Client User ID"
+                placeholder="Client @username, email, name, or User ID"
                 className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
               />
               <input
@@ -656,9 +755,10 @@ export function ServicesMarketplacePanel({
             />
             <button
               type="submit"
-              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+              disabled={busyActionId === 'create-offer'}
+              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
             >
-              Send Offer
+              {busyActionId === 'create-offer' ? 'Sending...' : 'Send Offer'}
             </button>
           </form>
         )}
@@ -686,6 +786,11 @@ export function ServicesMarketplacePanel({
                       <h3 className="mt-1.5 text-base font-semibold text-zinc-900">
                         {offer.title}
                       </h3>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        {isRecipient
+                          ? `From: ${offer.sender?.fullName || 'Specialist'}`
+                          : `To: ${offer.recipient?.fullName || 'Client'}`}
+                      </p>
                     </div>
                     <p className="text-lg font-semibold text-zinc-900 tabular-nums">
                       {formatDisplayMoney(offer.priceMinor, currency)}
@@ -699,27 +804,54 @@ export function ServicesMarketplacePanel({
                     <div className="flex gap-2 pt-1">
                       <button
                         type="button"
+                        disabled={busyActionId === offer.id}
                         onClick={async () => {
-                          await workflowV2Service.respondCustomOffer(offer.id, 'ACCEPT');
-                          toast.success('Offer accepted! Contract room created.');
-                          await loadData();
+                          setBusyActionId(offer.id);
+                          try {
+                            await workflowV2Service.respondCustomOffer(offer.id, 'ACCEPT');
+                            toast.success('Offer accepted! Contract room created.');
+                            await loadData();
+                            onRefreshCounts?.();
+                          } catch (err) {
+                            toast.error(getApiErrorMessage(err, 'Could not accept offer.'));
+                          } finally {
+                            setBusyActionId(null);
+                          }
                         }}
-                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                       >
-                        Accept & Open Contract
+                        {busyActionId === offer.id ? 'Accepting...' : 'Accept & Open Contract'}
                       </button>
                       <button
                         type="button"
+                        disabled={busyActionId === offer.id}
                         onClick={async () => {
-                          await workflowV2Service.respondCustomOffer(offer.id, 'DECLINE');
-                          toast.success('Offer declined.');
-                          await loadData();
+                          setBusyActionId(offer.id);
+                          try {
+                            await workflowV2Service.respondCustomOffer(offer.id, 'DECLINE');
+                            toast.success('Offer declined.');
+                            await loadData();
+                            onRefreshCounts?.();
+                          } catch (err) {
+                            toast.error(getApiErrorMessage(err, 'Could not decline offer.'));
+                          } finally {
+                            setBusyActionId(null);
+                          }
                         }}
-                        className="rounded-full border border-zinc-300 px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                        className="rounded-full border border-zinc-300 px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
                       >
                         Decline
                       </button>
                     </div>
+                  )}
+                  {offer.status === 'ACCEPTED' && onOpenContracts && (
+                    <button
+                      type="button"
+                      onClick={onOpenContracts}
+                      className="rounded-full border border-[#14A800]/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-emerald-100 cursor-pointer"
+                    >
+                      Open Contract Room →
+                    </button>
                   )}
                 </div>
               );

@@ -58,6 +58,17 @@ vi.mock('../../src/features/freelance/services/northstar.service', async (import
       unsaveJob: vi.fn().mockResolvedValue(undefined),
       listSavedJobs: vi.fn().mockResolvedValue([]),
       listMyProposals: vi.fn().mockResolvedValue([{ id: 'prop-existing', jobId: 'job-live-1', status: 'SUBMITTED' }]),
+      getGatewayStatus: vi.fn().mockResolvedValue({ razorpay: { mode: 'SANDBOX' }, cashfree: { mode: 'SANDBOX' } }),
+      createFundingOrder: vi.fn().mockResolvedValue({
+        payment: {
+          id: 'pay-mock-1',
+          provider: 'RAZORPAY_ROUTE',
+          providerOrderId: 'order_rzp_mock_99',
+          isSandbox: true,
+        },
+      }),
+      verifySandboxPayment: vi.fn().mockResolvedValue({ status: 'CAPTURED' }),
+      listContracts: vi.fn().mockResolvedValue([]),
     },
   };
 });
@@ -567,5 +578,66 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(savedBtn.className).toContain('bg-[#EDF8EB]');
 
     expect(await screen.findByText(/Proposal sent/i)).toBeInTheDocument();
+  });
+
+  it('keeps milestone FUNDED across stale parent prop rerenders after Confirm Sandbox Capture', async () => {
+    const baseContract = {
+      id: 'ctr-sync-1',
+      title: 'Sync Escrow Test',
+      contractType: 'MILESTONE' as const,
+      agreedPriceMinor: 149900,
+      commissionBps: 1000,
+      currency: 'INR',
+      status: 'ACTIVE',
+      createdAt: '2026-12-06T10:00:00.000Z',
+      client: { id: 'c1', fullName: 'Rohan Bhandari', username: 'rohan' },
+      freelancer: { id: 'f1', fullName: 'Alan Soul', username: 'alan' },
+      milestones: [
+        {
+          id: 'ms-sync-1',
+          title: 'Primary Delivery',
+          amountMinor: 149900,
+          currency: 'INR',
+          sequenceOrder: 1,
+          revisionCount: 0,
+          status: 'CREATED' as const,
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        contract={baseContract}
+        onRefresh={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Fund via Razorpay Route/i }));
+    const captureBtn = await screen.findByRole('button', {
+      name: /Confirm Sandbox Capture \(order_rzp_mock_99\)/i,
+    });
+    expect(screen.getByText('FUNDING_PENDING')).toBeInTheDocument();
+
+    fireEvent.click(captureBtn);
+    expect(await screen.findByText('FUNDED')).toBeInTheDocument();
+
+    // Simulate an older concurrent refresh resolving with FUNDING_PENDING after verify succeeded
+    rerender(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        contract={{
+          ...baseContract,
+          milestones: [{ ...baseContract.milestones[0], status: 'FUNDING_PENDING' }],
+        }}
+        onRefresh={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('FUNDED')).toBeInTheDocument();
+    expect(screen.queryByText('FUNDING_PENDING')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Confirm Sandbox Capture/i }),
+    ).not.toBeInTheDocument();
   });
 });
