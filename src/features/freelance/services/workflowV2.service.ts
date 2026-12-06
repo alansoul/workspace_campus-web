@@ -69,6 +69,7 @@ export interface ServiceListingItem {
   deliveryDays: number;
   orderCount: number;
   ratingAvg: number;
+  reviewCount?: number;
   packages: ServicePackageItem[];
   addons: ServiceAddonItem[];
   requirements: ServiceRequirementItem[];

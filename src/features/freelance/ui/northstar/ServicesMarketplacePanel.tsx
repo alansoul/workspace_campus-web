@@ -61,6 +61,7 @@ export function ServicesMarketplacePanel({
   // Filters
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
 
   // Service Detail & 3-Tier Package Order Modal
   const [activeService, setActiveService] = useState<ServiceListingItem | null>(null);
@@ -767,9 +768,12 @@ export function ServicesMarketplacePanel({
             <button
               key={cat}
               type="button"
-              onClick={() => setCategory(cat)}
+              onClick={() => {
+                setShowSavedOnly(false);
+                setCategory(cat);
+              }}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                category === cat
+                !showSavedOnly && category === cat
                   ? 'bg-zinc-900 text-white'
                   : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
               }`}
@@ -777,6 +781,18 @@ export function ServicesMarketplacePanel({
               {cat}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowSavedOnly((prev) => !prev)}
+            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+              showSavedOnly
+                ? 'bg-[#14A800] text-white'
+                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+            }`}
+          >
+            <Bookmark className={`h-3 w-3 ${showSavedOnly ? 'fill-current' : ''}`} />
+            Saved ({savedIds.size})
+          </button>
         </div>
       </div>
 
@@ -784,28 +800,32 @@ export function ServicesMarketplacePanel({
         <div className="flex items-center justify-center py-16 text-sm text-zinc-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading services...
         </div>
-      ) : services.length === 0 ? (
+      ) : (showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center space-y-3">
           <Sparkles className="mx-auto h-8 w-8 text-[#14A800]" />
           <div>
             <p className="text-base font-semibold text-zinc-900">
-              No services published in this category yet
+              {showSavedOnly ? 'No saved services yet' : 'No services published in this category yet'}
             </p>
             <p className="mt-1 text-sm text-zinc-500">
-              Be the first specialist to publish a 3-tier service listing with instant package checkout.
+              {showSavedOnly
+                ? 'Click the bookmark icon on any service card to save it here.'
+                : 'Be the first specialist to publish a 3-tier service listing with instant package checkout.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
-          >
-            Publish First Service
-          </button>
+          {!showSavedOnly && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+            >
+              Publish First Service
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {services.map((svc) => (
+          {(showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).map((svc) => (
             <article
               key={svc.id}
               className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md"
@@ -832,14 +852,15 @@ export function ServicesMarketplacePanel({
                 <button
                   type="button"
                   onClick={() => void handleToggleSave(svc.id)}
-                  aria-label="Save service"
-                  className={`absolute right-3 top-3 rounded-full p-2 shadow-xs backdrop-blur-xs cursor-pointer ${
+                  aria-label={savedIds.has(svc.id) ? `Unsave ${svc.title}` : `Save ${svc.title}`}
+                  aria-pressed={savedIds.has(svc.id)}
+                  className={`absolute right-3 top-3 rounded-full p-2 shadow-xs backdrop-blur-xs cursor-pointer transition-colors ${
                     savedIds.has(svc.id)
                       ? 'bg-[#14A800] text-white'
                       : 'bg-white/90 text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
-                  <Bookmark className="h-3.5 w-3.5" />
+                  <Bookmark className={`h-3.5 w-3.5 ${savedIds.has(svc.id) ? 'fill-current' : ''}`} />
                 </button>
               </div>
 
@@ -861,10 +882,20 @@ export function ServicesMarketplacePanel({
                         : 'Verified Marketplace Seller'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-800">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    {Number(svc.ratingAvg || 5).toFixed(1)}
-                  </span>
+                  {(svc.reviewCount ?? 0) > 0 && Number(svc.ratingAvg) > 0 ? (
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-800">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {Number(svc.ratingAvg).toFixed(1)}
+                      <span className="text-[11px] font-normal text-zinc-500">
+                        ({svc.reviewCount})
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                      <Star className="h-3 w-3 text-zinc-400" />
+                      New
+                    </span>
+                  )}
                 </div>
 
                 <h3

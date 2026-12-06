@@ -182,8 +182,11 @@ export interface MarketplaceContract {
   }>;
   reviews?: Array<{
     id: string;
+    authorId?: string;
+    targetUserId?: string;
     rating: number;
     comment: string;
+    createdAt?: string;
     author: { id: string; fullName: string };
   }>;
 }

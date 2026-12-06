@@ -666,7 +666,10 @@ export function PublicMarketplaceView({
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  {person.completedJobs} completed · {person.averageRating.toFixed(1)} ★
+                  {person.completedJobs} completed ·{' '}
+                  {person.averageRating > 0
+                    ? `${person.averageRating.toFixed(1)} ★`
+                    : 'New'}
                 </span>
               </div>
               {person.user.university && (
@@ -706,11 +709,15 @@ export function PublicMarketplaceView({
                   aria-pressed={savedTalentIds.has(person.userId)}
                   className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                     savedTalentIds.has(person.userId)
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                      ? 'border-[#14A800] bg-[#EDF8EB] text-[#0F6E00]'
                       : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <Bookmark className="w-3.5 h-3.5" />
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${
+                      savedTalentIds.has(person.userId) ? 'fill-[#14A800] text-[#14A800]' : ''
+                    }`}
+                  />
                   {savedTalentIds.has(person.userId) ? 'Saved' : 'Save'}
                 </button>
               </div>

@@ -227,6 +227,80 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText(/Please boost caption font size by 15%\./i)).toBeInTheDocument();
   });
 
+  it('shows revision waiting guidance to client and interactive 5-star review controls once milestone settles', () => {
+    const { rerender } = render(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        onRefresh={vi.fn()}
+        contract={{
+          id: 'ctr-rev-wait',
+          title: 'Campus Fest Promo Reel',
+          contractType: 'MILESTONE',
+          agreedPriceMinor: 300000,
+          commissionBps: 1000,
+          currency: 'INR',
+          status: 'ACTIVE',
+          createdAt: '2026-12-06T00:00:00.000Z',
+          client: { id: 'c1', fullName: 'Rohan Bhandari', username: 'rohan' },
+          freelancer: { id: 'f1', fullName: 'Alan Soul', username: 'alan' },
+          milestones: [
+            {
+              id: 'ms-rev-1',
+              title: 'Primary Delivery',
+              amountMinor: 300000,
+              currency: 'INR',
+              sequenceOrder: 1,
+              revisionCount: 1,
+              status: 'REVISION_REQUESTED',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Revision requested — waiting for specialist to submit updated work/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Verified 1–5★ review unlocks once at least one milestone is approved or settled/i),
+    ).toBeInTheDocument();
+
+    rerender(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        onRefresh={vi.fn()}
+        contract={{
+          id: 'ctr-rev-wait',
+          title: 'Campus Fest Promo Reel',
+          contractType: 'MILESTONE',
+          agreedPriceMinor: 300000,
+          commissionBps: 1000,
+          currency: 'INR',
+          status: 'COMPLETED',
+          createdAt: '2026-12-06T00:00:00.000Z',
+          client: { id: 'c1', fullName: 'Rohan Bhandari', username: 'rohan' },
+          freelancer: { id: 'f1', fullName: 'Alan Soul', username: 'alan' },
+          milestones: [
+            {
+              id: 'ms-rev-1',
+              title: 'Primary Delivery',
+              amountMinor: 300000,
+              currency: 'INR',
+              sequenceOrder: 1,
+              revisionCount: 1,
+              status: 'SETTLED',
+            },
+          ],
+        }}
+      />,
+    );
+
+    const fourStarBtn = screen.getByRole('button', { name: 'Rate 4 stars' });
+    fireEvent.click(fourStarBtn);
+    expect(fourStarBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Publish Review/i })).toBeInTheDocument();
+  });
+
   it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {
     const onSwitch = vi.fn();
     render(
