@@ -25,6 +25,7 @@ import type {
 interface BillingAndInvoicesPanelProps {
   finance: FinancialOverviewResponse | null;
   mode: 'CLIENT' | 'FREELANCER' | 'UNIFIED';
+  view?: 'full' | 'earnings' | 'transactions' | 'payouts';
   escrowHeldMinor?: number;
   error?: string | null;
   onRefresh?: () => void | Promise<void>;
@@ -72,10 +73,16 @@ function computeTotals(finance: FinancialOverviewResponse | null) {
 export function BillingAndInvoicesPanel({
   finance,
   mode,
+  view = 'full',
   escrowHeldMinor = 0,
   error = null,
   onRefresh,
 }: BillingAndInvoicesPanelProps) {
+  const showKpis = view === 'full' || view === 'earnings';
+  const showSplit = view === 'full' || view === 'earnings';
+  const showInvoices = view === 'full' || view === 'transactions';
+  const showPayments = view === 'full' || view === 'transactions';
+  const showPayouts = view === 'full' || view === 'payouts';
   const [selectedInvoice, setSelectedInvoice] = useState<FinancialInvoiceItem | null>(null);
   const { invoices, payments, payouts, grossSettled, feeTotal, netSettled, escrowCaptured } =
     computeTotals(finance);
@@ -165,6 +172,7 @@ export function BillingAndInvoicesPanel({
       )}
 
       {/* Top KPI Strip */}
+      {showKpis && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs text-slate-500">
@@ -224,8 +232,10 @@ export function BillingAndInvoicesPanel({
           </p>
         </div>
       </div>
+      )}
 
       {/* Transparent 90 / 10 Commission Split Bar */}
+      {showSplit && (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -293,14 +303,38 @@ export function BillingAndInvoicesPanel({
           </span>
         </div>
       </div>
+      )}
 
       {/* GST Tax Invoices Ledger */}
+      {showInvoices && (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            GST Tax Invoices ({invoices.length})
-          </h3>
-          <span className="text-[11px] text-slate-500">Double-entry ledger verified</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              GST Tax Invoices ({invoices.length})
+            </h3>
+            <span className="text-[11px] text-slate-500">Double-entry ledger verified</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!showSplit && onRefresh && (
+              <button
+                type="button"
+                onClick={() => void onRefresh()}
+                className="rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#14A800] cursor-pointer"
+              >
+                Sync ledger
+              </button>
+            )}
+            {!showSplit && invoices.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </button>
+            )}
+          </div>
         </div>
 
         {invoices.length === 0 ? (
@@ -371,9 +405,12 @@ export function BillingAndInvoicesPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* Escrow Payment Orders + Payout Ledger Side-by-Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {(showPayments || showPayouts) && (
+      <div className={`grid grid-cols-1 ${showPayments && showPayouts ? 'lg:grid-cols-2' : ''} gap-4`}>
+        {showPayments && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Escrow Payment Orders ({payments.length})
@@ -413,7 +450,9 @@ export function BillingAndInvoicesPanel({
             </div>
           )}
         </div>
+        )}
 
+        {showPayouts && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Bank &amp; UPI Payout Withdrawals ({payouts.length})
@@ -463,7 +502,9 @@ export function BillingAndInvoicesPanel({
             </div>
           )}
         </div>
+        )}
       </div>
+      )}
 
       {/* Printable GST Tax Invoice Modal */}
       {selectedInvoice && (

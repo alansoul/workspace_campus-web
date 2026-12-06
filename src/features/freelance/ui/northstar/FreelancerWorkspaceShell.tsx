@@ -148,6 +148,8 @@ export function FreelancerWorkspaceShell({
   const [withdrawRupees, setWithdrawRupees] = useState('500');
   const [isLoading, setIsLoading] = useState(true);
   const [pendingMode, setPendingMode] = useState<'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN' | null>(null);
+  const [contractFilter, setContractFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
+  const [milestoneFilter, setMilestoneFilter] = useState<string>('ALL');
 
   const applyFreelancerProfile = useCallback((fp?: Record<string, unknown> | null) => {
     if (!fp) return;
@@ -474,8 +476,30 @@ export function FreelancerWorkspaceShell({
           </div>
         </div>
 
-        {(section === 'find-work' || section === 'search') && (
+        {section === 'find-work' && (
           <PublicMarketplaceView initialTab="jobs" isAuthenticated onApplied={() => loadWorkspace(true)} />
+        )}
+
+        {section === 'search' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Advanced Opportunity Search &amp; Filters
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Combine skill keywords, category filters, experience levels, and Global vs Campus scope.
+                </p>
+              </div>
+              <Link
+                href="/workspace/saved-jobs"
+                className="rounded-full border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+              >
+                Saved briefs ({savedJobs.length})
+              </Link>
+            </div>
+            <PublicMarketplaceView initialTab="jobs" isAuthenticated onApplied={() => loadWorkspace(true)} />
+          </div>
         )}
 
         {section === 'saved-jobs' && (
@@ -523,11 +547,19 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
-        {(section === 'proposals' || section === 'invitations') && (
+        {section === 'proposals' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              {section === 'invitations' ? 'Client invitations & shortlisted pitches' : 'My proposals'}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                My submitted proposals ({proposals.length})
+              </h2>
+              <Link
+                href="/workspace/find-work"
+                className="text-xs font-semibold text-[#14A800] hover:underline"
+              >
+                Find more work →
+              </Link>
+            </div>
             {proposals.length === 0 ? (
               <p className="text-sm text-slate-500">No proposals submitted yet.</p>
             ) : (
@@ -561,7 +593,7 @@ export function FreelancerWorkspaceShell({
                             try {
                               await northstarService.updateProposalStatus(p.id, 'WITHDRAWN');
                               toast.success('Proposal withdrawn.');
-                              await loadWorkspace();
+                              await loadWorkspace(true);
                             } catch (err: unknown) {
                               toast.error(
                                 getApiErrorMessage(err, 'Could not withdraw proposal.'),
@@ -581,40 +613,363 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
-        {(section === 'overview' || section === 'contracts' || section === 'milestones') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                {section === 'milestones'
-                  ? `Escrow milestones & deliverables (${contracts.length} contracts)`
-                  : `Active contracts & execution rooms (${contracts.length})`}
-              </h2>
-              <Link
-                href="/workspace/find-work"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
-              >
-                Browse open projects
-              </Link>
-            </div>
-            {isLoading ? (
-              <div className="h-40 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
-            ) : contracts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
-                Accepted proposals create milestone-backed contracts and dedicated project chat rooms automatically.
+        {section === 'invitations' && (() => {
+          const shortlisted = proposals.filter((p) =>
+            ['VIEWED', 'SHORTLISTED', 'ACCEPTED'].includes(p.status),
+          );
+          return (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Shortlisted Pitches &amp; Client Invitations ({shortlisted.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Proposals actively viewed, shortlisted, or accepted by hiring clients.
+                </p>
               </div>
-            ) : (
-              contracts.map((ctr) => (
-                <ContractRoomPanel
-                  key={ctr.id}
-                  contract={ctr}
-                  viewerRole="FREELANCER"
-                  payments={finance?.payments}
-                  onRefresh={() => loadWorkspace(true)}
-                />
-              ))
-            )}
+              {shortlisted.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+                  No client shortlists or direct invitations yet. Apply to open projects or publish services in Northstar Workflow to get invited.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {shortlisted.map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-white dark:bg-[#0E1525] p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {p.job?.title || 'Shortlisted Opportunity'}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Agreed bid:{' '}
+                          {formatMinorCurrency(
+                            p.bidAmountMinor ?? p.bidAmount * 100,
+                            p.job?.currency || 'INR',
+                          )}{' '}
+                          · {p.deliveryDays} days
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-semibold">
+                          {p.status}
+                        </span>
+                        {p.status === 'ACCEPTED' && (
+                          <Link
+                            href="/workspace/contracts"
+                            className="rounded-full bg-[#14A800] px-3 py-1 text-xs font-semibold text-white hover:bg-[#108A00]"
+                          >
+                            Open contract →
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {section === 'overview' && (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Freelancer Workspace Overview
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Quick summary of your contracts, milestones, proposals, and verified GST payouts.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/workspace/find-work"
+                  className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white"
+                >
+                  Find Work
+                </Link>
+                <Link
+                  href="/workspace/contracts"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                >
+                  Contracts ({contracts.length})
+                </Link>
+                <Link
+                  href="/workspace/withdrawals"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                >
+                  Withdraw ({formatMinorCurrency(availableMinor, finance?.balances?.currency)})
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Recent Contracts ({contracts.length})
+                  </h3>
+                  <Link href="/workspace/contracts" className="text-xs font-semibold text-[#14A800] hover:underline">
+                    View all →
+                  </Link>
+                </div>
+                {contracts.length === 0 ? (
+                  <p className="text-xs text-slate-500">No contracts yet. Submit proposals on open jobs to start.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {contracts.slice(0, 4).map((ctr) => (
+                      <Link
+                        key={ctr.id}
+                        href="/workspace/contracts"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3 hover:border-[#14A800]/40 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            {ctr.title}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            Client: {ctr.client?.fullName || 'Client'} · {ctr.milestones.length} milestone{ctr.milestones.length === 1 ? '' : 's'}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-bold tabular-nums">
+                            {formatMinorCurrency(ctr.agreedPriceMinor, ctr.currency)}
+                          </p>
+                          <span className="text-[10px] font-semibold text-slate-500">{ctr.status}</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Milestone Schedule Snapshot
+                  </h3>
+                  <Link href="/workspace/milestones" className="text-xs font-semibold text-[#14A800] hover:underline">
+                    Track milestones →
+                  </Link>
+                </div>
+                {contracts.flatMap((c) => c.milestones).length === 0 ? (
+                  <p className="text-xs text-slate-500">No milestones scheduled yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {contracts
+                      .flatMap((c) => c.milestones.map((m) => ({ contractTitle: c.title, m })))
+                      .slice(0, 4)
+                      .map(({ contractTitle, m }) => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-white truncate">{m.title}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{contractTitle}</p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-bold tabular-nums">{formatMinorCurrency(m.amountMinor, m.currency)}</p>
+                            <span className="text-[10px] font-semibold text-[#0F6E00]">{m.status}</span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
+
+        {section === 'contracts' && (() => {
+          const filteredContracts = contracts.filter((c) =>
+            contractFilter === 'ALL' ? true : c.status === contractFilter,
+          );
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    Contracts &amp; Execution Rooms ({filteredContracts.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Manage deliverables, private contract chat, sprint tasks, time logs, and verified reviews.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(['ALL', 'ACTIVE', 'COMPLETED'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setContractFilter(tab)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                        contractFilter === tab
+                          ? 'bg-[#14A800] text-white'
+                          : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {tab === 'ALL'
+                        ? `All (${contracts.length})`
+                        : tab === 'ACTIVE'
+                          ? `Active (${contracts.filter((c) => c.status === 'ACTIVE').length})`
+                          : `Completed (${contracts.filter((c) => c.status === 'COMPLETED').length})`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {isLoading ? (
+                <div className="h-40 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
+              ) : filteredContracts.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+                  {contracts.length === 0
+                    ? 'Accepted proposals create milestone-backed contracts and dedicated project chat rooms automatically.'
+                    : `No ${contractFilter.toLowerCase()} contracts found.`}
+                </div>
+              ) : (
+                filteredContracts.map((ctr) => (
+                  <ContractRoomPanel
+                    key={ctr.id}
+                    contract={ctr}
+                    viewerRole="FREELANCER"
+                    payments={finance?.payments}
+                    onRefresh={() => loadWorkspace(true)}
+                  />
+                ))
+              )}
+            </div>
+          );
+        })()}
+
+        {section === 'milestones' && (() => {
+          const allMilestones = contracts.flatMap((c) =>
+            c.milestones.map((m) => ({ contract: c, milestone: m })),
+          );
+          const filteredMilestones = allMilestones.filter(({ milestone }) =>
+            milestoneFilter === 'ALL' ? true : milestone.status === milestoneFilter,
+          );
+          const stages = ['CREATED', 'FUNDED', 'IN_PROGRESS', 'SUBMITTED', 'APPROVED', 'SETTLED'];
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    Milestone Escrow &amp; Deliverable Tracker ({filteredMilestones.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Track every milestone across all contracts by escrow stage, deliverables, and settlement status.
+                  </p>
+                </div>
+                <Link
+                  href="/workspace/contracts"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                >
+                  Open full contract rooms →
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {['ALL', 'CREATED', 'FUNDED', 'IN_PROGRESS', 'SUBMITTED', 'REVISION_REQUESTED', 'APPROVED', 'SETTLED'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setMilestoneFilter(st)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                      milestoneFilter === st
+                        ? 'bg-[#14A800] text-white'
+                        : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {st.replace(/_/g, ' ')}
+                  </button>
+                ))}
+              </div>
+
+              {filteredMilestones.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+                  No milestones match this escrow filter.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredMilestones.map(({ contract, milestone }) => {
+                    const stageIdx = Math.max(0, stages.indexOf(milestone.status));
+                    const pct =
+                      milestone.status === 'REVISION_REQUESTED'
+                        ? 60
+                        : Math.round(((stageIdx + 1) / stages.length) * 100);
+                    return (
+                      <div
+                        key={milestone.id}
+                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
+                                {milestone.status.replace(/_/g, ' ')}
+                              </span>
+                              <span className="text-xs text-slate-500 truncate">
+                                {contract.title} · Client: {contract.client?.fullName || 'Client'}
+                              </span>
+                            </div>
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                              {milestone.sequenceOrder}. {milestone.title}
+                            </h3>
+                            {milestone.criteria && (
+                              <p className="text-xs text-slate-500">{milestone.criteria}</p>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
+                              {formatMinorCurrency(milestone.amountMinor, milestone.currency)}
+                            </p>
+                            <p className="text-[11px] text-[#14A800] font-medium tabular-nums">
+                              Net 90%: {formatMinorCurrency(Math.round(milestone.amountMinor * 0.9), milestone.currency)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                milestone.status === 'REVISION_REQUESTED'
+                                  ? 'bg-amber-500'
+                                  : 'bg-[#14A800]'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="flex justify-between text-[10px] text-slate-400">
+                            <span>Funded</span>
+                            <span>In Progress</span>
+                            <span>Submitted</span>
+                            <span>Approved</span>
+                            <span>Settled</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                          <span className="text-slate-500">
+                            Deliverables submitted: {milestone.deliverables?.length ?? 0}
+                            {milestone.revisionCount > 0 ? ` · Revisions: ${milestone.revisionCount}` : ''}
+                          </span>
+                          <Link
+                            href="/workspace/contracts"
+                            className="font-semibold text-[#14A800] hover:underline"
+                          >
+                            Manage in Contract Room →
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {section === 'messages' && (
           <ContractMessagesHub contracts={contracts} viewerRole="FREELANCER" />
@@ -714,8 +1069,73 @@ export function FreelancerWorkspaceShell({
           </div>
         )}
 
-        {(section === 'earnings' || section === 'transactions' || section === 'withdrawals') && (
+        {section === 'earnings' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Earnings &amp; 90/10 Commission Summary
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Real-time ledger breakdown of gross settled contracts, 10% platform commission, and your 90% net balance.
+                </p>
+              </div>
+              <Link
+                href="/workspace/transactions"
+                className="text-xs font-semibold text-[#14A800] hover:underline"
+              >
+                View GST Invoices &amp; Ledger →
+              </Link>
+            </div>
+            <BillingAndInvoicesPanel
+              finance={finance}
+              mode="FREELANCER"
+              view="earnings"
+              error={financeError}
+              onRefresh={() => loadWorkspace(true)}
+            />
+          </div>
+        )}
+
+        {section === 'transactions' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Transactions &amp; GST Tax Invoices
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Immutable double-entry escrow payment orders and downloadable GST tax receipts.
+                </p>
+              </div>
+              <Link
+                href="/workspace/withdrawals"
+                className="text-xs font-semibold text-[#14A800] hover:underline"
+              >
+                Manage Bank / UPI Withdrawals →
+              </Link>
+            </div>
+            <BillingAndInvoicesPanel
+              finance={finance}
+              mode="FREELANCER"
+              view="transactions"
+              error={financeError}
+              onRefresh={() => loadWorkspace(true)}
+            />
+          </div>
+        )}
+
+        {section === 'withdrawals' && (
           <div className="space-y-6">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Payout Accounts &amp; Bank / UPI Withdrawals
+              </h2>
+              <p className="text-xs text-slate-500">
+                Link a beneficiary bank or UPI split account and withdraw your available ledger balance.
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <form
                 onSubmit={handleRegisterPayoutAccount}
@@ -799,6 +1219,7 @@ export function FreelancerWorkspaceShell({
             <BillingAndInvoicesPanel
               finance={finance}
               mode="FREELANCER"
+              view="payouts"
               error={financeError}
               onRefresh={() => loadWorkspace(true)}
             />
@@ -809,14 +1230,27 @@ export function FreelancerWorkspaceShell({
           <RoleAnalyticsPanel analytics={analytics} mode="FREELANCER" isLoading={isLoading} />
         )}
 
-        {(section === 'profile' || section === 'portfolio') && (
+        {section === 'profile' && (
           <form
             onSubmit={handleSaveProfile}
             className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4"
           >
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Specialist profile, availability & portfolio showcase
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Public Specialist Profile &amp; Availability
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Manage your headline, hourly rate, skills, languages, and bio shown in Find Talent.
+                </p>
+              </div>
+              <Link
+                href="/workspace/portfolio"
+                className="text-xs font-semibold text-[#14A800] hover:underline"
+              >
+                Manage Portfolio Case Studies ({portfolioItems.length}) →
+              </Link>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="block space-y-1 text-xs font-medium">
                 <span>Professional headline</span>
@@ -983,6 +1417,125 @@ export function FreelancerWorkspaceShell({
               className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Save freelancer profile
+            </button>
+          </form>
+        )}
+
+        {section === 'portfolio' && (
+          <form
+            onSubmit={handleSaveProfile}
+            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Portfolio Case Studies Showcase ({portfolioItems.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Add live work links, reels, designs, or GitHub repos displayed on your public talent card.
+                </p>
+              </div>
+              <Link
+                href="/workspace/profile"
+                className="text-xs font-semibold text-[#14A800] hover:underline"
+              >
+                Edit Headline &amp; Rate →
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={newPortfolioTitle}
+                  onChange={(e) => setNewPortfolioTitle(e.target.value)}
+                  placeholder="Case study title"
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                />
+                <input
+                  type="url"
+                  value={newPortfolioUrl}
+                  onChange={(e) => setNewPortfolioUrl(e.target.value)}
+                  placeholder="https://drive.google.com/... or https://github.com/..."
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newPortfolioTitle.trim().length < 2) {
+                      toast.error('Enter a portfolio title first.');
+                      return;
+                    }
+                    setPortfolioItems((prev) => [
+                      ...prev,
+                      {
+                        title: newPortfolioTitle.trim(),
+                        url: newPortfolioUrl.trim() || undefined,
+                        summary: newPortfolioSummary.trim() || undefined,
+                      },
+                    ]);
+                    setNewPortfolioTitle('');
+                    setNewPortfolioUrl('');
+                    setNewPortfolioSummary('');
+                  }}
+                  className="rounded-full border border-[#14A800] px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-[#EDF8EB] cursor-pointer"
+                >
+                  + Add case study
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newPortfolioSummary}
+                onChange={(e) => setNewPortfolioSummary(e.target.value)}
+                placeholder="One-line outcome or measurable impact..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+            </div>
+
+            {portfolioItems.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-500">
+                No portfolio case studies yet. Add your best projects above and click Save portfolio.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {portfolioItems.map((item, idx) => (
+                  <div
+                    key={`${item.title}-${idx}`}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-semibold text-slate-900 dark:text-white truncate">{item.title}</p>
+                      {item.summary && <p className="text-slate-500">{item.summary}</p>}
+                      {item.url && (
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#14A800] hover:underline truncate block"
+                        >
+                          {item.url}
+                        </a>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPortfolioItems((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-rose-600 text-[11px] font-medium cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              Save portfolio showcase
             </button>
           </form>
         )}

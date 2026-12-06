@@ -299,7 +299,12 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     const fourStarBtn = screen.getByRole('button', { name: 'Rate 4 stars' });
     fireEvent.click(fourStarBtn);
     expect(fourStarBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Publish Review/i })).toBeInTheDocument();
+    const publishBtn = screen.getByRole('button', { name: /Publish Review/i });
+    expect(publishBtn).toBeInTheDocument();
+    expect(publishBtn).not.toBeDisabled();
+    expect(screen.getByText(/Settled & Completed/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dispute/i })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Add project task/i)).not.toBeInTheDocument();
   });
 
   it('renders BillingAndInvoicesPanel 10% commission split, GST invoices, and opens printable invoice modal', () => {
@@ -389,6 +394,19 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText(/504 Gateway Timeout/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Retry Sync/i }));
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('separates BillingAndInvoicesPanel transactions vs payouts views cleanly', () => {
+    const { rerender } = render(
+      <BillingAndInvoicesPanel finance={null} mode="FREELANCER" view="transactions" />,
+    );
+    expect(screen.getByText(/GST Tax Invoices \(0\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escrow Payment Orders \(0\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Bank & UPI Payout Withdrawals/i)).not.toBeInTheDocument();
+
+    rerender(<BillingAndInvoicesPanel finance={null} mode="FREELANCER" view="payouts" />);
+    expect(screen.getByText(/Bank & UPI Payout Withdrawals \(0\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/GST Tax Invoices/i)).not.toBeInTheDocument();
   });
 
   it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {

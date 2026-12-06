@@ -783,9 +783,22 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         {(section === 'jobs' || section === 'proposals' || section === 'dashboard') && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Posted jobs & Applicant review ({myJobs.length})
-              </h2>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  {section === 'jobs'
+                    ? `My Job Posts (${myJobs.length})`
+                    : section === 'proposals'
+                      ? `Applicants & Proposal Review (${jobProposals.length})`
+                      : `Hiring Pipeline Snapshot (${myJobs.length} briefs)`}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {section === 'jobs'
+                    ? 'Pause, reopen, complete, or close your published project briefs.'
+                    : section === 'proposals'
+                      ? 'Select a project below to shortlist, decline, or hire ranked specialists into an escrow contract.'
+                      : 'Manage your active job posts and jump straight into applicants or contracts.'}
+                </p>
+              </div>
               <Link
                 href="/client/post-job"
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
@@ -868,7 +881,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               </div>
             )}
 
-            {jobProposals.length > 0 && (
+            {section !== 'jobs' && jobProposals.length > 0 && (
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   Ranked applicants for selected job
