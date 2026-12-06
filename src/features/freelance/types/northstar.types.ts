@@ -235,11 +235,50 @@ export interface AgencyOrganization {
   _count?: { members: number; contracts: number; jobs: number };
 }
 
+export interface FinancialInvoiceItem {
+  id: string;
+  contractId?: string;
+  paymentId?: string | null;
+  invoiceNumber: string;
+  subtotalMinor: number;
+  platformFeeMinor: number;
+  taxMinor?: number;
+  totalMinor: number;
+  netPayoutMinor?: number;
+  commissionBps?: number;
+  currency: string;
+  createdAt: string;
+  contract?: {
+    id: string;
+    title: string;
+    commissionBps?: number;
+    clientId?: string;
+    freelancerId?: string;
+    client?: { id: string; fullName: string } | null;
+    freelancer?: { id: string; fullName: string } | null;
+  } | null;
+  payment?: {
+    id: string;
+    provider: PaymentProviderType;
+    providerOrderId: string;
+    isSandbox: boolean;
+  } | null;
+}
+
 export interface FinancialOverviewResponse {
   balances: {
     currency: string;
     availableBalanceMinor: number;
     withdrawnTotalMinor: number;
+  };
+  summary?: {
+    grossSettledMinor: number;
+    totalCommissionMinor: number;
+    netSettledMinor: number;
+    escrowCapturedMinor: number;
+    invoiceCount: number;
+    paymentCount: number;
+    payoutCount: number;
   };
   payments: Array<{
     id: string;
@@ -251,7 +290,13 @@ export interface FinancialOverviewResponse {
     status: string;
     isSandbox: boolean;
     createdAt: string;
-    milestone?: { id: string; title: string; status: MilestoneStatus; contractId: string };
+    milestone?: {
+      id: string;
+      title: string;
+      status: MilestoneStatus;
+      contractId: string;
+      contract?: { id: string; title: string; commissionBps?: number } | null;
+    };
   }>;
   payouts: Array<{
     id: string;
@@ -261,15 +306,7 @@ export interface FinancialOverviewResponse {
     status: string;
     createdAt: string;
   }>;
-  invoices: Array<{
-    id: string;
-    invoiceNumber: string;
-    subtotalMinor: number;
-    platformFeeMinor: number;
-    totalMinor: number;
-    currency: string;
-    createdAt: string;
-  }>;
+  invoices: FinancialInvoiceItem[];
   providerAccounts: Array<{
     id: string;
     provider: PaymentProviderType;

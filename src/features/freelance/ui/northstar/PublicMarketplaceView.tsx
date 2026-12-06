@@ -21,6 +21,7 @@ import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import { UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
 import { workflowV2Service } from '../../services/workflowV2.service';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import {
   formatMinorCurrency,
   getApiErrorMessage,
@@ -208,6 +209,8 @@ export function PublicMarketplaceView({
     isAuthenticated,
     hydrateViewerJobState,
   ]);
+
+  useAutoRefresh(loadData, { enabled: true, intervalMs: 15_000 });
 
   const handleToggleSaveTalent = async (person: PublicTalentItem) => {
     if (!isAuthenticated) {

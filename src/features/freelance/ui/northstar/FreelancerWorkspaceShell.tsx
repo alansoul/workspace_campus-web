@@ -45,6 +45,8 @@ import {
   ReviewsLedgerPanel,
   RoleAnalyticsPanel,
 } from './RoleInsightsPanels';
+import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 export type FreelancerSection =
   | 'overview'
@@ -222,9 +224,9 @@ export function FreelancerWorkspaceShell({
       setContracts(ctrs);
       setProposals(props);
       setSavedJobs(saved);
-      setFinance(fin);
-      setAnalytics(analyticsRes);
-      setReviews(reviewsRes);
+      if (fin) setFinance(fin);
+      if (analyticsRes) setAnalytics(analyticsRes);
+      if (reviewsRes) setReviews(reviewsRes);
       if (ctrs.length > 0) {
         setTimeContractId((prev) => prev || ctrs[0].id);
       }
@@ -247,6 +249,11 @@ export function FreelancerWorkspaceShell({
       mounted = false;
     };
   }, [loadWorkspace]);
+
+  useAutoRefresh(() => loadWorkspace(true), {
+    enabled: Boolean(user?.id),
+    intervalMs: 12_000,
+  });
 
   const handleModeSwitch = async (mode: 'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN') => {
     setPendingMode(mode);
@@ -460,7 +467,7 @@ export function FreelancerWorkspaceShell({
         </div>
 
         {(section === 'find-work' || section === 'search') && (
-          <PublicMarketplaceView initialTab="jobs" isAuthenticated onApplied={loadWorkspace} />
+          <PublicMarketplaceView initialTab="jobs" isAuthenticated onApplied={() => loadWorkspace(true)} />
         )}
 
         {section === 'saved-jobs' && (
@@ -594,7 +601,7 @@ export function FreelancerWorkspaceShell({
                   contract={ctr}
                   viewerRole="FREELANCER"
                   payments={finance?.payments}
-                  onRefresh={loadWorkspace}
+                  onRefresh={() => loadWorkspace(true)}
                 />
               ))
             )}
@@ -781,40 +788,11 @@ export function FreelancerWorkspaceShell({
               </form>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Payouts & Invoices
-              </h3>
-              {(finance?.payouts.length ?? 0) === 0 && (finance?.invoices.length ?? 0) === 0 ? (
-                <p className="text-xs text-slate-500">No settled payouts or invoices yet.</p>
-              ) : (
-                <div className="space-y-2 text-xs">
-                  {finance?.payouts.map((po) => (
-                    <div
-                      key={po.id}
-                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
-                    >
-                      <span>Payout {po.providerPayoutId || po.id.slice(0, 8)}</span>
-                      <span className="font-medium tabular-nums">
-                        {formatMinorCurrency(po.amountMinor, po.currency)} · {po.status}
-                      </span>
-                    </div>
-                  ))}
-                  {finance?.invoices.map((inv) => (
-                    <div
-                      key={inv.id}
-                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
-                    >
-                      <span>Invoice {inv.invoiceNumber}</span>
-                      <span className="font-medium tabular-nums">
-                        {formatMinorCurrency(inv.totalMinor, inv.currency)} (Fee:{' '}
-                        {formatMinorCurrency(inv.platformFeeMinor, inv.currency)})
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <BillingAndInvoicesPanel
+              finance={finance}
+              mode="FREELANCER"
+              onRefresh={() => loadWorkspace(true)}
+            />
           </div>
         )}
 

@@ -12,6 +12,7 @@ import {
   ReviewsLedgerPanel,
   RoleAnalyticsPanel,
 } from '../../src/features/freelance/ui/northstar/RoleInsightsPanels';
+import { BillingAndInvoicesPanel } from '../../src/features/freelance/ui/northstar/BillingAndInvoicesPanel';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../src/proxy';
 import * as apiModule from '../../src/lib/api';
@@ -299,6 +300,78 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     fireEvent.click(fourStarBtn);
     expect(fourStarBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /Publish Review/i })).toBeInTheDocument();
+  });
+
+  it('renders BillingAndInvoicesPanel 10% commission split, GST invoices, and opens printable invoice modal', () => {
+    render(
+      <BillingAndInvoicesPanel
+        mode="CLIENT"
+        onRefresh={vi.fn()}
+        finance={{
+          balances: { currency: 'INR', availableBalanceMinor: 270000, withdrawnTotalMinor: 0 },
+          summary: {
+            grossSettledMinor: 300000,
+            totalCommissionMinor: 30000,
+            netSettledMinor: 270000,
+            escrowCapturedMinor: 300000,
+            invoiceCount: 1,
+            paymentCount: 1,
+            payoutCount: 0,
+          },
+          payments: [
+            {
+              id: 'pay-b1',
+              provider: 'RAZORPAY_ROUTE',
+              providerOrderId: 'order_rzp_deeca6b94884',
+              amountMinor: 300000,
+              currency: 'INR',
+              status: 'CAPTURED',
+              isSandbox: true,
+              createdAt: '2026-12-06T00:07:00.000Z',
+              milestone: {
+                id: 'ms-b1',
+                title: 'Primary Delivery',
+                status: 'SETTLED',
+                contractId: 'ctr-b1',
+                contract: { id: 'ctr-b1', title: 'Campus Fest Promo Reel', commissionBps: 1000 },
+              },
+            },
+          ],
+          payouts: [],
+          invoices: [
+            {
+              id: 'inv-b1',
+              invoiceNumber: 'INV-2026-PROMO1',
+              subtotalMinor: 300000,
+              platformFeeMinor: 30000,
+              taxMinor: 0,
+              totalMinor: 300000,
+              netPayoutMinor: 270000,
+              commissionBps: 1000,
+              currency: 'INR',
+              createdAt: '2026-12-06T05:10:00.000Z',
+              contract: {
+                id: 'ctr-b1',
+                title: 'Campus Fest Promo Reel',
+                commissionBps: 1000,
+                client: { id: 'c1', fullName: 'Rohan Bhandari' },
+                freelancer: { id: 'f1', fullName: 'Alan Soul' },
+              },
+            },
+          ],
+          providerAccounts: [],
+        }}
+      />,
+    );
+
+    expect(screen.getAllByText(/Platform Commission \(10%\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Transparent Escrow & 10% Commission Breakdown/i)).toBeInTheDocument();
+    expect(screen.getByText('INV-2026-PROMO1')).toBeInTheDocument();
+    expect(screen.getByText(/order_rzp_deeca6b94884/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /View Invoice/i }));
+    expect(screen.getByText(/Northstar Workspace GST Receipt/i)).toBeInTheDocument();
+    expect(screen.getByText(/Net Specialist Settlement/i)).toBeInTheDocument();
   });
 
   it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {

@@ -43,6 +43,8 @@ import {
   ReviewsLedgerPanel,
   RoleAnalyticsPanel,
 } from './RoleInsightsPanels';
+import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { CLIENT_INDUSTRIES, UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
 
 const CLIENT_CACHE_TTL_MS = 30_000;
@@ -185,10 +187,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       });
       setMyJobs(loadedJobs);
       setContracts(ctrs);
-      setFinance(fin);
+      if (fin) setFinance(fin);
       setSavedTalent(savedRes);
-      setAnalytics(analyticsRes);
-      setReviews(reviewsRes);
+      if (analyticsRes) setAnalytics(analyticsRes);
+      if (reviewsRes) setReviews(reviewsRes);
       applyClientProfile(cp);
       if (loadedJobs.length > 0) {
         setSelectedJobId((prev) => prev || loadedJobs[0].id);
@@ -207,6 +209,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       mounted = false;
     };
   }, [loadClientData]);
+
+  useAutoRefresh(() => loadClientData(true), {
+    enabled: Boolean(user?.id),
+    intervalMs: 12_000,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -994,7 +1001,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <PublicMarketplaceView
             initialTab="talent"
             isAuthenticated
-            onSavedTalentChange={loadClientData}
+            onSavedTalentChange={() => loadClientData(true)}
           />
         )}
 
@@ -1067,7 +1074,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                           try {
                             await northstarService.unsaveTalent(person.userId);
                             toast.success('Removed from shortlist.');
-                            await loadClientData();
+                            await loadClientData(true);
                           } catch {
                             toast.error('Could not remove specialist.');
                           }
@@ -1100,7 +1107,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   contract={ctr}
                   viewerRole="CLIENT"
                   payments={finance?.payments}
-                  onRefresh={loadClientData}
+                  onRefresh={() => loadClientData(true)}
                 />
               ))
             )}
@@ -1190,60 +1197,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'billing' && (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Escrow Payment Orders ({finance?.payments.length ?? 0})
-              </h2>
-              {(finance?.payments.length ?? 0) === 0 ? (
-                <p className="text-sm text-slate-500">No milestone escrow payments initiated yet.</p>
-              ) : (
-                <div className="space-y-2 text-xs">
-                  {finance?.payments.map((pay) => (
-                    <div
-                      key={pay.id}
-                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
-                    >
-                      <span>
-                        {pay.provider} · {pay.providerOrderId} {pay.isSandbox ? '(Sandbox)' : ''}
-                      </span>
-                      <span className="font-semibold tabular-nums">
-                        {formatMinorCurrency(pay.amountMinor, pay.currency)} · {pay.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                GST Tax Invoices ({finance?.invoices.length ?? 0})
-              </h2>
-              {(finance?.invoices.length ?? 0) === 0 ? (
-                <p className="text-sm text-slate-500">
-                  GST-compliant receipts generate automatically when milestone escrow releases.
-                </p>
-              ) : (
-                <div className="space-y-2 text-xs">
-                  {finance?.invoices.map((inv) => (
-                    <div
-                      key={inv.id}
-                      className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2"
-                    >
-                      <span>
-                        {inv.invoiceNumber} · {new Date(inv.createdAt).toLocaleDateString()}
-                      </span>
-                      <span className="font-semibold tabular-nums">
-                        {formatMinorCurrency(inv.totalMinor, inv.currency)} (Platform fee:{' '}
-                        {formatMinorCurrency(inv.platformFeeMinor, inv.currency)})
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+          <BillingAndInvoicesPanel
+            finance={finance}
+            mode="CLIENT"
+            onRefresh={() => loadClientData(true)}
+          />
         )}
 
         {section === 'analytics' && (
