@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -111,6 +111,7 @@ export function NorthstarUnifiedWorkflowHub() {
   const [analytics, setAnalytics] = useState<RoleAnalyticsResponse | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [selectedContractId, setSelectedContractId] = useState<string>('');
+  const loadSeqRef = useRef(0);
 
   const activeRoleMode = (optimisticMode ||
     user?.activeWorkspaceMode ||
@@ -119,6 +120,7 @@ export function NorthstarUnifiedWorkflowHub() {
   const userId = user?.id;
   const loadSummary = useCallback(async (forceRefresh = false) => {
     if (!userId) return;
+    const reqId = ++loadSeqRef.current;
     const cached = !forceRefresh ? hubSummaryCache.get(userId) : undefined;
     if (cached) {
       setContracts(cached.contracts);
@@ -132,25 +134,29 @@ export function NorthstarUnifiedWorkflowHub() {
     }
     try {
       const [ctrs, finRes, notifs, analyticsRes] = await Promise.all([
-        northstarService.listContracts().catch(() => []),
+        northstarService.listContracts().catch(() => null),
         northstarService.getFinancialOverviewSafe(),
-        workflowV2Service.listNotifications().catch(() => ({ items: [], unreadCount: 0 })),
+        workflowV2Service.listNotifications().catch(() => null),
         northstarService.getMyAnalytics().catch(() => null),
       ]);
+      if (reqId !== loadSeqRef.current) return;
       const fin = finRes.data;
       setFinanceError(finRes.error);
+      const prevCached = hubSummaryCache.get(userId);
+      const loadedContracts = ctrs ?? prevCached?.contracts ?? [];
+      const loadedUnread = notifs ? notifs.unreadCount || 0 : (prevCached?.unreadAlerts ?? 0);
       hubSummaryCache.set(userId, {
         ts: Date.now(),
-        contracts: ctrs,
-        finance: fin,
-        analytics: analyticsRes,
-        unreadAlerts: notifs.unreadCount || 0,
+        contracts: loadedContracts,
+        finance: fin ?? prevCached?.finance ?? null,
+        analytics: analyticsRes ?? prevCached?.analytics ?? null,
+        unreadAlerts: loadedUnread,
       });
-      setContracts(ctrs);
+      if (ctrs) setContracts(loadedContracts);
       if (fin) setFinance(fin);
       if (analyticsRes) setAnalytics(analyticsRes);
-      setUnreadAlerts(notifs.unreadCount || 0);
-      setSelectedContractId((prev) => prev || ctrs[0]?.id || '');
+      if (notifs) setUnreadAlerts(loadedUnread);
+      setSelectedContractId((prev) => prev || loadedContracts[0]?.id || '');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not load workspace overview.'));
     }
@@ -216,7 +222,6 @@ export function NorthstarUnifiedWorkflowHub() {
             items: [
               { id: 'my-services' as HubSection, label: 'My Services', icon: Package },
               { id: 'portfolio' as HubSection, label: 'Portfolio & Badges', icon: FolderKanban },
-              { id: 'custom-offers' as HubSection, label: 'Custom Offers', icon: Handshake },
               { id: 'invitations' as HubSection, label: 'Invitations & Alerts', icon: Briefcase },
             ],
           },
@@ -227,6 +232,7 @@ export function NorthstarUnifiedWorkflowHub() {
       items: [
         { id: 'contracts', label: 'Active Contracts', icon: Briefcase },
         { id: 'service-orders', label: 'Service Orders', icon: ShoppingBag },
+        { id: 'custom-offers', label: 'Custom Offers', icon: Handshake },
         { id: 'tracker', label: 'Time Tracker & Changes', icon: Clock },
         { id: 'consultations', label: 'Consultations & Retainers', icon: Video },
       ],
@@ -244,10 +250,22 @@ export function NorthstarUnifiedWorkflowHub() {
   ];
   const navGroups = allNavGroups;
 
-  const activeContract =
-    contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
+  const roleContracts = userId
+    ? activeRoleMode === 'CLIENT'
+      ? contracts.filter(
+          (c) => c.client?.id === userId || (Boolean(c.organization) && c.freelancer?.id !== userId),
+        )
+      : activeRoleMode === 'FREELANCER'
+        ? contracts.filter(
+            (c) => c.freelancer?.id === userId || (Boolean(c.organization) && c.client?.id !== userId),
+          )
+        : contracts
+    : contracts;
 
-  const escrowHeldMinor = contracts.reduce(
+  const activeContract =
+    roleContracts.find((c) => c.id === selectedContractId) ?? roleContracts[0] ?? null;
+
+  const escrowHeldMinor = roleContracts.reduce(
     (sum, c) =>
       sum +
       (c.milestones || [])
@@ -460,7 +478,7 @@ export function NorthstarUnifiedWorkflowHub() {
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <p className="text-xs text-zinc-500">Active Contracts</p>
                   <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {contracts.length}
+                    {roleContracts.length}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
@@ -513,6 +531,7 @@ export function NorthstarUnifiedWorkflowHub() {
               scope={scope}
               universityId={user?.universityId}
               onRefreshCounts={() => loadSummary(true)}
+              onOpenContracts={() => setSection('contracts')}
             />
           )}
 
@@ -528,15 +547,15 @@ export function NorthstarUnifiedWorkflowHub() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xl font-semibold text-zinc-900">
-                  Active Escrow Contracts ({contracts.length})
+                  Active Escrow Contracts ({roleContracts.length})
                 </h2>
-                {contracts.length > 1 && (
+                {roleContracts.length > 1 && (
                   <select
                     value={activeContract?.id || ''}
                     onChange={(e) => setSelectedContractId(e.target.value)}
                     className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium"
                   >
-                    {contracts.map((c) => (
+                    {roleContracts.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.title}
                       </option>

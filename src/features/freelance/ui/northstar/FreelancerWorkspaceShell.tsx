@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -150,6 +150,20 @@ export function FreelancerWorkspaceShell({
   const [pendingMode, setPendingMode] = useState<'CLIENT' | 'FREELANCER' | 'AGENCY' | 'ADMIN' | null>(null);
   const [contractFilter, setContractFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
   const [milestoneFilter, setMilestoneFilter] = useState<string>('ALL');
+  const loadSeqRef = useRef(0);
+
+  const userId = user?.id;
+  const freelancerContracts = useMemo(
+    () =>
+      userId
+        ? contracts.filter(
+            (c) =>
+              c.freelancer?.id === userId ||
+              (Boolean(c.organization) && c.client?.id !== userId),
+          )
+        : contracts,
+    [contracts, userId],
+  );
 
   const applyFreelancerProfile = useCallback((fp?: Record<string, unknown> | null) => {
     if (!fp) return;
@@ -182,6 +196,7 @@ export function FreelancerWorkspaceShell({
   }, []);
 
   const loadWorkspace = useCallback(async (forceRefresh = false) => {
+    const reqId = ++loadSeqRef.current;
     const cacheKey = user?.id || 'anon';
     const cached = !forceRefresh ? workspaceShellCache.get(cacheKey) : undefined;
     if (cached) {
@@ -205,42 +220,49 @@ export function FreelancerWorkspaceShell({
     }
     try {
       const [ctrs, props, saved, finRes, prof, analyticsRes, reviewsRes] = await Promise.all([
-        northstarService.listContracts().catch(() => []),
-        northstarService.listMyProposals().catch(() => []),
-        northstarService.listSavedJobs().catch(() => []),
+        northstarService.listContracts().catch(() => null),
+        northstarService.listMyProposals().catch(() => null),
+        northstarService.listSavedJobs().catch(() => null),
         northstarService.getFinancialOverviewSafe(),
         northstarService.getMyProfiles().catch(() => null),
         northstarService.getMyAnalytics().catch(() => null),
         northstarService.getMyReviews().catch(() => null),
       ]);
+      if (reqId !== loadSeqRef.current) return;
       const fin = finRes.data;
       setFinanceError(finRes.error);
+      const prevCached = workspaceShellCache.get(cacheKey);
+      const loadedContracts = ctrs ?? prevCached?.contracts ?? [];
+      const loadedProposals = props ?? prevCached?.proposals ?? [];
+      const loadedSaved = saved ?? prevCached?.savedJobs ?? [];
       const fp = (prof?.freelancerProfile as Record<string, unknown> | null | undefined) ?? null;
       workspaceShellCache.set(cacheKey, {
         ts: Date.now(),
-        contracts: ctrs,
-        proposals: props,
-        savedJobs: saved,
-        finance: fin,
-        analytics: analyticsRes,
-        reviews: reviewsRes,
-        freelancerProfile: fp,
+        contracts: loadedContracts,
+        proposals: loadedProposals,
+        savedJobs: loadedSaved,
+        finance: fin ?? prevCached?.finance ?? null,
+        analytics: analyticsRes ?? prevCached?.analytics ?? null,
+        reviews: reviewsRes ?? prevCached?.reviews ?? null,
+        freelancerProfile: fp ?? prevCached?.freelancerProfile ?? null,
       });
-      setContracts(ctrs);
-      setProposals(props);
-      setSavedJobs(saved);
+      if (ctrs) setContracts(loadedContracts);
+      if (props) setProposals(loadedProposals);
+      if (saved) setSavedJobs(loadedSaved);
       if (fin) setFinance(fin);
       if (analyticsRes) setAnalytics(analyticsRes);
       if (reviewsRes) setReviews(reviewsRes);
-      if (ctrs.length > 0) {
-        setTimeContractId((prev) => prev || ctrs[0].id);
+      if (loadedContracts.length > 0) {
+        setTimeContractId((prev) => prev || loadedContracts[0].id);
       }
       if (fin?.providerAccounts?.length) {
         setSelectedAccountId((prev) => prev || fin.providerAccounts[0].id);
       }
       applyFreelancerProfile(fp);
     } finally {
-      setIsLoading(false);
+      if (reqId === loadSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [applyFreelancerProfile, user?.id]);
 
@@ -460,11 +482,11 @@ export function FreelancerWorkspaceShell({
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">Active contracts</p>
             <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-              {contracts.filter((c) => c.status === 'ACTIVE').length}
+              {freelancerContracts.filter((c) => c.status === 'ACTIVE').length}
             </p>
-            {contracts.length > 0 && (
+            {freelancerContracts.length > 0 && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                {contracts.filter((c) => c.status === 'COMPLETED').length} completed · {contracts.length} total
+                {freelancerContracts.filter((c) => c.status === 'COMPLETED').length} completed · {freelancerContracts.length} total
               </p>
             )}
           </div>
@@ -694,7 +716,7 @@ export function FreelancerWorkspaceShell({
                   href="/workspace/contracts"
                   className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
                 >
-                  Contracts ({contracts.length})
+                  Contracts ({freelancerContracts.length})
                 </Link>
                 <Link
                   href="/workspace/withdrawals"
@@ -709,17 +731,17 @@ export function FreelancerWorkspaceShell({
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Recent Contracts ({contracts.length})
+                    Recent Contracts ({freelancerContracts.length})
                   </h3>
                   <Link href="/workspace/contracts" className="text-xs font-semibold text-[#14A800] hover:underline">
                     View all →
                   </Link>
                 </div>
-                {contracts.length === 0 ? (
+                {freelancerContracts.length === 0 ? (
                   <p className="text-xs text-slate-500">No contracts yet. Submit proposals on open jobs to start.</p>
                 ) : (
                   <div className="space-y-2">
-                    {contracts.slice(0, 4).map((ctr) => (
+                    {freelancerContracts.slice(0, 4).map((ctr) => (
                       <Link
                         key={ctr.id}
                         href="/workspace/contracts"
@@ -754,11 +776,11 @@ export function FreelancerWorkspaceShell({
                     Track milestones →
                   </Link>
                 </div>
-                {contracts.flatMap((c) => c.milestones).length === 0 ? (
+                {freelancerContracts.flatMap((c) => c.milestones).length === 0 ? (
                   <p className="text-xs text-slate-500">No milestones scheduled yet.</p>
                 ) : (
                   <div className="space-y-2">
-                    {contracts
+                    {freelancerContracts
                       .flatMap((c) => c.milestones.map((m) => ({ contractTitle: c.title, m })))
                       .slice(0, 4)
                       .map(({ contractTitle, m }) => (
@@ -784,7 +806,7 @@ export function FreelancerWorkspaceShell({
         )}
 
         {section === 'contracts' && (() => {
-          const filteredContracts = contracts.filter((c) =>
+          const filteredContracts = freelancerContracts.filter((c) =>
             contractFilter === 'ALL' ? true : c.status === contractFilter,
           );
           return (
@@ -811,10 +833,10 @@ export function FreelancerWorkspaceShell({
                       }`}
                     >
                       {tab === 'ALL'
-                        ? `All (${contracts.length})`
+                        ? `All (${freelancerContracts.length})`
                         : tab === 'ACTIVE'
-                          ? `Active (${contracts.filter((c) => c.status === 'ACTIVE').length})`
-                          : `Completed (${contracts.filter((c) => c.status === 'COMPLETED').length})`}
+                          ? `Active (${freelancerContracts.filter((c) => c.status === 'ACTIVE').length})`
+                          : `Completed (${freelancerContracts.filter((c) => c.status === 'COMPLETED').length})`}
                     </button>
                   ))}
                 </div>
@@ -823,7 +845,7 @@ export function FreelancerWorkspaceShell({
                 <div className="h-40 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
               ) : filteredContracts.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
-                  {contracts.length === 0
+                  {freelancerContracts.length === 0
                     ? 'Accepted proposals create milestone-backed contracts and dedicated project chat rooms automatically.'
                     : `No ${contractFilter.toLowerCase()} contracts found.`}
                 </div>
@@ -843,7 +865,7 @@ export function FreelancerWorkspaceShell({
         })()}
 
         {section === 'milestones' && (() => {
-          const allMilestones = contracts.flatMap((c) =>
+          const allMilestones = freelancerContracts.flatMap((c) =>
             c.milestones.map((m) => ({ contract: c, milestone: m })),
           );
           const filteredMilestones = allMilestones.filter(({ milestone }) =>
@@ -972,7 +994,7 @@ export function FreelancerWorkspaceShell({
         })()}
 
         {section === 'messages' && (
-          <ContractMessagesHub contracts={contracts} viewerRole="FREELANCER" />
+          <ContractMessagesHub contracts={freelancerContracts} viewerRole="FREELANCER" />
         )}
 
         {section === 'reviews' && (
@@ -988,7 +1010,7 @@ export function FreelancerWorkspaceShell({
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                 Billable Contract Time Tracker
               </h2>
-              {contracts.length === 0 ? (
+              {freelancerContracts.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   Accept a contract offer first to record hourly or sprint delivery logs.
                 </p>
@@ -1000,7 +1022,7 @@ export function FreelancerWorkspaceShell({
                     aria-label="Select contract for time log"
                     className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
-                    {contracts.map((c) => (
+                    {freelancerContracts.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.title}
                       </option>
@@ -1023,7 +1045,7 @@ export function FreelancerWorkspaceShell({
                   </button>
                 </div>
               )}
-              {contracts.length > 0 && (
+              {freelancerContracts.length > 0 && (
                 <input
                   type="text"
                   value={timeNote}
@@ -1037,14 +1059,14 @@ export function FreelancerWorkspaceShell({
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2.5">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Recorded Time Entries (
-                {contracts.reduce((sum, c) => sum + (c.timeEntries?.length ?? 0), 0)})
+                {freelancerContracts.reduce((sum, c) => sum + (c.timeEntries?.length ?? 0), 0)})
               </h3>
-              {contracts.flatMap((c) =>
+              {freelancerContracts.flatMap((c) =>
                 (c.timeEntries ?? []).map((entry) => ({ contractTitle: c.title, entry })),
               ).length === 0 ? (
                 <p className="text-xs text-slate-500">No billable sessions logged yet.</p>
               ) : (
-                contracts.flatMap((c) =>
+                freelancerContracts.flatMap((c) =>
                   (c.timeEntries ?? []).map((entry) => (
                     <div
                       key={entry.id}

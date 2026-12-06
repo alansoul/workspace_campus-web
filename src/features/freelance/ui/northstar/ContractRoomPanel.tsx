@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -86,6 +86,20 @@ interface ContractRoomPanelProps {
   onRefresh: () => void | Promise<void>;
 }
 
+const MILESTONE_STAGE_ORDER: Record<string, number> = {
+  CREATED: 0,
+  FUNDING_PENDING: 1,
+  FUNDED: 2,
+  IN_PROGRESS: 3,
+  SUBMITTED: 4,
+  REVISION_REQUESTED: 4,
+  APPROVED: 5,
+  SETTLED: 6,
+  RELEASED: 6,
+  DISPUTED: 7,
+  REFUNDED: 7,
+};
+
 export function ContractRoomPanel({
   contract,
   viewerRole,
@@ -111,48 +125,85 @@ export function ContractRoomPanel({
   >({});
   const [gatewayMode, setGatewayMode] = useState<'LIVE' | 'SANDBOX' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [optimisticSnapshot, setOptimisticSnapshot] = useState<{
-    baseRef: MarketplaceContract;
-    patched: MarketplaceContract;
-  } | null>(null);
+  const [localMilestonePatches, setLocalMilestonePatches] = useState<
+    Record<
+      string,
+      {
+        status: MilestoneStatus;
+        newDeliverable?: MilestoneDeliverable;
+        feedback?: string;
+      }
+    >
+  >({});
+  const [localReviews, setLocalReviews] = useState<NonNullable<MarketplaceContract['reviews']>>([]);
 
-  const liveContract =
-    optimisticSnapshot && optimisticSnapshot.baseRef === contract
-      ? optimisticSnapshot.patched
-      : contract;
-
-  const updateLiveContract = (updater: (prev: MarketplaceContract) => MarketplaceContract) => {
-    setOptimisticSnapshot((curr) => {
-      const source = curr && curr.baseRef === contract ? curr.patched : contract;
-      return { baseRef: contract, patched: updater(source) };
+  const liveContract = useMemo<MarketplaceContract>(() => {
+    const updatedMilestones = contract.milestones.map((ms) => {
+      const patch = localMilestonePatches[ms.id];
+      if (!patch) return ms;
+      const serverRank = MILESTONE_STAGE_ORDER[ms.status] ?? 0;
+      const patchRank = MILESTONE_STAGE_ORDER[patch.status] ?? 0;
+      const serverBehind =
+        serverRank < patchRank ||
+        (serverRank === patchRank && ms.status !== patch.status);
+      if (!serverBehind) {
+        return ms;
+      }
+      const existing = ms.deliverables ?? [];
+      const nextDeliverables = patch.newDeliverable
+        ? [patch.newDeliverable, ...existing]
+        : patch.feedback !== undefined && existing[0]
+          ? [
+              {
+                ...existing[0],
+                reviewFeedback: patch.feedback,
+                status: patch.status === 'APPROVED' ? 'ACCEPTED' : 'REVISION_REQUESTED',
+              },
+              ...existing.slice(1),
+            ]
+          : existing;
+      return {
+        ...ms,
+        status: patch.status,
+        deliverables: nextDeliverables,
+      };
     });
-  };
+    const allSettled =
+      updatedMilestones.length > 0 &&
+      updatedMilestones.every((m) => m.status === 'SETTLED');
+    const existingReviews = contract.reviews ?? [];
+    const mergedReviews = [
+      ...localReviews.filter(
+        (lr) =>
+          !existingReviews.some(
+            (sr) =>
+              (sr.authorId && lr.authorId && sr.authorId === lr.authorId) ||
+              (sr.author?.id && lr.author?.id && sr.author.id === lr.author.id),
+          ),
+      ),
+      ...existingReviews,
+    ];
+    return {
+      ...contract,
+      status: allSettled ? 'COMPLETED' : contract.status,
+      milestones: updatedMilestones,
+      reviews: mergedReviews,
+    };
+  }, [contract, localMilestonePatches, localReviews]);
 
   const patchLocalMilestone = (
     milestoneId: string,
     status: MilestoneStatus,
     extra?: { newDeliverable?: MilestoneDeliverable; feedback?: string },
   ) => {
-    updateLiveContract((prev) => {
-      const updatedMilestones = prev.milestones.map((m) => {
-        if (m.id !== milestoneId) return m;
-        const existing = m.deliverables ?? [];
-        const nextDeliverables = extra?.newDeliverable
-          ? [extra.newDeliverable, ...existing]
-          : extra?.feedback !== undefined && existing[0]
-            ? [{ ...existing[0], reviewFeedback: extra.feedback, status: status === 'APPROVED' ? 'ACCEPTED' : 'REVISION_REQUESTED' }, ...existing.slice(1)]
-            : existing;
-        return { ...m, status, deliverables: nextDeliverables };
-      });
-      const allSettled =
-        updatedMilestones.length > 0 &&
-        updatedMilestones.every((m) => m.status === 'SETTLED');
-      return {
-        ...prev,
-        status: allSettled ? 'COMPLETED' : prev.status,
-        milestones: updatedMilestones,
-      };
-    });
+    setLocalMilestonePatches((prev) => ({
+      ...prev,
+      [milestoneId]: {
+        status,
+        newDeliverable: extra?.newDeliverable,
+        feedback: extra?.feedback,
+      },
+    }));
   };
 
   useEffect(() => {
@@ -173,6 +224,10 @@ export function ContractRoomPanel({
   }, []);
 
   const resolvePendingOrder = (milestoneId: string) => {
+    const liveMs = liveContract.milestones.find((m) => m.id === milestoneId);
+    if (liveMs && liveMs.status !== 'CREATED' && liveMs.status !== 'FUNDING_PENDING') {
+      return undefined;
+    }
     const localPending = pendingPaymentByMilestone[milestoneId];
     if (localPending) return localPending;
     const hydrated = payments.find(
@@ -193,6 +248,7 @@ export function ContractRoomPanel({
     setBusyId(milestoneId);
     try {
       const res = await northstarService.createFundingOrder(milestoneId, provider);
+      patchLocalMilestone(milestoneId, 'FUNDING_PENDING');
       setPendingPaymentByMilestone((prev) => ({
         ...prev,
         [milestoneId]: {
@@ -377,20 +433,17 @@ export function ContractRoomPanel({
       setReviewComment('');
       const authorObj =
         viewerRole === 'CLIENT' ? liveContract.client : liveContract.freelancer;
-      updateLiveContract((prev) => ({
+      setLocalReviews((prev) => [
+        {
+          id: `temp-rev-${Date.now()}`,
+          authorId: authorObj?.id,
+          rating: reviewRating,
+          comment,
+          createdAt: new Date().toISOString(),
+          author: { id: authorObj?.id || 'me', fullName: authorObj?.fullName || 'You' },
+        },
         ...prev,
-        reviews: [
-          {
-            id: `temp-rev-${Date.now()}`,
-            authorId: authorObj?.id,
-            rating: reviewRating,
-            comment,
-            createdAt: new Date().toISOString(),
-            author: { id: authorObj?.id || 'me', fullName: authorObj?.fullName || 'You' },
-          },
-          ...(prev.reviews ?? []),
-        ],
-      }));
+      ]);
       await onRefresh();
       toast.success('Verified review published.');
     } catch (err: unknown) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -117,6 +117,20 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [wizardStep, setWizardStep] = useState(1);
+  const loadSeqRef = useRef(0);
+
+  const userId = user?.id;
+  const clientContracts = useMemo(
+    () =>
+      userId
+        ? contracts.filter(
+            (c) =>
+              c.client?.id === userId ||
+              (Boolean(c.organization) && c.freelancer?.id !== userId),
+          )
+        : contracts,
+    [contracts, userId],
+  );
 
   // 10-step Post a Job form state
   const [title, setTitle] = useState('');
@@ -145,6 +159,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
   }, []);
 
   const loadClientData = useCallback(async (forceRefresh = false) => {
+    const reqId = ++loadSeqRef.current;
     const cacheKey = user?.id || 'anon';
     const cached = !forceRefresh ? clientShellCache.get(cacheKey) : undefined;
     if (cached) {
@@ -166,32 +181,36 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     try {
       const [jobsRes, ctrs, finRes, savedRes, analyticsRes, reviewsRes, profilesRes] =
         await Promise.all([
-          northstarService.listJobs({ mine: true, limit: 30 }).catch(() => ({ items: [] as MarketplaceJob[] })),
-          northstarService.listContracts().catch(() => []),
+          northstarService.listJobs({ mine: true, limit: 30 }).catch(() => null),
+          northstarService.listContracts().catch(() => null),
           northstarService.getFinancialOverviewSafe(),
-          northstarService.listSavedTalent().catch(() => []),
+          northstarService.listSavedTalent().catch(() => null),
           northstarService.getMyAnalytics().catch(() => null),
           northstarService.getMyReviews().catch(() => null),
           northstarService.getMyProfiles().catch(() => null),
         ]);
+      if (reqId !== loadSeqRef.current) return;
       const fin = finRes.data;
       setFinanceError(finRes.error);
-      const loadedJobs = jobsRes.items ?? [];
+      const prevCached = clientShellCache.get(cacheKey);
+      const loadedJobs = jobsRes ? jobsRes.items ?? [] : (prevCached?.myJobs ?? []);
+      const loadedContracts = ctrs ?? prevCached?.contracts ?? [];
+      const loadedSaved = savedRes ?? prevCached?.savedTalent ?? [];
       const cp = (profilesRes?.clientProfile as Record<string, unknown> | null | undefined) ?? null;
       clientShellCache.set(cacheKey, {
         ts: Date.now(),
         myJobs: loadedJobs,
-        contracts: ctrs,
-        finance: fin,
-        savedTalent: savedRes,
-        analytics: analyticsRes,
-        reviews: reviewsRes,
-        clientProfile: cp,
+        contracts: loadedContracts,
+        finance: fin ?? prevCached?.finance ?? null,
+        savedTalent: loadedSaved,
+        analytics: analyticsRes ?? prevCached?.analytics ?? null,
+        reviews: reviewsRes ?? prevCached?.reviews ?? null,
+        clientProfile: cp ?? prevCached?.clientProfile ?? null,
       });
-      setMyJobs(loadedJobs);
-      setContracts(ctrs);
+      if (jobsRes) setMyJobs(loadedJobs);
+      if (ctrs) setContracts(loadedContracts);
       if (fin) setFinance(fin);
-      setSavedTalent(savedRes);
+      if (savedRes) setSavedTalent(loadedSaved);
       if (analyticsRes) setAnalytics(analyticsRes);
       if (reviewsRes) setReviews(reviewsRes);
       applyClientProfile(cp);
@@ -199,7 +218,9 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         setSelectedJobId((prev) => prev || loadedJobs[0].id);
       }
     } finally {
-      setIsLoading(false);
+      if (reqId === loadSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [applyClientProfile, user?.id]);
 
@@ -430,11 +451,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
             <p className="text-xs text-slate-500">Active contracts</p>
             <p className="text-xl font-semibold mt-1 tabular-nums">
-              {contracts.filter((c) => c.status === 'ACTIVE').length}
+              {clientContracts.filter((c) => c.status === 'ACTIVE').length}
             </p>
-            {contracts.length > 0 && (
+            {clientContracts.length > 0 && (
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                {contracts.filter((c) => c.status === 'COMPLETED').length} completed · {contracts.length} total
+                {clientContracts.filter((c) => c.status === 'COMPLETED').length} completed · {clientContracts.length} total
               </p>
             )}
           </div>
@@ -1115,14 +1136,14 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         {(section === 'contracts' || section === 'dashboard') && (
           <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Client contracts & escrow vaults ({contracts.length})
+              Client contracts & escrow vaults ({clientContracts.length})
             </h2>
-            {contracts.length === 0 ? (
+            {clientContracts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
                 Publish a project or hire a shortlisted applicant to manage milestones and escrow releases here.
               </div>
             ) : (
-              contracts.map((ctr) => (
+              clientContracts.map((ctr) => (
                 <ContractRoomPanel
                   key={ctr.id}
                   contract={ctr}
@@ -1140,11 +1161,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               Deliverables & Task Execution Board
             </h2>
-            {contracts.length === 0 ? (
+            {clientContracts.length === 0 ? (
               <p className="text-sm text-slate-500">No active contract execution boards yet.</p>
             ) : (
               <div className="space-y-3">
-                {contracts.map((ctr) => (
+                {clientContracts.map((ctr) => (
                   <div
                     key={ctr.id}
                     className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2"
@@ -1181,11 +1202,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               All Milestone Escrow Schedules
             </h2>
-            {contracts.flatMap((c) => c.milestones.map((m) => ({ c, m }))).length === 0 ? (
+            {clientContracts.flatMap((c) => c.milestones.map((m) => ({ c, m }))).length === 0 ? (
               <p className="text-sm text-slate-500">No milestones scheduled yet.</p>
             ) : (
               <div className="space-y-2 text-xs">
-                {contracts.flatMap((c) =>
+                {clientContracts.flatMap((c) =>
                   c.milestones.map((m) => (
                     <div
                       key={m.id}
@@ -1211,7 +1232,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           </div>
         )}
 
-        {section === 'messages' && <ContractMessagesHub contracts={contracts} viewerRole="CLIENT" />}
+        {section === 'messages' && <ContractMessagesHub contracts={clientContracts} viewerRole="CLIENT" />}
 
         {section === 'reviews' && (
           <ReviewsLedgerPanel reviews={reviews} isLoading={isLoading} roleLabel="Client" />
