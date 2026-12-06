@@ -360,9 +360,16 @@ export function ContractRoomPanel({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (reviewComment.trim().length < 5) return;
+    const trimmed = reviewComment.trim();
+    if (trimmed.length > 0 && trimmed.length < 5) {
+      toast.error('Enter at least 5 characters of feedback, or leave blank to publish your star rating.');
+      return;
+    }
+    const comment =
+      trimmed.length >= 5
+        ? trimmed
+        : `Rated ${reviewRating}/5 stars for verified contract delivery.`;
     try {
-      const comment = reviewComment.trim();
       await northstarService.submitReview(liveContract.id, {
         rating: reviewRating,
         comment,
@@ -474,13 +481,19 @@ export function ContractRoomPanel({
               <MessageSquare className="w-3.5 h-3.5" /> Contract chat
             </Link>
           )}
-          <button
-            type="button"
-            onClick={() => setShowDisputeForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" /> Dispute
-          </button>
+          {liveContract.status === 'COMPLETED' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Settled &amp; Completed
+            </span>
+          ) : liveContract.status !== 'CANCELLED' ? (
+            <button
+              type="button"
+              onClick={() => setShowDisputeForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" /> Dispute
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -855,21 +868,27 @@ export function ContractRoomPanel({
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Delivery Tasks ({liveContract.tasks?.length ?? 0})
           </h4>
-          <form onSubmit={handleAddTask} className="flex gap-2">
-            <input
-              type="text"
-              value={taskTitle}
-              onChange={(e) => setTaskTitle(e.target.value)}
-              placeholder="Add project task..."
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-blue-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add
-            </button>
-          </form>
+          {liveContract.status !== 'COMPLETED' && liveContract.status !== 'CANCELLED' ? (
+            <form onSubmit={handleAddTask} className="flex gap-2">
+              <input
+                type="text"
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="Add project task..."
+                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-blue-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </form>
+          ) : (liveContract.tasks?.length ?? 0) === 0 ? (
+            <p className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 px-3 py-2 text-xs text-slate-500">
+              Contract completed — sprint tasks are archived.
+            </p>
+          ) : null}
           <div className="space-y-1.5">
             {(liveContract.tasks ?? []).map((task) => (
               <div
@@ -879,24 +898,30 @@ export function ContractRoomPanel({
                 <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
                   {task.title}
                 </span>
-                <select
-                  value={task.status}
-                  onChange={async (e) => {
-                    try {
-                      await northstarService.updateTaskStatus(liveContract.id, task.id, e.target.value);
-                      await onRefresh();
-                    } catch (err: unknown) {
-                      toast.error(getApiErrorMessage(err, 'Could not update task status.'));
-                    }
-                  }}
-                  aria-label={`Task status for ${task.title}`}
-                  className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
-                >
-                  <option value="TODO">TODO</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="REVIEW">REVIEW</option>
-                  <option value="DONE">DONE</option>
-                </select>
+                {liveContract.status === 'COMPLETED' || liveContract.status === 'CANCELLED' ? (
+                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    {task.status}
+                  </span>
+                ) : (
+                  <select
+                    value={task.status}
+                    onChange={async (e) => {
+                      try {
+                        await northstarService.updateTaskStatus(liveContract.id, task.id, e.target.value);
+                        await onRefresh();
+                      } catch (err: unknown) {
+                        toast.error(getApiErrorMessage(err, 'Could not update task status.'));
+                      }
+                    }}
+                    aria-label={`Task status for ${task.title}`}
+                    className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
+                  >
+                    <option value="TODO">TODO</option>
+                    <option value="IN_PROGRESS">IN_PROGRESS</option>
+                    <option value="REVIEW">REVIEW</option>
+                    <option value="DONE">DONE</option>
+                  </select>
+                )}
               </div>
             ))}
           </div>
@@ -906,7 +931,9 @@ export function ContractRoomPanel({
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Time Logs ({liveContract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0} mins)
           </h4>
-          {viewerRole === 'FREELANCER' && (
+          {viewerRole === 'FREELANCER' &&
+            liveContract.status !== 'COMPLETED' &&
+            liveContract.status !== 'CANCELLED' && (
             <form onSubmit={handleLogTime} className="flex flex-wrap gap-2">
               <input
                 type="number"
@@ -1026,21 +1053,22 @@ export function ContractRoomPanel({
                     Verified 1–5★ review unlocks once at least one milestone is approved or settled.
                   </p>
                 ) : (
-                  <form onSubmit={handleSubmitReview} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      placeholder={`Share verified feedback for ${targetName}...`}
-                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
-                    />
-                    <button
-                      type="submit"
-                      disabled={reviewComment.trim().length < 5}
-                      className="inline-flex items-center gap-1 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
-                    >
-                      <Star className="w-3.5 h-3.5 fill-current" /> Publish Review
-                    </button>
+                  <form onSubmit={handleSubmitReview} className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder={`Optional note for ${targetName} (or click Publish Review with stars)...`}
+                        className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" /> Publish Review
+                      </button>
+                    </div>
                   </form>
                 )}
               </div>
