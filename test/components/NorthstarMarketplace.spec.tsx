@@ -177,6 +177,56 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders submitted deliverable attachment links, image preview, and client review note', () => {
+    render(
+      <ContractRoomPanel
+        viewerRole="CLIENT"
+        onRefresh={vi.fn()}
+        contract={{
+          id: 'ctr-deliv-1',
+          title: 'Campus Fest Promo Reel',
+          contractType: 'MILESTONE',
+          agreedPriceMinor: 300000,
+          commissionBps: 1000,
+          currency: 'INR',
+          status: 'ACTIVE',
+          createdAt: '2026-12-06T00:00:00.000Z',
+          client: { id: 'c1', fullName: 'Client A', username: 'clienta' },
+          freelancer: { id: 'f1', fullName: 'Free A', username: 'freea' },
+          milestones: [
+            {
+              id: 'ms-deliv-1',
+              title: 'Primary Delivery',
+              amountMinor: 300000,
+              currency: 'INR',
+              sequenceOrder: 1,
+              revisionCount: 0,
+              status: 'SUBMITTED',
+              deliverables: [
+                {
+                  id: 'del-1',
+                  notes:
+                    'Final cut ready [download.jpeg](https://res.cloudinary.com/demo/image/upload/v1/download.jpeg)',
+                  reviewFeedback: 'Please boost caption font size by 15%.',
+                  status: 'SUBMITTED',
+                  createdAt: '2026-12-06T00:10:00.000Z',
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Final cut ready')).toBeInTheDocument();
+    const attachmentLink = screen.getByRole('link', { name: /download\.jpeg/i });
+    expect(attachmentLink).toHaveAttribute(
+      'href',
+      'https://res.cloudinary.com/demo/image/upload/v1/download.jpeg',
+    );
+    expect(screen.getByText(/Please boost caption font size by 15%\./i)).toBeInTheDocument();
+  });
+
   it('renders WorkspaceModeSwitcher in grid layout without horizontal clipping for all 4 roles', () => {
     const onSwitch = vi.fn();
     render(

@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  ExternalLink,
+  FileText,
   MessageSquare,
   Plus,
   Send,
@@ -27,6 +29,53 @@ import type {
   MarketplaceContract,
   PaymentProviderType,
 } from '../../types/northstar.types';
+
+interface ParsedDeliverableLink {
+  label: string;
+  url: string;
+  isImage: boolean;
+}
+
+const SAFE_URL_PREFIX = /^https?:\/\//i;
+const IMAGE_URL_HINT = /(\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$|\/image\/upload\/)/i;
+
+function parseDeliverableContent(rawNotes: string): {
+  summaryText: string;
+  links: ParsedDeliverableLink[];
+} {
+  const links: ParsedDeliverableLink[] = [];
+  const seenUrls = new Set<string>();
+
+  const withoutMd = rawNotes.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, (_, label: string, url: string) => {
+    if (SAFE_URL_PREFIX.test(url) && !seenUrls.has(url)) {
+      seenUrls.add(url);
+      links.push({
+        label: label.trim() || 'Attached file',
+        url,
+        isImage: IMAGE_URL_HINT.test(url) || IMAGE_URL_HINT.test(label),
+      });
+    }
+    return '';
+  });
+
+  const summaryText = withoutMd
+    .replace(/https?:\/\/[^\s)]+/gi, (url: string) => {
+      if (SAFE_URL_PREFIX.test(url) && !seenUrls.has(url)) {
+        seenUrls.add(url);
+        const tail = url.split('/').pop()?.split('?')[0] || 'Open link';
+        links.push({
+          label: decodeURIComponent(tail).slice(0, 48),
+          url,
+          isImage: IMAGE_URL_HINT.test(url),
+        });
+      }
+      return '';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { summaryText, links };
+}
 
 interface ContractRoomPanelProps {
   contract: MarketplaceContract;
@@ -559,6 +608,7 @@ export function ContractRoomPanel({
                           await onRefresh();
                         } catch (err) {
                           toast.error(getApiErrorMessage(err, 'Auto-approve window not elapsed yet.'));
+                          await onRefresh();
                         } finally {
                           setBusyId(null);
                         }
@@ -570,14 +620,61 @@ export function ContractRoomPanel({
                   </div>
                 )}
 
+                {latestDeliverable && (() => {
+                  const parsedDeliverable = parseDeliverableContent(latestDeliverable.notes || '');
+                  return (
+                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                          Latest Submitted Work
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {latestDeliverable.status}
+                        </span>
+                      </div>
+                      {parsedDeliverable.summaryText && (
+                        <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
+                          {parsedDeliverable.summaryText}
+                        </p>
+                      )}
+                      {parsedDeliverable.links.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {parsedDeliverable.links.map((item) => (
+                            <a
+                              key={item.url}
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline"
+                            >
+                              {item.isImage ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={item.url}
+                                  alt={item.label}
+                                  className="h-5 w-5 rounded object-cover border border-blue-200"
+                                />
+                              ) : (
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span>{item.label}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                      {latestDeliverable.reviewFeedback && (
+                        <p className="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+                          <strong>Client review note:</strong> {latestDeliverable.reviewFeedback}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {viewerRole === 'CLIENT' &&
                   (ms.status === 'SUBMITTED' || ms.status === 'UNDER_REVIEW') && (
                     <div className="space-y-2 rounded-lg border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 p-3">
-                      {latestDeliverable && (
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          <strong>Submitted notes:</strong> {latestDeliverable.notes}
-                        </p>
-                      )}
                       <input
                         type="text"
                         value={revisionFeedback[ms.id] || ''}
