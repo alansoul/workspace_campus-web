@@ -97,7 +97,15 @@ export interface ServiceOrderItem {
   revisionsIncluded: number;
   requirementsJson?: Record<string, unknown> | null;
   deliveryNotes?: string | null;
-  deliveryFilesJson?: Array<{ name: string; url: string }> | null;
+  deliveryFilesJson?: Array<{
+    name: string;
+    url: string;
+    relativePath?: string;
+    mimeType?: string;
+    size?: number;
+    kind?: string;
+    provider?: string;
+  }> | null;
   status: string;
   dueAt?: string | null;
   createdAt: string;
@@ -268,15 +276,49 @@ export interface SavedSearchItem {
 }
 
 export const workflowV2Service = {
-  async uploadAttachment(file: File): Promise<{
+  async uploadAttachment(
+    file: File,
+    relativePath?: string,
+  ): Promise<{
     fileUrl: string;
     fileName: string;
+    relativePath?: string;
+    mimeType?: string;
     fileSize: number;
+    kind?: string;
     storageProvider: string;
   }> {
     const form = new FormData();
     form.append('file', file);
+    if (relativePath) {
+      form.append('relativePath', relativePath);
+    }
     const { data } = await axiosInstance.post('/freelance/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  async uploadAttachmentBatch(files: File[]): Promise<{
+    items: Array<{
+      fileUrl: string;
+      fileName: string;
+      relativePath?: string;
+      mimeType?: string;
+      fileSize: number;
+      kind?: string;
+      storageProvider: string;
+    }>;
+  }> {
+    const form = new FormData();
+    const relPaths: string[] = [];
+    for (const file of files) {
+      form.append('files', file);
+      const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+      relPaths.push(rel);
+    }
+    form.append('relativePaths', JSON.stringify(relPaths));
+    const { data } = await axiosInstance.post('/freelance/upload-batch', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return data;
@@ -376,7 +418,18 @@ export const workflowV2Service = {
 
   async deliverServiceOrder(
     orderId: string,
-    payload: { notes: string; files?: Array<{ name: string; url: string }> },
+    payload: {
+      notes: string;
+      files?: Array<{
+        name: string;
+        url: string;
+        relativePath?: string;
+        mimeType?: string;
+        size?: number;
+        kind?: string;
+        provider?: string;
+      }>;
+    },
   ) {
     const { data } = await axiosInstance.post(
       `/freelance/service-orders/${orderId}/deliver`,

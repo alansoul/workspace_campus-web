@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  ExternalLink,
-  FileText,
   MessageSquare,
   Plus,
   Send,
@@ -24,6 +22,11 @@ import {
 import { openRazorpayCheckout } from '../../services/gatewayCheckout';
 import { workflowV2Service } from '../../services/workflowV2.service';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import {
+  DeliverableAttachmentComposer,
+  DeliverableMediaGallery,
+  type DeliverableFileRef,
+} from './DeliverableMediaGallery';
 import type {
   FinancialOverviewResponse,
   MarketplaceContract,
@@ -31,53 +34,6 @@ import type {
   MilestoneStatus,
   PaymentProviderType,
 } from '../../types/northstar.types';
-
-interface ParsedDeliverableLink {
-  label: string;
-  url: string;
-  isImage: boolean;
-}
-
-const SAFE_URL_PREFIX = /^https?:\/\//i;
-const IMAGE_URL_HINT = /(\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$|\/image\/upload\/)/i;
-
-function parseDeliverableContent(rawNotes: string): {
-  summaryText: string;
-  links: ParsedDeliverableLink[];
-} {
-  const links: ParsedDeliverableLink[] = [];
-  const seenUrls = new Set<string>();
-
-  const withoutMd = rawNotes.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, (_, label: string, url: string) => {
-    if (SAFE_URL_PREFIX.test(url) && !seenUrls.has(url)) {
-      seenUrls.add(url);
-      links.push({
-        label: label.trim() || 'Attached file',
-        url,
-        isImage: IMAGE_URL_HINT.test(url) || IMAGE_URL_HINT.test(label),
-      });
-    }
-    return '';
-  });
-
-  const summaryText = withoutMd
-    .replace(/https?:\/\/[^\s)]+/gi, (url: string) => {
-      if (SAFE_URL_PREFIX.test(url) && !seenUrls.has(url)) {
-        seenUrls.add(url);
-        const tail = url.split('/').pop()?.split('?')[0] || 'Open link';
-        links.push({
-          label: decodeURIComponent(tail).slice(0, 48),
-          url,
-          isImage: IMAGE_URL_HINT.test(url),
-        });
-      }
-      return '';
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return { summaryText, links };
-}
 
 interface ContractRoomPanelProps {
   contract: MarketplaceContract;
@@ -107,6 +63,9 @@ export function ContractRoomPanel({
   onRefresh,
 }: ContractRoomPanelProps) {
   const [deliverableNotes, setDeliverableNotes] = useState<Record<string, string>>({});
+  const [deliverableAttachments, setDeliverableAttachments] = useState<
+    Record<string, DeliverableFileRef[]>
+  >({});
   const [revisionFeedback, setRevisionFeedback] = useState<Record<string, string>>({});
   const [taskTitle, setTaskTitle] = useState('');
   const [timeMinutes, setTimeMinutes] = useState('60');
@@ -312,27 +271,38 @@ export function ContractRoomPanel({
   };
 
   const handleSubmitDeliverable = async (milestoneId: string) => {
-    const notes = (deliverableNotes[milestoneId] || '').trim();
-    if (notes.length < 5) {
-      toast.error('Enter deliverable notes describing the completed work.');
+    const rawNotes = (deliverableNotes[milestoneId] || '').trim();
+    const attached = deliverableAttachments[milestoneId] || [];
+    if (rawNotes.length < 2 && attached.length === 0) {
+      toast.error('Add a deliverable summary, attach files/folder, or add a Drive/URL link.');
       return;
     }
+    const notes =
+      rawNotes.length >= 2
+        ? rawNotes
+        : `Submitted ${attached.length} deliverable ${attached.length === 1 ? 'item' : 'items'}.`;
     setBusyId(milestoneId);
     try {
-      await northstarService.submitDeliverable(milestoneId, notes);
+      await northstarService.submitDeliverable(
+        milestoneId,
+        notes,
+        attached.length > 0 ? attached : undefined,
+      );
       toast.success('Deliverable submitted for client review.');
       setDeliverableNotes((prev) => ({ ...prev, [milestoneId]: '' }));
+      setDeliverableAttachments((prev) => ({ ...prev, [milestoneId]: [] }));
       patchLocalMilestone(milestoneId, 'SUBMITTED', {
         newDeliverable: {
           id: `temp-${Date.now()}`,
           notes,
+          fileRefs: attached.length > 0 ? attached : undefined,
           status: 'SUBMITTED',
           createdAt: new Date().toISOString(),
         },
       });
       await onRefresh();
-    } catch {
-      toast.error('Could not submit deliverable.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not submit deliverable.'));
     } finally {
       setBusyId(null);
     }
@@ -725,52 +695,39 @@ export function ContractRoomPanel({
                           </button>
                         )}
                       </div>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          value={deliverableNotes[ms.id] || ''}
-                          onChange={(e) =>
-                            setDeliverableNotes((prev) => ({
+                      <div className="space-y-2.5">
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={deliverableNotes[ms.id] || ''}
+                            onChange={(e) =>
+                              setDeliverableNotes((prev) => ({
+                                ...prev,
+                                [ms.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Summary or paste any Google Drive, Figma, GitHub, YouTube, or Dropbox links..."
+                            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === ms.id}
+                            onClick={() => handleSubmitDeliverable(ms.id)}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer shrink-0"
+                          >
+                            <Send className="w-3.5 h-3.5" /> Submit deliverable
+                          </button>
+                        </div>
+                        <DeliverableAttachmentComposer
+                          items={deliverableAttachments[ms.id] || []}
+                          disabled={busyId === ms.id}
+                          onChange={(next) =>
+                            setDeliverableAttachments((prev) => ({
                               ...prev,
-                              [ms.id]: e.target.value,
+                              [ms.id]: next,
                             }))
                           }
-                          placeholder="Deliverable summary, PR link, or test evidence..."
-                          className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                         />
-                        <label className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50">
-                          <span>Attach file</span>
-                          <input
-                            type="file"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const f = e.target.files?.[0];
-                              e.target.value = '';
-                              if (!f) return;
-                              setBusyId(ms.id);
-                              try {
-                                const uploaded = await workflowV2Service.uploadAttachment(f);
-                                setDeliverableNotes((prev) => ({
-                                  ...prev,
-                                  [ms.id]: `${prev[ms.id] ? `${prev[ms.id]} ` : ''}[${uploaded.fileName}](${uploaded.fileUrl})`,
-                                }));
-                                toast.success(`Attached ${uploaded.fileName}`);
-                              } catch (err) {
-                                toast.error(getApiErrorMessage(err, 'File upload failed.'));
-                              } finally {
-                                setBusyId(null);
-                              }
-                            }}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={busyId === ms.id}
-                          onClick={() => handleSubmitDeliverable(ms.id)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer"
-                        >
-                          <Send className="w-3.5 h-3.5" /> Submit deliverable
-                        </button>
                       </div>
                     </div>
                   )}
@@ -803,57 +760,27 @@ export function ContractRoomPanel({
                   </div>
                 )}
 
-                {latestDeliverable && (() => {
-                  const parsedDeliverable = parseDeliverableContent(latestDeliverable.notes || '');
-                  return (
-                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                          Latest Submitted Work
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          {latestDeliverable.status}
-                        </span>
-                      </div>
-                      {parsedDeliverable.summaryText && (
-                        <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
-                          {parsedDeliverable.summaryText}
-                        </p>
-                      )}
-                      {parsedDeliverable.links.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {parsedDeliverable.links.map((item) => (
-                            <a
-                              key={item.url}
-                              href={item.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline"
-                            >
-                              {item.isImage ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={item.url}
-                                  alt={item.label}
-                                  className="h-5 w-5 rounded object-cover border border-blue-200"
-                                />
-                              ) : (
-                                <FileText className="w-3.5 h-3.5 shrink-0" />
-                              )}
-                              <span>{item.label}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0" />
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                      {latestDeliverable.reviewFeedback && (
-                        <p className="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-                          <strong>Client review note:</strong> {latestDeliverable.reviewFeedback}
-                        </p>
-                      )}
+                {latestDeliverable && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-950/75 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        Latest Submitted Work
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {latestDeliverable.status}
+                      </span>
                     </div>
-                  );
-                })()}
+                    <DeliverableMediaGallery
+                      notes={latestDeliverable.notes}
+                      fileRefs={latestDeliverable.fileRefs}
+                    />
+                    {latestDeliverable.reviewFeedback && (
+                      <p className="rounded-lg border border-amber-200 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+                        <strong>Client review note:</strong> {latestDeliverable.reviewFeedback}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {viewerRole === 'CLIENT' &&
                   (ms.status === 'SUBMITTED' || ms.status === 'UNDER_REVIEW') && (

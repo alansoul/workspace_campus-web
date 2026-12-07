@@ -13,6 +13,7 @@ import {
   RoleAnalyticsPanel,
 } from '../../src/features/freelance/ui/northstar/RoleInsightsPanels';
 import { BillingAndInvoicesPanel } from '../../src/features/freelance/ui/northstar/BillingAndInvoicesPanel';
+import { DeliverableMediaGallery } from '../../src/features/freelance/ui/northstar/DeliverableMediaGallery';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../src/proxy';
 import * as apiModule from '../../src/lib/api';
@@ -639,5 +640,41 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(
       screen.queryByRole('button', { name: /Confirm Sandbox Capture/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('renders Drive links, PDF cards, inline audio player, and grouped folder bundles in DeliverableMediaGallery', () => {
+    const { container } = render(
+      <DeliverableMediaGallery
+        notes="Final exports ready: https://drive.google.com/drive/folders/abc123"
+        fileRefs={[
+          {
+            name: 'voiceover.mp3',
+            url: 'https://res.cloudinary.com/demo/video/upload/voiceover.mp3',
+            kind: 'audio',
+            size: 2048000,
+          },
+          {
+            name: 'brand-guide.pdf',
+            url: 'https://res.cloudinary.com/demo/raw/upload/brand-guide.pdf',
+            kind: 'pdf',
+            size: 512000,
+          },
+          {
+            name: 'reel-9x16.mp4',
+            url: 'https://res.cloudinary.com/demo/video/upload/reel-9x16.mp4',
+            relativePath: 'exports/9x16/reel-9x16.mp4',
+            kind: 'video',
+            size: 4096000,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Google Drive Folder')).toBeInTheDocument();
+    expect(screen.getByText('voiceover.mp3')).toBeInTheDocument();
+    expect(container.querySelector('audio')).toBeTruthy();
+    expect(screen.getByText('brand-guide.pdf')).toBeInTheDocument();
+    expect(screen.getByText('exports/')).toBeInTheDocument();
+    expect(screen.getByText('exports/9x16/reel-9x16.mp4')).toBeInTheDocument();
   });
 });

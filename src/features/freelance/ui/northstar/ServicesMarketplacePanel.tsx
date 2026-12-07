@@ -32,6 +32,11 @@ import {
 } from '../../services/workflowV2.service';
 import { getApiErrorMessage, northstarService } from '../../services/northstar.service';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import {
+  DeliverableAttachmentComposer,
+  DeliverableMediaGallery,
+  type DeliverableFileRef,
+} from './DeliverableMediaGallery';
 
 const SERVICE_CATEGORIES = ['All', ...UNIVERSAL_WORK_CATEGORIES];
 
@@ -105,7 +110,7 @@ export function ServicesMarketplacePanel({
   // Order delivery / requirements inline states
   const [deliveryNotes, setDeliveryNotes] = useState<Record<string, string>>({});
   const [deliveryFiles, setDeliveryFiles] = useState<
-    Record<string, Array<{ name: string; url: string }>>
+    Record<string, DeliverableFileRef[]>
   >({});
   const [reqDrafts, setReqDrafts] = useState<Record<string, string>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -335,25 +340,6 @@ export function ServicesMarketplacePanel({
     }
   };
 
-  const handleUploadDeliveryFile = async (orderId: string, file: File) => {
-    setUploadingId(orderId);
-    try {
-      const uploaded = await workflowV2Service.uploadAttachment(file);
-      setDeliveryFiles((prev) => ({
-        ...prev,
-        [orderId]: [
-          ...(prev[orderId] || []),
-          { name: uploaded.fileName, url: uploaded.fileUrl },
-        ],
-      }));
-      toast.success(`Attached ${uploaded.fileName}`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'File upload failed.'));
-    } finally {
-      setUploadingId(null);
-    }
-  };
-
   const handleUploadThumbnail = async (file: File) => {
     setUploadingId('thumb');
     try {
@@ -480,12 +466,12 @@ export function ServicesMarketplacePanel({
                     </div>
                   )}
 
-                  {/* Step 2: Seller delivers work with file attachments */}
+                  {/* Step 2: Seller delivers work with universal files, folders, audio & links */}
                   {isSeller &&
                     (order.status === 'IN_PROGRESS' || order.status === 'REVISION_REQUESTED') && (
-                      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2.5">
-                        <p className="text-xs font-semibold text-zinc-800">
-                          Deliver completed work with file attachments
+                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0D1424] p-4 space-y-2.5">
+                        <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">
+                          Deliver completed work (files, PDFs, audio, folders, or Drive/URL links)
                         </p>
                         <textarea
                           rows={2}
@@ -496,25 +482,20 @@ export function ServicesMarketplacePanel({
                               [order.id]: e.target.value,
                             }))
                           }
-                          placeholder="Summarize deliverables, demo links, and setup instructions..."
-                          className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-[#14A800]"
+                          placeholder="Summarize deliverables or paste Google Drive, Figma, GitHub, YouTube, or Dropbox links..."
+                          className="w-full rounded-xl border border-zinc-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-zinc-800 dark:text-slate-100 outline-none focus:border-[#14A800]"
                         />
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
-                            <FileUp className="h-3.5 w-3.5" />
-                            <span>
-                              {uploadingId === order.id ? 'Uploading...' : 'Attach Deliverable File'}
-                            </span>
-                            <input
-                              type="file"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) void handleUploadDeliveryFile(order.id, f);
-                                e.target.value = '';
-                              }}
-                            />
-                          </label>
+                        <DeliverableAttachmentComposer
+                          items={deliveryFiles[order.id] || []}
+                          disabled={busyActionId === order.id}
+                          onChange={(next) =>
+                            setDeliveryFiles((prev) => ({
+                              ...prev,
+                              [order.id]: next,
+                            }))
+                          }
+                        />
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
                             disabled={busyActionId === order.id}
@@ -526,6 +507,8 @@ export function ServicesMarketplacePanel({
                                   files: deliveryFiles[order.id] || [],
                                 });
                                 toast.success('Delivery sent to client for review!');
+                                setDeliveryNotes((prev) => ({ ...prev, [order.id]: '' }));
+                                setDeliveryFiles((prev) => ({ ...prev, [order.id]: [] }));
                                 await loadData();
                                 onRefreshCounts?.();
                               } catch (err) {
@@ -539,45 +522,21 @@ export function ServicesMarketplacePanel({
                             {busyActionId === order.id ? 'Delivering...' : 'Deliver Order'}
                           </button>
                         </div>
-                        {(deliveryFiles[order.id] || []).length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {(deliveryFiles[order.id] || []).map((f, idx) => (
-                              <a
-                                key={idx}
-                                href={f.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#14A800] underline"
-                              >
-                                {f.name}
-                              </a>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     )}
 
                   {/* Step 3: Buyer reviews delivered work */}
-                  {order.deliveryNotes && (
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-2">
-                      <p className="text-xs font-semibold text-zinc-800">Latest Delivery</p>
-                      <p className="text-xs text-zinc-600">{order.deliveryNotes}</p>
-                      {Array.isArray(order.deliveryFilesJson) &&
-                        order.deliveryFilesJson.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {order.deliveryFilesJson.map((file, i) => (
-                              <a
-                                key={i}
-                                href={file.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:underline"
-                              >
-                                {file.name}
-                              </a>
-                            ))}
-                          </div>
-                        )}
+                  {(order.deliveryNotes ||
+                    (Array.isArray(order.deliveryFilesJson) &&
+                      order.deliveryFilesJson.length > 0)) && (
+                    <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-[#0D1424] p-3.5 space-y-2.5">
+                      <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">
+                        Latest Delivery
+                      </p>
+                      <DeliverableMediaGallery
+                        notes={order.deliveryNotes}
+                        fileRefs={order.deliveryFilesJson}
+                      />
                       {isBuyer && order.status === 'DELIVERED' && (
                         <div className="flex flex-wrap gap-2 pt-1">
                           <button
@@ -869,10 +828,10 @@ export function ServicesMarketplacePanel({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-zinc-900">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {mode === 'my-services' ? 'My Published Services' : 'Explore Services'}
           </h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-500 dark:text-slate-400">
             {mode === 'my-services'
               ? 'Productized services with Basic, Standard & Premium tiers clients can order immediately.'
               : 'Browse ready-to-buy student & specialist services with transparent 3-tier packages and escrow protection.'}
@@ -887,15 +846,15 @@ export function ServicesMarketplacePanel({
         </button>
       </div>
 
-      {/* Crisp Fiverr/Upwork White Search & Category Bar */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3">
+      {/* Adaptive Light × Obsidian Dark Search & Category Bar */}
+      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-4 space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search services like React website, Figma UI, Python automation, logo design..."
-            className="w-full rounded-full border border-zinc-200 bg-zinc-50/70 py-2.5 pl-10 pr-4 text-sm text-zinc-900 outline-none focus:border-[#14A800] focus:bg-white"
+            className="w-full rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-slate-950/80 py-2.5 pl-10 pr-4 text-sm text-zinc-900 dark:text-slate-100 placeholder:text-zinc-400 dark:placeholder:text-slate-500 outline-none focus:border-[#14A800] focus:bg-white dark:focus:bg-slate-950"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -909,8 +868,8 @@ export function ServicesMarketplacePanel({
               }}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 !showSavedOnly && category === cat
-                  ? 'bg-zinc-900 text-white'
-                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                  ? 'bg-zinc-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-semibold'
+                  : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-600 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
               }`}
             >
               {cat}
@@ -922,7 +881,7 @@ export function ServicesMarketplacePanel({
             className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               showSavedOnly
                 ? 'bg-[#14A800] text-white'
-                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-700 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
             }`}
           >
             <Bookmark className={`h-3 w-3 ${showSavedOnly ? 'fill-current' : ''}`} />
@@ -932,17 +891,17 @@ export function ServicesMarketplacePanel({
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-sm text-zinc-500">
+        <div className="flex items-center justify-center py-16 text-sm text-zinc-500 dark:text-slate-400">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading services...
         </div>
       ) : (showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center space-y-3">
+        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-white/15 bg-white dark:bg-[#111827] p-12 text-center space-y-3">
           <Sparkles className="mx-auto h-8 w-8 text-[#14A800]" />
           <div>
-            <p className="text-base font-semibold text-zinc-900">
+            <p className="text-base font-semibold text-zinc-900 dark:text-white">
               {showSavedOnly ? 'No saved services yet' : 'No services published in this category yet'}
             </p>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-500 dark:text-slate-400">
               {showSavedOnly
                 ? 'Click the bookmark icon on any service card to save it here.'
                 : 'Be the first specialist to publish a 3-tier service listing with instant package checkout.'}
@@ -963,10 +922,10 @@ export function ServicesMarketplacePanel({
           {(showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).map((svc) => (
             <article
               key={svc.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] transition hover:border-zinc-300 dark:hover:border-emerald-500/40 hover:shadow-md"
             >
               {/* Cover thumbnail */}
-              <div className="relative h-40 w-full bg-zinc-100 overflow-hidden">
+              <div className="relative h-40 w-full bg-zinc-100 dark:bg-slate-900 overflow-hidden">
                 {svc.thumbnailUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -975,11 +934,11 @@ export function ServicesMarketplacePanel({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#EDF8EB] to-zinc-100 p-4 text-center">
-                    <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#0F6E00] shadow-2xs">
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#EDF8EB] to-zinc-100 dark:from-emerald-950/50 dark:to-slate-900 p-4 text-center">
+                    <span className="rounded-full bg-white dark:bg-slate-900/90 px-3 py-1 text-xs font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25 shadow-2xs">
                       {svc.category}
                     </span>
-                    <p className="mt-2 line-clamp-2 text-xs font-medium text-zinc-600">
+                    <p className="mt-2 line-clamp-2 text-xs font-medium text-zinc-600 dark:text-slate-300">
                       {svc.skills.slice(0, 3).join(' · ') || '3-Tier Service Package'}
                     </p>
                   </div>
@@ -992,7 +951,7 @@ export function ServicesMarketplacePanel({
                   className={`absolute right-3 top-3 rounded-full p-2 shadow-xs backdrop-blur-xs cursor-pointer transition-colors ${
                     savedIds.has(svc.id)
                       ? 'bg-[#14A800] text-white'
-                      : 'bg-white/90 text-zinc-600 hover:text-zinc-900'
+                      : 'bg-white/90 dark:bg-slate-900/90 text-zinc-600 dark:text-slate-300 hover:text-zinc-900 dark:hover:text-white'
                   }`}
                 >
                   <Bookmark className={`h-3.5 w-3.5 ${savedIds.has(svc.id) ? 'fill-current' : ''}`} />
@@ -1008,25 +967,25 @@ export function ServicesMarketplacePanel({
                     sizeClass="h-8 w-8 text-[11px]"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-zinc-900">
+                    <p className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                       {svc.seller?.fullName || 'Northstar Specialist'}
                     </p>
-                    <p className="truncate text-[11px] text-zinc-500">
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-slate-400">
                       {svc.seller?.university?.shortCode
                         ? `${svc.seller.university.shortCode} Verified Student`
                         : 'Verified Marketplace Seller'}
                     </p>
                   </div>
                   {(svc.reviewCount ?? 0) > 0 && Number(svc.ratingAvg) > 0 ? (
-                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-800">
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-800 dark:text-slate-100">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {Number(svc.ratingAvg).toFixed(1)}
-                      <span className="text-[11px] font-normal text-zinc-500">
+                      <span className="text-[11px] font-normal text-zinc-500 dark:text-slate-400">
                         ({svc.reviewCount})
                       </span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-slate-300">
                       <Star className="h-3 w-3 text-zinc-400" />
                       New
                     </span>
@@ -1035,7 +994,7 @@ export function ServicesMarketplacePanel({
 
                 <h3
                   onClick={() => handleOpenService(svc)}
-                  className="line-clamp-2 cursor-pointer text-[15px] font-semibold leading-snug text-zinc-900 group-hover:text-[#14A800]"
+                  className="line-clamp-2 cursor-pointer text-[15px] font-semibold leading-snug text-zinc-900 dark:text-white group-hover:text-[#14A800] dark:group-hover:text-emerald-400"
                 >
                   {svc.title}
                 </h3>
@@ -1044,7 +1003,7 @@ export function ServicesMarketplacePanel({
                   {svc.skills.slice(0, 4).map((sk) => (
                     <span
                       key={sk}
-                      className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
+                      className="rounded-md bg-zinc-100 dark:bg-slate-800/90 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:text-slate-300"
                     >
                       {sk}
                     </span>

@@ -215,10 +215,22 @@ export const northstarService = {
     return data;
   },
 
-  async submitDeliverable(milestoneId: string, notes: string) {
+  async submitDeliverable(
+    milestoneId: string,
+    notes: string,
+    fileRefs?: Array<{
+      name: string;
+      url: string;
+      relativePath?: string;
+      mimeType?: string;
+      size?: number;
+      kind?: string;
+      provider?: string;
+    }>,
+  ) {
     const { data } = await axiosInstance.post(
       `/freelance/milestones/${milestoneId}/deliverables`,
-      { notes },
+      { notes, ...(fileRefs && fileRefs.length > 0 ? { fileRefs } : {}) },
     );
     return data;
   },
