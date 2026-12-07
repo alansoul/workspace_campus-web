@@ -705,6 +705,12 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               actions={
                 <>
                   <Link
+                    href="/dashboard"
+                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/90 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#0F1D2E] dark:text-slate-100 hover:border-[#0F9D68]/50 transition shadow-2xs"
+                  >
+                    ← Dashboard
+                  </Link>
+                  <Link
                     href="/freelance"
                     className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 hover:text-[#0F9D68] transition shadow-2xs"
                   >
@@ -731,7 +737,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 />
               </div>
 
-              <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+              <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:pr-1">
                 <div className="hidden lg:block">
                   <PastelActiveModeCard
                     activeMode={pendingMode ?? 'CLIENT'}
@@ -794,7 +800,15 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   <PastelKpiCard
                     tone="lavender"
                     label="Payments & invoices"
-                    value={`${finance?.payments.length ?? 0} / ${finance?.invoices.length ?? 0}`}
+                    value={`${
+                      (finance?.payments ?? []).filter((p) => !userId || !p.clientId || p.clientId === userId)
+                        .length
+                    } / ${
+                      (finance?.invoices ?? []).filter((inv) => {
+                        const cId = inv.contract?.clientId ?? inv.contract?.client?.id;
+                        return !userId || !cId || cId === userId;
+                      }).length
+                    }`}
                     icon={CreditCard}
                     href="/client/billing"
                   />
@@ -1340,6 +1354,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <BillingAndInvoicesPanel
             finance={finance}
             mode="CLIENT"
+            currentUserId={user?.id}
             error={financeError}
             onRefresh={() => loadClientData(true)}
           />

@@ -282,6 +282,7 @@ export interface FinancialOverviewResponse {
   };
   payments: Array<{
     id: string;
+    clientId?: string;
     milestoneId?: string;
     provider: PaymentProviderType;
     providerOrderId: string;

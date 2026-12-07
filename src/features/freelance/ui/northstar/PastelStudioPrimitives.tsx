@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { HelpCircle, Settings } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Settings } from 'lucide-react';
 import type { WorkspaceMode } from '@/features/auth/types/auth.types';
 import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 
@@ -101,12 +101,20 @@ export function PastelDesktopIconRail({ items }: { items: StudioRailItem[] }) {
   return (
     <aside
       aria-label="Workspace quick rail"
-      className="hidden lg:flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200/75 dark:border-white/10 bg-white/65 dark:bg-[#0B1221]/75 backdrop-blur-md py-4 select-none"
+      className="hidden lg:flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200/75 dark:border-white/10 bg-white/75 dark:bg-[#0B1221]/80 backdrop-blur-md py-4 select-none sticky top-14 h-[calc(100vh-56px)] z-20"
     >
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Link
+          href="/dashboard"
+          title="Back to Dashboard"
+          aria-label="Back to Dashboard"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white transition mb-1 border border-transparent hover:border-slate-200/80 dark:hover:border-white/10"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
         {items.map((item) => {
           const Icon = item.icon;
-          const cls = `flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+          const cls = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition cursor-pointer ${
             item.active
               ? 'bg-[#0F9D68]/15 text-[#0F8A5C] dark:bg-emerald-500/20 dark:text-emerald-300 border border-[#0F9D68]/25 shadow-2xs'
               : 'text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
@@ -139,7 +147,7 @@ export function PastelDesktopIconRail({ items }: { items: StudioRailItem[] }) {
         })}
       </div>
 
-      <div className="flex flex-col items-center gap-1.5 pt-4 border-t border-slate-200/60 dark:border-white/10">
+      <div className="flex shrink-0 flex-col items-center gap-1.5 pt-3 border-t border-slate-200/60 dark:border-white/10">
         <Link
           href="/trust-and-safety"
           title="Help & Escrow Safety"
