@@ -307,7 +307,7 @@ export function DeliverableMediaGallery({
               href={img.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group overflow-hidden rounded-xl border border-[var(--orbit-border,#E5E7EF)] bg-[var(--orbit-surface-2,#EEF0F6)]/60 transition hover:border-[var(--orbit-primary,#6558F5)]"
+              className="group overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/70 transition hover:border-indigo-400 dark:hover:border-emerald-500/60"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -316,10 +316,10 @@ export function DeliverableMediaGallery({
                 className="max-h-48 w-full object-cover transition duration-200 group-hover:scale-[1.02]"
               />
               <div className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
-                <span className="truncate font-medium text-[var(--orbit-text,#14172B)]">
+                <span className="truncate font-medium text-slate-700 dark:text-slate-200">
                   {img.name}
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[var(--orbit-primary,#6558F5)] font-semibold">
+                <span className="inline-flex shrink-0 items-center gap-1 text-blue-600 dark:text-emerald-400 font-semibold">
                   Open <ExternalLink className="h-3 w-3" />
                 </span>
               </div>
@@ -426,7 +426,7 @@ export function DeliverableMediaGallery({
                             {file.relativePath || file.name}
                           </span>
                         </span>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold text-[var(--orbit-primary,#6558F5)]">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold text-blue-600 dark:text-emerald-400">
                           {file.size ? formatBytes(file.size) : file.resolvedKind.toUpperCase()}
                           <ExternalLink className="h-3 w-3" />
                         </span>
@@ -449,7 +449,7 @@ export function DeliverableMediaGallery({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--orbit-border,#E5E7EF)] bg-[var(--orbit-surface,#FFFFFF)] px-3 py-2.5 transition hover:border-[var(--orbit-primary,#6558F5)]"
+              className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 px-3 py-2.5 transition hover:border-blue-400 dark:hover:border-emerald-500/60"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
@@ -617,19 +617,19 @@ export function DeliverableAttachmentComposer({
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="Paste Google Drive, Figma, GitHub, YouTube, or any link..."
-            className="flex-1 rounded-lg border border-[var(--orbit-border,#E5E7EF)] bg-[var(--orbit-surface,#FFFFFF)] px-3 py-1.5 text-xs text-[var(--orbit-text,#14172B)] outline-none focus:border-[var(--orbit-primary,#6558F5)]"
+            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#14A800]"
           />
           <input
             type="text"
             value={linkLabel}
             onChange={(e) => setLinkLabel(e.target.value)}
             placeholder="Label (optional)"
-            className="sm:w-36 rounded-lg border border-[var(--orbit-border,#E5E7EF)] bg-[var(--orbit-surface,#FFFFFF)] px-3 py-1.5 text-xs text-[var(--orbit-text,#14172B)] outline-none focus:border-[var(--orbit-primary,#6558F5)]"
+            className="sm:w-36 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#14A800]"
           />
           <button
             type="button"
             onClick={handleAddLink}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--orbit-primary,#6558F5)] hover:bg-[var(--orbit-primary-hover,#5346E3)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#14A800] hover:bg-[#108A00] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add
           </button>

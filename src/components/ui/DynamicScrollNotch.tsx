@@ -58,12 +58,12 @@ export function DynamicScrollNotch({
   const dotColor =
     accent === 'emerald'
       ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.85)]'
-      : 'bg-[#8177FF] shadow-[0_0_10px_rgba(129,119,255,0.85)]';
+      : 'bg-indigo-400 shadow-[0_0_10px_rgba(129,140,248,0.85)]';
 
   const pillAccent =
     accent === 'emerald'
       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/25'
-      : 'bg-[#6558F5]/20 text-[#A394FF] border-[#8177FF]/30';
+      : 'bg-indigo-500/20 text-indigo-300 border-indigo-400/25';
 
   return (
     <div

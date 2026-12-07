@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Briefcase,
   CheckCircle2,
   FileText,
   Gavel,
@@ -10,8 +9,6 @@ import {
   Scale,
   ShieldAlert,
   ShieldCheck,
-  Users,
-  Wallet,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,13 +19,6 @@ import {
 } from '../../services/northstar.service';
 import type { PaymentProviderType } from '../../types/northstar.types';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
-import {
-  OrbitBadge,
-  OrbitButton,
-  OrbitCard,
-  OrbitStatTile,
-  orbitInputClass,
-} from '../orbit/OrbitPrimitives';
 
 export function AdminMarketplaceConsole() {
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
@@ -70,8 +60,7 @@ export function AdminMarketplaceConsole() {
   const pendingKyc =
     (overview?.pendingKycProfiles as Array<Record<string, unknown>> | undefined) ?? [];
   const pendingProviderAccounts =
-    (overview?.pendingProviderAccounts as Array<Record<string, unknown>> | undefined) ??
-    [];
+    (overview?.pendingProviderAccounts as Array<Record<string, unknown>> | undefined) ?? [];
   const reconciliations =
     (overview?.reconciliations as Array<Record<string, unknown>> | undefined) ?? [];
   const recentJobs =
@@ -86,19 +75,14 @@ export function AdminMarketplaceConsole() {
         provider: reconcileProvider,
         settlementDate: `${settlementDate}T00:00:00.000Z`,
         currency: 'INR',
-        providerTotalMinor: Math.max(
-          0,
-          Math.round(Number(providerTotalRupees || 0) * 100),
-        ),
+        providerTotalMinor: Math.max(0, Math.round(Number(providerTotalRupees || 0) * 100)),
         notes: reconcileNotes.trim() || undefined,
       });
       setReconcileNotes('');
       toast.success('Daily settlement reconciliation recorded.');
       await loadGovernance();
     } catch (err: unknown) {
-      toast.error(
-        getApiErrorMessage(err, 'Could not record settlement reconciliation.'),
-      );
+      toast.error(getApiErrorMessage(err, 'Could not record settlement reconciliation.'));
     }
   };
 
@@ -112,9 +96,7 @@ export function AdminMarketplaceConsole() {
         entityType,
         entityId,
         action: isModerated ? 'RESTORE' : 'MODERATE',
-        reason: isModerated
-          ? 'Restored by Marketplace Admin'
-          : 'Flagged in moderation queue',
+        reason: isModerated ? 'Restored by Marketplace Admin' : 'Flagged in moderation queue',
       });
       toast.success(`${entityType} ${isModerated ? 'restored' : 'moderated'}.`);
       await loadGovernance();
@@ -144,77 +126,64 @@ export function AdminMarketplaceConsole() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        <OrbitStatTile
-          label="Total Accounts"
-          value={String(metrics.totalUsers ?? 0)}
-          icon={Users}
-          tone="indigo"
-        />
-        <OrbitStatTile
-          label="Open Briefs"
-          value={String(metrics.openJobs ?? 0)}
-          icon={Briefcase}
-          tone="blue"
-        />
-        <OrbitStatTile
-          label="Active Contracts"
-          value={String(metrics.activeContracts ?? 0)}
-          icon={Scale}
-          tone="indigo"
-        />
-        <OrbitStatTile
-          label="Open Disputes"
-          value={String(metrics.openDisputes ?? 0)}
-          icon={Gavel}
-          tone="error"
-        />
-        <OrbitStatTile
-          label="Escrow Liability"
-          value={formatMinorCurrency(metrics.escrowLiabilityMinor ?? 0)}
-          icon={ShieldCheck}
-          tone="warning"
-        />
-        <OrbitStatTile
-          label="Fee Revenue"
-          value={formatMinorCurrency(metrics.platformFeeRevenueMinor ?? 0)}
-          icon={Wallet}
-          tone="success"
-        />
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Total accounts</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums">{metrics.totalUsers ?? 0}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Open jobs</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums">{metrics.openJobs ?? 0}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Active contracts</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums">{metrics.activeContracts ?? 0}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Open disputes</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums text-rose-600">
+            {metrics.openDisputes ?? 0}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Escrow held</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums">
+            {formatMinorCurrency(metrics.escrowLiabilityMinor ?? 0)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
+          <p className="text-xs text-slate-500">Commission revenue</p>
+          <p className="text-xl font-semibold mt-1 tabular-nums text-emerald-600">
+            {formatMinorCurrency(metrics.platformFeeRevenueMinor ?? 0)}
+          </p>
+        </div>
       </div>
 
       {/* Pending KYC Queue */}
-      <OrbitCard className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[var(--orbit-primary)]" /> KYC &amp; Identity Review Queue (
-            {pendingKyc.length})
-          </h3>
-        </div>
-
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-blue-600" /> KYC & Identity Review Queue (
+          {pendingKyc.length})
+        </h3>
         {pendingKyc.length === 0 ? (
-          <p className="text-[13px] text-[var(--orbit-text-muted)]">
-            No pending KYC verification requests.
-          </p>
+          <p className="text-xs text-slate-500">No pending KYC verification requests.</p>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {pendingKyc.map((item) => {
               const userObj = (item.user as Record<string, string> | undefined) ?? {};
               const id = String(item.id);
               return (
                 <div
                   key={id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/40 p-3.5 text-[12.5px]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-slate-800 p-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[var(--orbit-text)]">
-                      {userObj.fullName || 'Applicant'}
-                    </p>
-                    <p className="text-[var(--orbit-text-secondary)]">{userObj.email}</p>
+                    <p className="font-semibold">{userObj.fullName || 'Applicant'}</p>
+                    <p className="text-slate-500">{userObj.email}</p>
                   </div>
                   <div className="flex gap-2">
-                    <OrbitButton
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={async () => {
                         try {
                           await northstarService.reviewAdminKyc({
@@ -225,17 +194,15 @@ export function AdminMarketplaceConsole() {
                           toast.success('KYC verified.');
                           await loadGovernance();
                         } catch (err: unknown) {
-                          toast.error(
-                            getApiErrorMessage(err, 'Could not verify KYC record.'),
-                          );
+                          toast.error(getApiErrorMessage(err, 'Could not verify KYC record.'));
                         }
                       }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-white cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Verify
-                    </OrbitButton>
-                    <OrbitButton
-                      size="sm"
-                      variant="danger"
+                    </button>
+                    <button
+                      type="button"
                       onClick={async () => {
                         try {
                           await northstarService.reviewAdminKyc({
@@ -246,30 +213,28 @@ export function AdminMarketplaceConsole() {
                           toast.success('KYC rejected.');
                           await loadGovernance();
                         } catch (err: unknown) {
-                          toast.error(
-                            getApiErrorMessage(err, 'Could not reject KYC record.'),
-                          );
+                          toast.error(getApiErrorMessage(err, 'Could not reject KYC record.'));
                         }
                       }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-white cursor-pointer"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Reject
-                    </OrbitButton>
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </OrbitCard>
+      </div>
 
       {/* Dispute Adjudication */}
-      <OrbitCard className="space-y-4">
-        <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-          <Gavel className="w-4 h-4 text-[var(--orbit-warning)]" /> Dispute Adjudication (
-          {disputes.length})
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          <Gavel className="w-4 h-4 text-amber-600" /> Dispute Adjudication ({disputes.length})
         </h3>
         {disputes.length === 0 ? (
-          <p className="text-[13px] text-[var(--orbit-text-muted)]">No disputes filed.</p>
+          <p className="text-xs text-slate-500">No disputes filed.</p>
         ) : (
           <div className="space-y-3">
             {disputes.map((d) => {
@@ -278,19 +243,15 @@ export function AdminMarketplaceConsole() {
               return (
                 <div
                   key={id}
-                  className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/40 p-4 space-y-2.5 text-[12.5px]"
+                  className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2 text-xs"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[14px] text-[var(--orbit-text)]">
-                      {String(d.reason)}
-                    </span>
-                    <OrbitBadge tone={status === 'OPEN' ? 'error' : 'neutral'}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sm">{String(d.reason)}</span>
+                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium">
                       {status}
-                    </OrbitBadge>
+                    </span>
                   </div>
-                  <p className="text-[var(--orbit-text-secondary)]">
-                    {String(d.evidenceNotes)}
-                  </p>
+                  <p className="text-slate-600 dark:text-slate-400">{String(d.evidenceNotes)}</p>
                   {(status === 'OPEN' || status === 'UNDER_REVIEW') && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       <input
@@ -299,24 +260,23 @@ export function AdminMarketplaceConsole() {
                         onChange={(e) =>
                           setResolutionNotes((prev) => ({ ...prev, [id]: e.target.value }))
                         }
-                        placeholder="Arbitrator decision rationale..."
-                        className={`${orbitInputClass} flex-1 min-w-[200px]`}
+                        placeholder="Mediator resolution notes..."
+                        className="flex-1 min-w-[180px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
                       />
-                      <OrbitButton
-                        size="sm"
-                        onClick={() =>
-                          handleResolveDispute(id, 'RELEASE_TO_FREELANCER')
-                        }
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDispute(id, 'RELEASE_TO_FREELANCER')}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white cursor-pointer"
                       >
-                        Release to Specialist
-                      </OrbitButton>
-                      <OrbitButton
-                        size="sm"
-                        variant="danger"
+                        Release to freelancer
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleResolveDispute(id, 'REFUND_TO_CLIENT')}
+                        className="rounded-lg bg-rose-600 px-3 py-1.5 text-white cursor-pointer"
                       >
-                        Refund Client
-                      </OrbitButton>
+                        Refund client
+                      </button>
                     </div>
                   )}
                 </div>
@@ -324,39 +284,36 @@ export function AdminMarketplaceConsole() {
             })}
           </div>
         )}
-      </OrbitCard>
+      </div>
 
       {/* Provider Beneficiary Account KYC Queue */}
-      <OrbitCard className="space-y-4">
-        <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[var(--orbit-primary)]" /> Payout Beneficiary KYC ({pendingProviderAccounts.length})
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-indigo-600" /> Payout Account Beneficiary KYC ({pendingProviderAccounts.length})
         </h3>
         {pendingProviderAccounts.length === 0 ? (
-          <p className="text-[13px] text-[var(--orbit-text-muted)]">
-            No pending beneficiary accounts awaiting verification.
-          </p>
+          <p className="text-xs text-slate-500">No pending payout beneficiary accounts awaiting verification.</p>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {pendingProviderAccounts.map((acc) => {
               const id = String(acc.id);
               const userObj = (acc.user as Record<string, string> | undefined) ?? {};
               return (
                 <div
                   key={id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/40 p-3.5 text-[12.5px]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-slate-800 p-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[var(--orbit-text)]">
-                      {String(acc.provider)} · ****
-                      {String(acc.maskedBankLast4 || '0000')}
+                    <p className="font-semibold">
+                      {String(acc.provider)} · ****{String(acc.maskedBankLast4 || '0000')}
                     </p>
-                    <p className="text-[var(--orbit-text-secondary)]">
+                    <p className="text-slate-500">
                       {userObj.fullName || userObj.email || String(acc.externalAccountId)}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <OrbitButton
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={async () => {
                         try {
                           await northstarService.reviewAdminKyc({
@@ -367,17 +324,15 @@ export function AdminMarketplaceConsole() {
                           toast.success('Beneficiary account verified.');
                           await loadGovernance();
                         } catch (err: unknown) {
-                          toast.error(
-                            getApiErrorMessage(err, 'Could not verify payout account.'),
-                          );
+                          toast.error(getApiErrorMessage(err, 'Could not verify payout account.'));
                         }
                       }}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white cursor-pointer"
                     >
                       Verify Account
-                    </OrbitButton>
-                    <OrbitButton
-                      size="sm"
-                      variant="danger"
+                    </button>
+                    <button
+                      type="button"
                       onClick={async () => {
                         try {
                           await northstarService.reviewAdminKyc({
@@ -388,44 +343,42 @@ export function AdminMarketplaceConsole() {
                           toast.success('Beneficiary account rejected.');
                           await loadGovernance();
                         } catch (err: unknown) {
-                          toast.error(
-                            getApiErrorMessage(err, 'Could not reject payout account.'),
-                          );
+                          toast.error(getApiErrorMessage(err, 'Could not reject payout account.'));
                         }
                       }}
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-white cursor-pointer"
                     >
                       Reject
-                    </OrbitButton>
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </OrbitCard>
+      </div>
 
       {/* Daily Settlement Reconciliation */}
-      <OrbitCard className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-            <Scale className="w-4 h-4 text-[var(--orbit-success)]" /> Daily Escrow &amp; Settlement Reconciliation
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <Scale className="w-4 h-4 text-emerald-600" /> Daily Escrow & Settlement Reconciliation
           </h3>
-          <OrbitButton size="sm" variant="ghost" onClick={loadGovernance}>
+          <button
+            type="button"
+            onClick={loadGovernance}
+            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+          >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </OrbitButton>
+          </button>
         </div>
 
-        <form
-          onSubmit={handleReconcile}
-          className="grid grid-cols-1 md:grid-cols-5 gap-2.5 text-[12.5px]"
-        >
+        <form onSubmit={handleReconcile} className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
           <select
             value={reconcileProvider}
-            onChange={(e) =>
-              setReconcileProvider(e.target.value as PaymentProviderType)
-            }
+            onChange={(e) => setReconcileProvider(e.target.value as PaymentProviderType)}
             aria-label="Settlement provider"
-            className={orbitInputClass}
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
           >
             <option value="RAZORPAY_ROUTE">Razorpay Route</option>
             <option value="CASHFREE_EASY_SPLIT">Cashfree Easy Split</option>
@@ -435,7 +388,7 @@ export function AdminMarketplaceConsole() {
             value={settlementDate}
             onChange={(e) => setSettlementDate(e.target.value)}
             aria-label="Settlement date"
-            className={orbitInputClass}
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
           />
           <input
             type="number"
@@ -443,34 +396,41 @@ export function AdminMarketplaceConsole() {
             value={providerTotalRupees}
             onChange={(e) => setProviderTotalRupees(e.target.value)}
             placeholder="Gateway total (INR)"
-            className={`${orbitInputClass} orbit-tabular`}
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
           />
           <input
             type="text"
             value={reconcileNotes}
             onChange={(e) => setReconcileNotes(e.target.value)}
             placeholder="Settlement batch notes"
-            className={orbitInputClass}
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
           />
-          <OrbitButton type="submit">Run Reconciliation</OrbitButton>
+          <button
+            type="submit"
+            className="rounded-xl bg-slate-900 dark:bg-blue-600 px-3 py-2 font-medium text-white cursor-pointer"
+          >
+            Run Reconciliation
+          </button>
         </form>
 
         {reconciliations.length > 0 && (
-          <div className="space-y-2 text-[12.5px] pt-2">
+          <div className="space-y-1.5 text-xs">
             {reconciliations.slice(0, 8).map((rec) => (
               <div
                 key={String(rec.id)}
-                className="flex flex-wrap items-center justify-between border-b border-[var(--orbit-border)] pb-2"
+                className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5"
               >
                 <span>
                   {String(rec.provider)} · {String(rec.settlementDate).slice(0, 10)} ·{' '}
-                  <OrbitBadge
-                    tone={String(rec.status) === 'MATCHED' ? 'success' : 'error'}
+                  <span
+                    className={
+                      String(rec.status) === 'MATCHED' ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'
+                    }
                   >
                     {String(rec.status)}
-                  </OrbitBadge>
+                  </span>
                 </span>
-                <span className="orbit-tabular text-[var(--orbit-text-secondary)]">
+                <span className="tabular-nums">
                   Gateway {formatMinorCurrency(String(rec.providerTotalMinor ?? 0))} vs Ledger{' '}
                   {formatMinorCurrency(String(rec.ledgerTotalMinor ?? 0))}
                 </span>
@@ -478,117 +438,112 @@ export function AdminMarketplaceConsole() {
             ))}
           </div>
         )}
-      </OrbitCard>
+      </div>
 
-      {/* Moderation Queues */}
+      {/* Job & Review Moderation Queues */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <OrbitCard className="space-y-3">
-          <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--orbit-warning)]" /> Brief Moderation ({recentJobs.length})
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-600" /> Job Trust & Safety Queue ({recentJobs.length})
           </h3>
           {recentJobs.length === 0 ? (
-            <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
-              No recent project briefs to review.
-            </p>
+            <p className="text-xs text-slate-500">No recent jobs to inspect.</p>
           ) : (
-            <div className="space-y-2 text-[12.5px]">
+            <div className="space-y-2 text-xs">
               {recentJobs.slice(0, 6).map((j) => {
                 const isMod = Boolean(j.isModerated);
                 return (
                   <div
                     key={String(j.id)}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--orbit-border)] p-3"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-[var(--orbit-text)] truncate">
-                        {String(j.title)}
-                      </p>
-                      <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
-                        {String(j.status)} · {isMod ? 'Moderated' : 'Live'}
+                      <p className="font-semibold truncate">{String(j.title)}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {String(j.status)} · {isMod ? 'Moderated/Hidden' : 'Live'}
                       </p>
                     </div>
-                    <OrbitButton
-                      size="sm"
-                      variant={isMod ? 'primary' : 'danger'}
+                    <button
+                      type="button"
                       onClick={() => handleModerate('JOB', String(j.id), isMod)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer shrink-0 ${
+                        isMod ? 'bg-emerald-600 text-white' : 'border border-rose-300 text-rose-600'
+                      }`}
                     >
                       {isMod ? 'Restore' : 'Moderate'}
-                    </OrbitButton>
+                    </button>
                   </div>
                 );
               })}
             </div>
           )}
-        </OrbitCard>
+        </div>
 
-        <OrbitCard className="space-y-3">
-          <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--orbit-error)]" /> Review Moderation ({recentReviews.length})
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-rose-600" /> Review Moderation Queue ({recentReviews.length})
           </h3>
           {recentReviews.length === 0 ? (
-            <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
-              No marketplace reviews submitted yet.
-            </p>
+            <p className="text-xs text-slate-500">No marketplace reviews submitted yet.</p>
           ) : (
-            <div className="space-y-2 text-[12.5px]">
+            <div className="space-y-2 text-xs">
               {recentReviews.slice(0, 6).map((rev) => {
                 const isMod = Boolean(rev.isModerated);
                 return (
                   <div
                     key={String(rev.id)}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--orbit-border)] p-3"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-[var(--orbit-text)] truncate">
+                      <p className="font-semibold truncate">
                         {String(rev.rating)}/5 ★ · {isMod ? 'Hidden' : 'Visible'}
                       </p>
-                      <p className="text-[11.5px] text-[var(--orbit-text-secondary)] truncate">
+                      <p className="text-[11px] text-slate-500 truncate">
                         {String(rev.comment || 'No comment')}
                       </p>
                     </div>
-                    <OrbitButton
-                      size="sm"
-                      variant={isMod ? 'primary' : 'danger'}
+                    <button
+                      type="button"
                       onClick={() => handleModerate('REVIEW', String(rev.id), isMod)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer shrink-0 ${
+                        isMod ? 'bg-emerald-600 text-white' : 'border border-rose-300 text-rose-600'
+                      }`}
                     >
                       {isMod ? 'Restore' : 'Hide'}
-                    </OrbitButton>
+                    </button>
                   </div>
                 );
               })}
             </div>
           )}
-        </OrbitCard>
+        </div>
       </div>
 
-      {/* Audit Trail */}
-      <OrbitCard className="space-y-3">
-        <h3 className="text-[15px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
-          <FileText className="w-4 h-4 text-[var(--orbit-text-muted)]" /> Governance Audit Trail ({auditLogs.length})
+      {/* Immutable Audit Trail */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          <FileText className="w-4 h-4 text-slate-600" /> Audit Trail ({auditLogs.length})
         </h3>
         {auditLogs.length === 0 ? (
-          <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
-            No financial or moderation audit events recorded yet.
-          </p>
+          <p className="text-xs text-slate-500">No financial or governance audit events recorded yet.</p>
         ) : (
-          <div className="space-y-2 text-[12.5px]">
+          <div className="space-y-1.5 text-xs">
             {auditLogs.slice(0, 15).map((log) => (
               <div
                 key={String(log.id)}
-                className="flex items-center justify-between border-b border-[var(--orbit-border)] pb-2"
+                className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5"
               >
-                <span className="font-medium text-[var(--orbit-text)]">
-                  {String(log.action)} · {String(log.targetType)} (
-                  {String(log.targetId).slice(0, 8)})
+                <span className="font-medium">
+                  {String(log.action)} · {String(log.targetType)} ({String(log.targetId).slice(0, 8)})
                 </span>
-                <span className="text-[var(--orbit-text-muted)] orbit-tabular">
+                <span className="text-slate-500">
                   {new Date(String(log.createdAt)).toLocaleString()}
                 </span>
               </div>
             ))}
           </div>
         )}
-      </OrbitCard>
+      </div>
     </div>
   );
 }
