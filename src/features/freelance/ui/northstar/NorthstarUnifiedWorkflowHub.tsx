@@ -27,6 +27,7 @@ import {
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
+import { DynamicScrollNotch } from '@/components/ui/DynamicScrollNotch';
 import {
   northstarService,
   getApiErrorMessage,
@@ -275,9 +276,53 @@ export function NorthstarUnifiedWorkflowHub() {
   );
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
-      {/* Crisp White Upwork × Fiverr Top Utility Header */}
-      <div className="border-b border-zinc-200 bg-white">
+    <div className="min-h-[calc(100vh-56px)] bg-[#F6F7FA] dark:bg-[#090E1A] text-zinc-900 dark:text-slate-100 transition-colors">
+      <DynamicScrollNotch
+        accent="emerald"
+        title={`Northstar · ${activeRoleMode === 'CLIENT' ? 'Client' : activeRoleMode === 'AGENCY' ? 'Agency' : 'Freelancer'}`}
+        subtitle={`${roleContracts.length} contract${roleContracts.length === 1 ? '' : 's'}`}
+        metric={formatDisplayMoney(
+          activeRoleMode === 'CLIENT'
+            ? escrowHeldMinor
+            : finance?.balances?.availableBalanceMinor || 0,
+          currency,
+        )}
+        actions={[
+          {
+            id: 'services',
+            label: 'Services',
+            active: section === 'explore-services',
+            onClick: () => setSection('explore-services'),
+          },
+          {
+            id: 'contracts',
+            label: 'Contracts',
+            active: section === 'contracts',
+            onClick: () => setSection('contracts'),
+          },
+          {
+            id: 'orders',
+            label: 'Orders',
+            active: section === 'service-orders',
+            onClick: () => setSection('service-orders'),
+          },
+          {
+            id: 'offers',
+            label: 'Offers',
+            active: section === 'custom-offers',
+            onClick: () => setSection('custom-offers'),
+          },
+          {
+            id: 'wallet',
+            label: 'Wallet',
+            active: section === 'wallet',
+            onClick: () => setSection('wallet'),
+          },
+        ]}
+      />
+
+      {/* Crisp Adaptive Light × Obsidian Dark Top Utility Header */}
+      <div className="border-b border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0E1526]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <CircleAvatar
@@ -287,14 +332,14 @@ export function NorthstarUnifiedWorkflowHub() {
             />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-zinc-900">
+                <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
                   Northstar Workflow
                 </h1>
-                <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
+                <span className="rounded-full bg-[#EDF8EB] dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25">
                   Jobs + Services
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-slate-400">
                 Unified campus & global freelance marketplace
               </p>
             </div>
@@ -302,12 +347,14 @@ export function NorthstarUnifiedWorkflowHub() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Campus vs Global Scope Pill */}
-            <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-50 p-0.5 text-xs">
+            <div className="inline-flex rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-slate-900 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setScope('GLOBAL')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer ${
-                  scope === 'GLOBAL' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500'
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                  scope === 'GLOBAL'
+                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
+                    : 'text-zinc-500 dark:text-slate-400'
                 }`}
               >
                 <Globe2 className="h-3.5 w-3.5" /> Global
@@ -315,8 +362,10 @@ export function NorthstarUnifiedWorkflowHub() {
               <button
                 type="button"
                 onClick={() => setScope('CAMPUS_ONLY')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer ${
-                  scope === 'CAMPUS_ONLY' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-500'
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                  scope === 'CAMPUS_ONLY'
+                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
+                    : 'text-zinc-500 dark:text-slate-400'
                 }`}
               >
                 <GraduationCap className="h-3.5 w-3.5" /> My Campus
@@ -328,7 +377,7 @@ export function NorthstarUnifiedWorkflowHub() {
               aria-label="Display currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
-              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none focus:border-[#14A800]"
+              className="rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 outline-none focus:border-[#14A800]"
             >
               <option value="INR">INR (₹)</option>
               <option value="USD">USD ($)</option>
@@ -342,18 +391,18 @@ export function NorthstarUnifiedWorkflowHub() {
 
             <Link
               href="/chat"
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 hover:bg-zinc-50 dark:hover:bg-slate-800"
             >
-              <MessageSquare className="h-3.5 w-3.5 text-[#14A800]" /> Messages
+              <MessageSquare className="h-3.5 w-3.5 text-[#14A800] dark:text-emerald-400" /> Messages
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Main Responsive Grid: Crisp Left Navigation + Pure White Content Stage */}
-      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-start gap-6 px-4 py-6 sm:px-6">
+      {/* Main Responsive Grid: Crisp Left Navigation + Adaptive Content Stage */}
+      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-start gap-6 px-4 pt-5 pb-28 sm:px-6 lg:py-6">
         {/* Mobile Horizontal Pill Bar */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 lg:hidden">
           {navGroups.flatMap((g) => g.items).map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -362,10 +411,10 @@ export function NorthstarUnifiedWorkflowHub() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
                   active
-                    ? 'bg-[#14A800] text-white'
-                    : 'border border-zinc-200 bg-white text-zinc-700'
+                    ? 'bg-[#14A800] text-white shadow-sm shadow-emerald-600/20'
+                    : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] text-zinc-700 dark:text-slate-300'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -379,7 +428,7 @@ export function NorthstarUnifiedWorkflowHub() {
         <aside className="hidden lg:block w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
-              <p className="px-3 text-[11px] font-semibold text-zinc-400">
+              <p className="px-3 text-[11px] font-semibold text-zinc-400 dark:text-slate-500 uppercase tracking-wider">
                 {group.label}
               </p>
               {group.items.map((item) => {
@@ -390,10 +439,10 @@ export function NorthstarUnifiedWorkflowHub() {
                     key={item.id}
                     type="button"
                     onClick={() => setSection(item.id)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-[13px] font-medium transition cursor-pointer ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
                       active
-                        ? 'bg-[#EDF8EB] font-semibold text-[#0F6E00]'
-                        : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
+                        ? 'bg-[#EDF8EB] dark:bg-emerald-500/15 font-semibold text-[#0F6E00] dark:text-emerald-300'
+                        : 'text-zinc-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#111827] hover:text-zinc-900 dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 truncate">
@@ -412,30 +461,30 @@ export function NorthstarUnifiedWorkflowHub() {
           ))}
 
           {/* Quick Role Hub Links */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 space-y-2.5">
-            <p className="text-xs font-semibold text-zinc-800">Dedicated Role Views</p>
+          <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">Dedicated Role Views</p>
             <div className="flex flex-col gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => router.push('/client')}
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 transition cursor-pointer"
+                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
               >
-                <span className="block font-semibold text-zinc-800">
+                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
                   Client Hiring Console →
                 </span>
-                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
                   4-step job wizard, applicants & company billing
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => router.push('/workspace')}
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 transition cursor-pointer"
+                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
               >
-                <span className="block font-semibold text-zinc-800">
+                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
                   Freelancer Proposals & Ledger →
                 </span>
-                <span className="mt-0.5 block text-[11px] text-zinc-500">
+                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
                   Payout bank/UPI setup, withdrawals & proposals
                 </span>
               </button>
@@ -654,6 +703,40 @@ export function NorthstarUnifiedWorkflowHub() {
           )}
         </main>
       </div>
+
+      {/* Mobile Thumb-Zone Floating Glass Bottom Dock */}
+      <nav
+        aria-label="Mobile Freelance Navigation"
+        className="fixed bottom-3 inset-x-3 z-30 lg:hidden rounded-2xl border border-zinc-200/80 dark:border-white/15 bg-white/92 dark:bg-[#0D1426]/92 px-2 py-1.5 shadow-[0_12px_32px_-8px_rgba(2,6,23,0.35)] backdrop-blur-xl"
+      >
+        <div className="grid grid-cols-5 gap-1">
+          {[
+            { id: 'explore-services' as HubSection, label: 'Services', icon: ShoppingBag },
+            { id: 'find-jobs' as HubSection, label: 'Jobs', icon: Compass },
+            { id: 'contracts' as HubSection, label: 'Contracts', icon: Briefcase },
+            { id: 'service-orders' as HubSection, label: 'Orders', icon: Package },
+            { id: 'wallet' as HubSection, label: 'Wallet', icon: Wallet },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = section === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSection(tab.id)}
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#14A800] text-white shadow-xs'
+                    : 'text-zinc-600 dark:text-slate-400 hover:text-zinc-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

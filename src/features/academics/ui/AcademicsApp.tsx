@@ -2,7 +2,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { RefreshCw, Sparkles } from 'lucide-react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  FolderOpen,
+  LayoutDashboard,
+  Menu,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
+import { DynamicScrollNotch } from '@/components/ui/DynamicScrollNotch';
 import { useAcademicsWorkspace, type BranchCode } from '../hooks/useAcademicsWorkspace';
 import type { AcademicTab } from '../types/academics.types';
 import { AcademicsSidebar } from './AcademicsSidebar';
@@ -221,8 +230,57 @@ export function AcademicsApp() {
     assignments.length +
     notices.length;
 
+  const overallAttendancePct = (() => {
+    const totals = attendance.reduce(
+      (acc, row) => ({
+        attended: acc.attended + (row.attended || 0),
+        total: acc.total + (row.totalClasses || 0),
+      }),
+      { attended: 0, total: 0 },
+    );
+    return totals.total > 0 ? Math.round((totals.attended / totals.total) * 100) : 100;
+  })();
+
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc] dark:bg-[#0B0F1A] text-slate-800 dark:text-slate-100 antialiased font-sans">
+    <div className="flex min-h-screen bg-[#F6F7FA] dark:bg-[#090E1A] text-slate-800 dark:text-slate-100 antialiased font-sans">
+      <DynamicScrollNotch
+        accent="indigo"
+        title={`${selectedBranch} · Sem ${selectedSemester}`}
+        subtitle={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+        metric={`${overallAttendancePct}% Att.`}
+        actions={[
+          {
+            id: 'ai',
+            label: 'Atlas AI',
+            icon: <Sparkles className="h-3 w-3" />,
+            onClick: () => setIsAiDrawerOpen(true),
+          },
+          {
+            id: 'timetable',
+            label: 'Timetable',
+            active: activeTab === 'timetable',
+            onClick: () => setActiveTab('timetable'),
+          },
+          {
+            id: 'attendance',
+            label: 'Attendance',
+            active: activeTab === 'attendance',
+            onClick: () => setActiveTab('attendance'),
+          },
+          {
+            id: 'drive',
+            label: 'Drive',
+            active: activeTab === 'drive',
+            onClick: () => setActiveTab('drive'),
+          },
+          {
+            id: 'sync',
+            label: isSyncing ? 'Syncing' : 'Sync Mail',
+            icon: <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />,
+            onClick: onManualSync,
+          },
+        ]}
+      />
       {/* 1. Floating Animated Campus AI Drawer (Right Edge) */}
       <CampusAiDrawer
         isOpen={isAiDrawerOpen}
@@ -543,7 +601,7 @@ export function AcademicsApp() {
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-28 sm:px-8 sm:pt-8 md:pb-8">
 
           {/* TAB 1: Timetable */}
           {activeTab === 'timetable' && (
@@ -714,6 +772,47 @@ export function AcademicsApp() {
           )}
         </main>
       </div>
+
+      {/* Mobile Thumb-Zone Floating Glass Bottom Dock */}
+      <nav
+        aria-label="Mobile Academics Navigation"
+        className="fixed bottom-3 inset-x-3 z-30 md:hidden rounded-2xl border border-slate-200/80 dark:border-white/15 bg-white/92 dark:bg-[#0D1426]/92 px-2 py-1.5 shadow-[0_12px_32px_-8px_rgba(2,6,23,0.35)] backdrop-blur-xl"
+      >
+        <div className="grid grid-cols-5 gap-1">
+          {[
+            { id: 'dashboard' as AcademicTab, label: 'Home', icon: LayoutDashboard },
+            { id: 'timetable' as AcademicTab, label: 'Schedule', icon: CalendarDays },
+            { id: 'attendance' as AcademicTab, label: 'Attend.', icon: CheckCircle2 },
+            { id: 'drive' as AcademicTab, label: 'Drive', icon: FolderOpen },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

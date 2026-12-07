@@ -9,6 +9,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ScheduleSlot, AssignmentItem, CampusNotice, AcademicTab } from '../../types/academics.types';
+import { InteractiveTrendGraph } from '@/components/ui/InteractiveTrendGraph';
 
 interface AttendanceItem {
   subject?: string;
@@ -77,6 +78,40 @@ export function AcademicsOverviewView({
 
   return (
     <div className="space-y-6">
+      {/* Interactive Attendance Health Spline Graph with 75% Statutory Threshold */}
+      {attendance.length > 0 && (
+        <InteractiveTrendGraph
+          title="Attendance Trajectory by Course"
+          subtitle="Interactive hover/tap breakdown with 75% statutory benchmark"
+          accent="indigo"
+          thresholdValue={75}
+          thresholdLabel="75% Statutory Min"
+          maxValueOverride={100}
+          defaultMode="area"
+          points={attendance.slice(0, 8).map((row, idx) => {
+            const pct =
+              typeof row.attendancePct === 'number'
+                ? Math.round(row.attendancePct)
+                : row.totalClasses && row.totalClasses > 0
+                  ? Math.round(((row.attended || 0) / row.totalClasses) * 100)
+                  : 0;
+            const rawName = (row.subject || `Sub ${idx + 1}`).trim();
+            const shortLabel =
+              rawName.length > 9 ? `${rawName.slice(0, 8)}…` : rawName;
+            return {
+              key: `${rawName}-${idx}`,
+              label: shortLabel,
+              value: pct,
+              displayValue: `${pct}%`,
+              meta:
+                row.totalClasses !== undefined
+                  ? `${row.attended || 0}/${row.totalClasses} classes`
+                  : row.statusText,
+            };
+          })}
+        />
+      )}
+
       {/* 4 Bento KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <button
