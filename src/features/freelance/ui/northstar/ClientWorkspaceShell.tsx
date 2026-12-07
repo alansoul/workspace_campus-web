@@ -335,8 +335,12 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       router.push(WORKSPACE_MODE_ROUTES[mode]);
     } catch {
       setPendingMode(null);
-      toast.error(mode === 'AGENCY' ? 'Create an Agency workspace first.' : 'Could not switch mode.');
-      if (mode === 'AGENCY') router.push('/agency');
+      if (mode === 'AGENCY') {
+        toast.info('Create your first Agency organization to activate Agency mode.');
+        router.push('/agency');
+        return;
+      }
+      toast.error('Could not switch mode.');
     }
   };
 
