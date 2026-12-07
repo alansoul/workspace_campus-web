@@ -6,10 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Columns3,
   CreditCard,
-  FolderOpen,
-  List,
   MessageSquare,
   Plus,
   Send,
@@ -23,6 +20,7 @@ import {
   northstarService,
 } from '../../services/northstar.service';
 import { openRazorpayCheckout } from '../../services/gatewayCheckout';
+import { workflowV2Service } from '../../services/workflowV2.service';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import {
   DeliverableAttachmentComposer,
@@ -36,15 +34,6 @@ import type {
   MilestoneStatus,
   PaymentProviderType,
 } from '../../types/northstar.types';
-import {
-  OrbitBadge,
-  OrbitButton,
-  OrbitCard,
-  OrbitFilterChip,
-  OrbitStatusBanner,
-  orbitInputClass,
-  type OrbitTone,
-} from '../orbit/OrbitPrimitives';
 
 interface ContractRoomPanelProps {
   contract: MarketplaceContract;
@@ -67,43 +56,17 @@ const MILESTONE_STAGE_ORDER: Record<string, number> = {
   REFUNDED: 7,
 };
 
-function milestoneBadgeTone(status: string): OrbitTone {
-  switch (status) {
-    case 'SETTLED':
-    case 'RELEASED':
-    case 'APPROVED':
-    case 'FUNDED':
-      return 'success';
-    case 'SUBMITTED':
-    case 'UNDER_REVIEW':
-    case 'IN_PROGRESS':
-      return 'indigo';
-    case 'FUNDING_PENDING':
-    case 'REVISION_REQUESTED':
-    case 'SETTLEMENT_PENDING':
-      return 'warning';
-    case 'DISPUTED':
-    case 'CANCELLED':
-    case 'REFUNDED':
-      return 'error';
-    default:
-      return 'neutral';
-  }
-}
-
 export function ContractRoomPanel({
   contract,
   viewerRole,
   payments = [],
   onRefresh,
 }: ContractRoomPanelProps) {
-  const [roomTab, setRoomTab] = useState<'all' | 'milestones' | 'tasks' | 'deliverables' | 'reviews'>('all');
-  const [taskLayout, setTaskLayout] = useState<'list' | 'kanban'>('list');
   const [deliverableNotes, setDeliverableNotes] = useState<Record<string, string>>({});
   const [deliverableAttachments, setDeliverableAttachments] = useState<
     Record<string, DeliverableFileRef[]>
   >({});
-  const [reviewFeedback, setReviewFeedback] = useState<Record<string, string>>({});
+  const [revisionFeedback, setRevisionFeedback] = useState<Record<string, string>>({});
   const [taskTitle, setTaskTitle] = useState('');
   const [timeMinutes, setTimeMinutes] = useState('60');
   const [timeNote, setTimeNote] = useState('');
@@ -113,19 +76,14 @@ export function ContractRoomPanel({
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeEvidence, setDisputeEvidence] = useState('');
   const [showDisputeForm, setShowDisputeForm] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingPaymentByMilestone, setPendingPaymentByMilestone] = useState<
     Record<
       string,
-      {
-        id: string;
-        provider: PaymentProviderType;
-        providerOrderId: string;
-        isSandbox: boolean;
-      }
+      { id: string; provider: PaymentProviderType; providerOrderId: string; isSandbox?: boolean }
     >
   >({});
-  const [gatewayMode, setGatewayMode] = useState<'SANDBOX' | 'LIVE' | null>(null);
+  const [gatewayMode, setGatewayMode] = useState<'LIVE' | 'SANDBOX' | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [localMilestonePatches, setLocalMilestonePatches] = useState<
     Record<
       string,
@@ -136,11 +94,9 @@ export function ContractRoomPanel({
       }
     >
   >({});
-  const [localReviews, setLocalReviews] = useState<
-    NonNullable<MarketplaceContract['reviews']>
-  >([]);
+  const [localReviews, setLocalReviews] = useState<NonNullable<MarketplaceContract['reviews']>>([]);
 
-  const liveContract = useMemo(() => {
+  const liveContract = useMemo<MarketplaceContract>(() => {
     const updatedMilestones = contract.milestones.map((ms) => {
       const patch = localMilestonePatches[ms.id];
       if (!patch) return ms;
@@ -160,8 +116,7 @@ export function ContractRoomPanel({
               {
                 ...existing[0],
                 reviewFeedback: patch.feedback,
-                status:
-                  patch.status === 'APPROVED' ? 'ACCEPTED' : 'REVISION_REQUESTED',
+                status: patch.status === 'APPROVED' ? 'ACCEPTED' : 'REVISION_REQUESTED',
               },
               ...existing.slice(1),
             ]
@@ -217,7 +172,8 @@ export function ContractRoomPanel({
       .getGatewayStatus()
       .then((st) => {
         if (!active) return;
-        const live = st.razorpay?.mode === 'LIVE' || st.cashfree?.mode === 'LIVE';
+        const live =
+          st.razorpay?.mode === 'LIVE' || st.cashfree?.mode === 'LIVE';
         setGatewayMode(live ? 'LIVE' : 'SANDBOX');
       })
       .catch(() => null);
@@ -273,21 +229,21 @@ export function ContractRoomPanel({
           name: 'Northstar Escrow',
           description: `Milestone funding for ${contract.title}`,
           onSuccess: () => {
-            toast.success('Payment authorized! Awaiting signed webhook confirmation.');
+            toast.success('Payment authorized! Waiting for verified webhook settlement…');
             void onRefresh();
           },
         });
         if (!opened) {
-          toast.error('Unable to open Razorpay Checkout modal.');
+          toast.error('Could not open Razorpay Checkout popup.');
         }
       } else {
         toast.success(
-          `Initialized ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox capture to lock escrow.`,
+          `Created ${provider === 'RAZORPAY_ROUTE' ? 'Razorpay Route' : 'Cashfree Easy Split'} order ${res.payment.providerOrderId}. Complete sandbox confirmation to lock escrow.`,
         );
       }
       await onRefresh();
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, 'Unable to initialize payment order.'));
+      toast.error(getApiErrorMessage(err, 'Could not initialize payment order.'));
     } finally {
       setBusyId(null);
     }
@@ -299,7 +255,7 @@ export function ContractRoomPanel({
     setBusyId(milestoneId);
     try {
       await northstarService.verifySandboxPayment(pending.id);
-      toast.success('Webhook verified. Milestone escrow is now FUNDED.');
+      toast.success('Signed webhook verified. Milestone escrow is now FUNDED.');
       setPendingPaymentByMilestone((prev) => {
         const next = { ...prev };
         delete next[milestoneId];
@@ -317,14 +273,14 @@ export function ContractRoomPanel({
   const handleSubmitDeliverable = async (milestoneId: string) => {
     const rawNotes = (deliverableNotes[milestoneId] || '').trim();
     const attached = deliverableAttachments[milestoneId] || [];
-    if (rawNotes.length < 3 && attached.length === 0) {
-      toast.error('Add work notes, paste links, or attach deliverables before submitting.');
+    if (rawNotes.length < 2 && attached.length === 0) {
+      toast.error('Add a deliverable summary, attach files/folder, or add a Drive/URL link.');
       return;
     }
     const notes =
-      rawNotes.length >= 3
+      rawNotes.length >= 2
         ? rawNotes
-        : `Submitted ${attached.length} deliverable item${attached.length === 1 ? '' : 's'}.`;
+        : `Submitted ${attached.length} deliverable ${attached.length === 1 ? 'item' : 'items'}.`;
     setBusyId(milestoneId);
     try {
       await northstarService.submitDeliverable(
@@ -337,15 +293,15 @@ export function ContractRoomPanel({
       setDeliverableAttachments((prev) => ({ ...prev, [milestoneId]: [] }));
       patchLocalMilestone(milestoneId, 'SUBMITTED', {
         newDeliverable: {
-          id: `temp-del-${Date.now()}`,
+          id: `temp-${Date.now()}`,
           notes,
-          fileRefs: attached,
+          fileRefs: attached.length > 0 ? attached : undefined,
           status: 'SUBMITTED',
           createdAt: new Date().toISOString(),
         },
       });
       await onRefresh();
-    } catch (err: unknown) {
+    } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not submit deliverable.'));
     } finally {
       setBusyId(null);
@@ -354,12 +310,12 @@ export function ContractRoomPanel({
 
   const handleReviewDeliverable = async (
     milestoneId: string,
-    deliverableId: string,
+    deliverableId: string | undefined,
     decision: 'APPROVE' | 'REQUEST_REVISION',
   ) => {
-    setBusyId(deliverableId);
+    setBusyId(milestoneId);
     try {
-      const fb = reviewFeedback[deliverableId]?.trim() || undefined;
+      const fb = revisionFeedback[milestoneId]?.trim();
       await northstarService.reviewDeliverable(milestoneId, {
         deliverableId,
         decision,
@@ -367,8 +323,8 @@ export function ContractRoomPanel({
       });
       toast.success(
         decision === 'APPROVE'
-          ? 'Deliverable approved. You can now release escrow payout.'
-          : 'Revision requested from specialist.',
+          ? 'Deliverable approved. Ready for escrow release.'
+          : 'Revision requested.',
       );
       patchLocalMilestone(
         milestoneId,
@@ -377,7 +333,7 @@ export function ContractRoomPanel({
       );
       await onRefresh();
     } catch {
-      toast.error('Could not record review decision.');
+      toast.error('Could not submit review decision.');
     } finally {
       setBusyId(null);
     }
@@ -404,7 +360,7 @@ export function ContractRoomPanel({
       await northstarService.createTask(contract.id, { title: taskTitle.trim() });
       setTaskTitle('');
       await onRefresh();
-      toast.success('Task added to board.');
+      toast.success('Task added.');
     } catch {
       toast.error('Could not create task.');
     }
@@ -422,9 +378,9 @@ export function ContractRoomPanel({
       });
       setTimeNote('');
       await onRefresh();
-      toast.success('Session minutes logged.');
+      toast.success('Work time logged.');
     } catch {
-      toast.error('Could not record work time.');
+      toast.error('Could not log time entry.');
     }
   };
 
@@ -432,7 +388,7 @@ export function ContractRoomPanel({
     e.preventDefault();
     const trimmed = reviewComment.trim();
     if (trimmed.length > 0 && trimmed.length < 5) {
-      toast.error('Enter at least 5 characters or leave blank to submit your star rating.');
+      toast.error('Enter at least 5 characters of feedback, or leave blank to publish your star rating.');
       return;
     }
     const comment =
@@ -464,7 +420,7 @@ export function ContractRoomPanel({
       toast.error(
         getApiErrorMessage(
           err,
-          'Reviews unlock once at least one milestone is approved or settled.',
+          'Reviews require at least one approved or settled milestone.',
         ),
       );
     }
@@ -473,7 +429,7 @@ export function ContractRoomPanel({
   const handleOpenDispute = async (e: React.FormEvent) => {
     e.preventDefault();
     if (disputeReason.trim().length < 5 || disputeEvidence.trim().length < 10) {
-      toast.error('Provide clear reason and evidence notes.');
+      toast.error('Provide clear reason and evidence details.');
       return;
     }
     try {
@@ -485,322 +441,240 @@ export function ContractRoomPanel({
       setDisputeReason('');
       setDisputeEvidence('');
       await onRefresh();
-      toast.success('Dispute logged and escalated to arbitration.');
+      toast.success('Dispute opened and contract escalated to governance.');
     } catch {
-      toast.error('Could not file dispute.');
+      toast.error('Could not open dispute.');
     }
   };
 
-  const settledMilestones = liveContract.milestones.filter(
-    (m) => m.status === 'SETTLED',
-  ).length;
-  const totalMilestones = liveContract.milestones.length;
-  const progressPct =
-    totalMilestones > 0 ? Math.round((settledMilestones / totalMilestones) * 100) : 0;
-
-  const allDeliverablesCount = liveContract.milestones.reduce(
-    (sum, m) => sum + (m.deliverables?.length ?? 0),
-    0,
-  );
-
   return (
-    <OrbitCard className="space-y-6">
-      {/* Contract Room Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--orbit-border)] pb-5">
-        <div className="space-y-2 min-w-0">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-6 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <OrbitBadge tone={liveContract.status === 'COMPLETED' ? 'success' : 'indigo'} withDot>
+            <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
               {liveContract.status}
-            </OrbitBadge>
-            {gatewayMode && (
-              <OrbitBadge tone={gatewayMode === 'LIVE' ? 'success' : 'warning'}>
-                {gatewayMode === 'LIVE' ? 'Live Gateway Ready' : 'Sandbox Payment Mode'}
-              </OrbitBadge>
-            )}
-            <span className="text-[12px] text-[var(--orbit-text-secondary)]">
-              {liveContract.contractType}
             </span>
-          </div>
-
-          <h3 className="text-[20px] font-semibold tracking-[-0.015em] text-[var(--orbit-text)] truncate">
-            {liveContract.title}
-          </h3>
-
-          <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] text-[var(--orbit-text-secondary)]">
-            <span className="inline-flex items-center gap-1.5">
-              <span>Client:</span>
+            {gatewayMode && (
+              <span
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                  gatewayMode === 'LIVE'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {gatewayMode === 'LIVE' ? 'Live Gateway Ready' : 'Sandbox Payment Mode'}
+              </span>
+            )}
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>{liveContract.contractType} · Client:</span>
               <CircleAvatar
                 src={liveContract.client.avatarUrl}
                 name={liveContract.client.fullName}
                 sizeClass="h-5 w-5 text-[9px]"
               />
-              <span className="font-medium text-[var(--orbit-text)]">
+              <span className="font-medium text-slate-700 dark:text-slate-200">
                 {liveContract.client.fullName}
               </span>
-            </span>
-            <span className="text-[var(--orbit-text-muted)]">·</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span>Specialist:</span>
+              <span>· Specialist:</span>
               <CircleAvatar
                 src={liveContract.freelancer.avatarUrl}
                 name={liveContract.freelancer.fullName}
                 sizeClass="h-5 w-5 text-[9px]"
               />
-              <span className="font-medium text-[var(--orbit-text)]">
+              <span className="font-medium text-slate-700 dark:text-slate-200">
                 {liveContract.freelancer.fullName}
               </span>
             </span>
           </div>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white truncate">
+            {liveContract.title}
+          </h3>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/70 px-3.5 py-2 text-right">
-            <p className="text-[11px] text-[var(--orbit-text-muted)]">Agreed Value</p>
-            <p className="orbit-tabular text-[16px] font-semibold text-[var(--orbit-text)]">
-              {formatMinorCurrency(liveContract.agreedPriceMinor, liveContract.currency)}
-            </p>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums mr-2">
+            {formatMinorCurrency(liveContract.agreedPriceMinor, liveContract.currency)}
+          </span>
           {liveContract.chatChannelId && (
             <Link
               href={`/chat?channel=${encodeURIComponent(liveContract.chatChannelId)}`}
-              className="orbit-focus-ring inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] hover:bg-[var(--orbit-surface-2)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--orbit-text)]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[var(--orbit-primary)]" />
-              Workroom Chat
+              <MessageSquare className="w-3.5 h-3.5" /> Contract chat
             </Link>
           )}
-
           {liveContract.status === 'COMPLETED' ? (
-            <OrbitBadge tone="success">
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="w-3.5 h-3.5" /> Settled &amp; Completed
-            </OrbitBadge>
+            </span>
           ) : liveContract.status !== 'CANCELLED' ? (
-            <OrbitButton
-              variant="secondary"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setShowDisputeForm((v) => !v)}
-              className="border-[#D84F63]/35 text-[var(--orbit-error)] hover:bg-[#D84F63]/10"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
             >
-              <AlertTriangle className="w-3.5 h-3.5" /> Raise Dispute
-            </OrbitButton>
+              <AlertTriangle className="w-3.5 h-3.5" /> Dispute
+            </button>
           ) : null}
-        </div>
-      </div>
-
-      {/* Settlement Progress Bar + Section Filter Strip */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-          <span className="font-medium text-[var(--orbit-text-secondary)]">
-            Milestone Settlement Progress ({settledMilestones}/{totalMilestones})
-          </span>
-          <span className="orbit-tabular font-semibold text-[var(--orbit-primary)]">
-            {progressPct}% settled
-          </span>
-        </div>
-        <div className="h-2 rounded-full bg-[var(--orbit-surface-2)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[var(--orbit-primary)] transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <OrbitFilterChip
-            label="Full Room"
-            active={roomTab === 'all'}
-            onClick={() => setRoomTab('all')}
-          />
-          <OrbitFilterChip
-            label="Milestones"
-            count={totalMilestones}
-            active={roomTab === 'milestones'}
-            onClick={() => setRoomTab('milestones')}
-          />
-          <OrbitFilterChip
-            label="Tasks"
-            count={liveContract.tasks?.length ?? 0}
-            active={roomTab === 'tasks'}
-            onClick={() => setRoomTab('tasks')}
-          />
-          <OrbitFilterChip
-            label="Deliverables"
-            count={allDeliverablesCount}
-            active={roomTab === 'deliverables'}
-            onClick={() => setRoomTab('deliverables')}
-          />
-          <OrbitFilterChip
-            label="Time & Reviews"
-            active={roomTab === 'reviews'}
-            onClick={() => setRoomTab('reviews')}
-          />
         </div>
       </div>
 
       {showDisputeForm && (
         <form
           onSubmit={handleOpenDispute}
-          className="rounded-2xl border border-[#D84F63]/35 bg-[#D84F63]/8 p-4 space-y-3"
+          className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 p-4 space-y-3"
         >
-          <h4 className="text-[14px] font-semibold text-[var(--orbit-error)]">
-            Escalate Contract to Formal Arbitration
+          <h4 className="text-sm font-semibold text-rose-900 dark:text-rose-200">
+            Open formal dispute
           </h4>
           <input
             type="text"
             value={disputeReason}
             onChange={(e) => setDisputeReason(e.target.value)}
-            placeholder="Reason summary (e.g., deliverable does not match agreed scope)"
-            className={orbitInputClass}
+            placeholder="Reason (e.g., missed acceptance criteria)"
+            className="w-full rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
           />
           <textarea
             rows={3}
             value={disputeEvidence}
             onChange={(e) => setDisputeEvidence(e.target.value)}
-            placeholder="Provide timeline, commit/file references, and unresolved points for governance review..."
-            className={`${orbitInputClass} py-2.5`}
+            placeholder="Detailed evidence timeline for mediator review..."
+            className="w-full rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 p-3 text-xs"
           />
           <div className="flex justify-end gap-2">
-            <OrbitButton
-              variant="secondary"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setShowDisputeForm(false)}
+              className="rounded-lg px-3 py-1.5 text-xs text-slate-600 cursor-pointer"
             >
               Cancel
-            </OrbitButton>
-            <OrbitButton variant="danger" size="sm" type="submit">
-              Submit Dispute
-            </OrbitButton>
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+            >
+              Submit dispute
+            </button>
           </div>
         </form>
       )}
 
-      {/* Milestones & Escrow Section */}
-      {(roomTab === 'all' || roomTab === 'milestones') && (
+      {/* Milestones Schedule */}
+      <div className="space-y-3">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Milestones & Escrow Lifecycle
+        </h4>
         <div className="space-y-3">
-          <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-text-muted)]">
-            Milestones &amp; Escrow Lifecycle
-          </h4>
-          <div className="space-y-3">
-            {liveContract.milestones.map((ms) => {
-              const pendingOrder = resolvePendingOrder(ms.id);
-              const latestDeliverable = ms.deliverables?.[0];
-              return (
-                <div
-                  key={ms.id}
-                  className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 p-4 space-y-3.5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-[var(--orbit-text)]">
-                        {ms.sequenceOrder}. {ms.title}
+          {liveContract.milestones.map((ms) => {
+            const pendingOrder = resolvePendingOrder(ms.id);
+            const latestDeliverable = ms.deliverables?.[0];
+            return (
+              <div
+                key={ms.id}
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">
+                      {ms.sequenceOrder}. {ms.title}
+                    </p>
+                    {ms.criteria && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {ms.criteria}
                       </p>
-                      {ms.criteria && (
-                        <p className="text-[12.5px] text-[var(--orbit-text-secondary)] mt-0.5">
-                          {ms.criteria}
-                        </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                      {formatMinorCurrency(ms.amountMinor, ms.currency)}
+                    </span>
+                    <span className="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      {ms.status}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Role-specific Escrow Actions */}
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'CREATED' || ms.status === 'FUNDING_PENDING') && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busyId === ms.id}
+                        onClick={() => handleFundMilestone(ms.id, 'RAZORPAY_ROUTE')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" /> Fund via Razorpay Route
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === ms.id}
+                        onClick={() => handleFundMilestone(ms.id, 'CASHFREE_EASY_SPLIT')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" /> Fund via Cashfree Split
+                      </button>
+                      {pendingOrder && (
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() => handleVerifySandboxPayment(ms.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" /> Confirm Sandbox Capture (
+                          {pendingOrder.providerOrderId})
+                        </button>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="orbit-tabular text-[15px] font-semibold text-[var(--orbit-text)]">
-                        {formatMinorCurrency(ms.amountMinor, ms.currency)}
-                      </span>
-                      <OrbitBadge tone={milestoneBadgeTone(ms.status)}>
-                        {ms.status}
-                      </OrbitBadge>
+                  )}
+
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'FUNDED' ||
+                    ms.status === 'IN_PROGRESS' ||
+                    ms.status === 'REVISION_REQUESTED') && (
+                    <div
+                      className={`rounded-lg border px-3 py-2 text-xs ${
+                        ms.status === 'REVISION_REQUESTED'
+                          ? 'border-amber-200 bg-amber-50/70 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                          : 'border-slate-200 bg-white/80 text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300'
+                      }`}
+                    >
+                      {ms.status === 'FUNDED' &&
+                        'Escrow funded — waiting for the specialist to start work and submit a deliverable.'}
+                      {ms.status === 'IN_PROGRESS' &&
+                        'Specialist is working — Approve deliverable and Release Escrow buttons will appear here once work is submitted.'}
+                      {ms.status === 'REVISION_REQUESTED' &&
+                        'Revision requested — waiting for specialist to submit updated work. Once they submit, Approve deliverable will appear here.'}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Client Funding Actions */}
-                  {viewerRole === 'CLIENT' &&
-                    (ms.status === 'CREATED' || ms.status === 'FUNDING_PENDING') && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <OrbitButton
-                          size="sm"
-                          disabled={busyId === ms.id}
-                          onClick={() => handleFundMilestone(ms.id, 'RAZORPAY_ROUTE')}
-                        >
-                          <CreditCard className="w-3.5 h-3.5" /> Fund via Razorpay Route
-                        </OrbitButton>
-                        <OrbitButton
-                          size="sm"
-                          variant="secondary"
-                          disabled={busyId === ms.id}
-                          onClick={() => handleFundMilestone(ms.id, 'CASHFREE_EASY_SPLIT')}
-                        >
-                          <CreditCard className="w-3.5 h-3.5" /> Fund via Cashfree Split
-                        </OrbitButton>
-                        {pendingOrder && (
-                          <OrbitButton
-                            size="sm"
-                            variant="citrus"
-                            disabled={busyId === ms.id}
-                            onClick={() => handleVerifySandboxPayment(ms.id)}
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" /> Confirm Sandbox Capture (
-                            {pendingOrder.providerOrderId})
-                          </OrbitButton>
-                        )}
-                      </div>
-                    )}
+                {viewerRole === 'FREELANCER' &&
+                  (ms.status === 'CREATED' ||
+                    ms.status === 'FUNDING_PENDING' ||
+                    ms.status === 'APPROVED') && (
+                    <div className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+                      {(ms.status === 'CREATED' || ms.status === 'FUNDING_PENDING') &&
+                        'Waiting for client to fund milestone escrow before work begins.'}
+                      {ms.status === 'APPROVED' &&
+                        'Deliverable approved by client — waiting for final escrow payout release to your Available Balance.'}
+                    </div>
+                  )}
 
-                  {viewerRole === 'CLIENT' &&
-                    (ms.status === 'FUNDED' ||
-                      ms.status === 'IN_PROGRESS' ||
-                      ms.status === 'REVISION_REQUESTED') && (
-                      <OrbitStatusBanner
-                        tone={ms.status === 'REVISION_REQUESTED' ? 'warning' : 'info'}
-                        title={
-                          ms.status === 'FUNDED'
-                            ? 'Escrow Funded & Locked'
-                            : ms.status === 'IN_PROGRESS'
-                              ? 'Work In Progress'
-                              : 'Revision Requested'
-                        }
-                        description={
-                          ms.status === 'FUNDED'
-                            ? 'Funds are secured in escrow. Waiting for the specialist to begin and upload work.'
-                            : ms.status === 'IN_PROGRESS'
-                              ? 'Approval and release controls unlock automatically as soon as a deliverable is submitted.'
-                              : 'Waiting for the specialist to upload updated work so you can approve and settle.'
-                        }
-                      />
-                    )}
-
-                  {viewerRole === 'FREELANCER' &&
-                    (ms.status === 'CREATED' ||
-                      ms.status === 'FUNDING_PENDING' ||
-                      ms.status === 'APPROVED') && (
-                      <OrbitStatusBanner
-                        tone={ms.status === 'APPROVED' ? 'success' : 'info'}
-                        title={
-                          ms.status === 'APPROVED'
-                            ? 'Deliverable Approved'
-                            : 'Awaiting Client Escrow Funding'
-                        }
-                        description={
-                          ms.status === 'APPROVED'
-                            ? 'Approved by client — waiting for final escrow payout release into your settled wallet.'
-                            : 'Milestone escrow must be FUNDED before work begins.'
-                        }
-                      />
-                    )}
-
-                  {viewerRole === 'FREELANCER' &&
-                    (ms.status === 'FUNDED' ||
-                      ms.status === 'IN_PROGRESS' ||
-                      ms.status === 'REVISION_REQUESTED') && (
-                      <div className="space-y-3">
-                        {ms.status === 'REVISION_REQUESTED' && (
-                          <OrbitStatusBanner
-                            tone="warning"
-                            title="Revision Requested"
-                            description="Attach updated files, folders, audio, PDFs, or drive links below and resubmit for client approval."
-                          />
-                        )}
+                {viewerRole === 'FREELANCER' &&
+                  (ms.status === 'FUNDED' ||
+                    ms.status === 'IN_PROGRESS' ||
+                    ms.status === 'REVISION_REQUESTED') && (
+                    <div className="space-y-2">
+                      {ms.status === 'REVISION_REQUESTED' && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                          Revision requested — upload your updated file or summary below and click Submit deliverable so the client can approve &amp; release escrow.
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
                         {ms.status === 'FUNDED' && (
-                          <OrbitButton
-                            size="sm"
-                            variant="secondary"
+                          <button
+                            type="button"
                             disabled={busyId === ms.id}
                             onClick={async () => {
                               setBusyId(ms.id);
@@ -810,533 +684,409 @@ export function ContractRoomPanel({
                                 patchLocalMilestone(ms.id, 'IN_PROGRESS');
                                 await onRefresh();
                               } catch (err: unknown) {
-                                toast.error(
-                                  getApiErrorMessage(err, 'Could not start milestone.'),
-                                );
+                                toast.error(getApiErrorMessage(err, 'Could not start milestone work.'));
                               } finally {
                                 setBusyId(null);
                               }
                             }}
+                            className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
                           >
-                            Start work on milestone
-                          </OrbitButton>
+                            Start work
+                          </button>
                         )}
-                        <div className="space-y-2.5">
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <input
-                              type="text"
-                              value={deliverableNotes[ms.id] || ''}
-                              onChange={(e) =>
-                                setDeliverableNotes((prev) => ({
-                                  ...prev,
-                                  [ms.id]: e.target.value,
-                                }))
-                              }
-                              placeholder="Delivery notes or paste Google Drive, Figma, GitHub, YouTube, Dropbox links..."
-                              className={orbitInputClass}
-                            />
-                            <OrbitButton
-                              size="sm"
-                              disabled={busyId === ms.id}
-                              onClick={() => handleSubmitDeliverable(ms.id)}
-                              className="shrink-0"
-                            >
-                              <Send className="w-3.5 h-3.5" /> Submit deliverable
-                            </OrbitButton>
-                          </div>
-                          <DeliverableAttachmentComposer
-                            items={deliverableAttachments[ms.id] || []}
-                            disabled={busyId === ms.id}
-                            onChange={(next) =>
-                              setDeliverableAttachments((prev) => ({
+                      </div>
+                      <div className="space-y-2.5">
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={deliverableNotes[ms.id] || ''}
+                            onChange={(e) =>
+                              setDeliverableNotes((prev) => ({
                                 ...prev,
-                                [ms.id]: next,
+                                [ms.id]: e.target.value,
                               }))
                             }
+                            placeholder="Summary or paste any Google Drive, Figma, GitHub, YouTube, or Dropbox links..."
+                            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                           />
+                          <button
+                            type="button"
+                            disabled={busyId === ms.id}
+                            onClick={() => handleSubmitDeliverable(ms.id)}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer shrink-0"
+                          >
+                            <Send className="w-3.5 h-3.5" /> Submit deliverable
+                          </button>
                         </div>
-                      </div>
-                    )}
-
-                  {/* Submitted Deliverable Preview + Client Review Controls */}
-                  {latestDeliverable && (
-                    <div className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] p-3.5 space-y-3 text-[13px]">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--orbit-text)]">
-                          Latest Deliverable Submission
-                        </span>
-                        <OrbitBadge
-                          tone={
-                            latestDeliverable.status === 'ACCEPTED'
-                              ? 'success'
-                              : latestDeliverable.status === 'REVISION_REQUESTED'
-                                ? 'warning'
-                                : 'indigo'
+                        <DeliverableAttachmentComposer
+                          items={deliverableAttachments[ms.id] || []}
+                          disabled={busyId === ms.id}
+                          onChange={(next) =>
+                            setDeliverableAttachments((prev) => ({
+                              ...prev,
+                              [ms.id]: next,
+                            }))
                           }
-                        >
-                          {latestDeliverable.status}
-                        </OrbitBadge>
+                        />
                       </div>
-
-                      <DeliverableMediaGallery
-                        notes={latestDeliverable.notes}
-                        fileRefs={latestDeliverable.fileRefs}
-                      />
-
-                      {latestDeliverable.reviewFeedback && (
-                        <p className="rounded-lg bg-[var(--orbit-surface-2)] px-3 py-2 text-[12px] text-[var(--orbit-text-secondary)]">
-                          Client note: {latestDeliverable.reviewFeedback}
-                        </p>
-                      )}
-
-                      {viewerRole === 'CLIENT' &&
-                        (ms.status === 'SUBMITTED' ||
-                          latestDeliverable.status === 'SUBMITTED') && (
-                          <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                            <input
-                              type="text"
-                              value={reviewFeedback[latestDeliverable.id] || ''}
-                              onChange={(e) =>
-                                setReviewFeedback((prev) => ({
-                                  ...prev,
-                                  [latestDeliverable.id]: e.target.value,
-                                }))
-                              }
-                              placeholder="Optional feedback for approval or revision..."
-                              className={orbitInputClass}
-                            />
-                            <OrbitButton
-                              size="sm"
-                              disabled={busyId === latestDeliverable.id}
-                              onClick={() =>
-                                handleReviewDeliverable(
-                                  ms.id,
-                                  latestDeliverable.id,
-                                  'APPROVE',
-                                )
-                              }
-                            >
-                              Approve deliverable
-                            </OrbitButton>
-                            <OrbitButton
-                              size="sm"
-                              variant="secondary"
-                              disabled={busyId === latestDeliverable.id}
-                              onClick={() =>
-                                handleReviewDeliverable(
-                                  ms.id,
-                                  latestDeliverable.id,
-                                  'REQUEST_REVISION',
-                                )
-                              }
-                            >
-                              Request revision
-                            </OrbitButton>
-                          </div>
-                        )}
                     </div>
                   )}
 
-                  {viewerRole === 'CLIENT' && ms.status === 'APPROVED' && (
-                    <OrbitButton
+                {viewerRole === 'FREELANCER' && ms.status === 'SUBMITTED' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-800">
+                    <span>
+                      7-day anti-ghosting protection active: if client does not respond or dispute within 7 days, you can claim auto-approval.
+                    </span>
+                    <button
+                      type="button"
                       disabled={busyId === ms.id}
-                      onClick={() => handleReleaseEscrow(ms.id)}
+                      onClick={async () => {
+                        setBusyId(ms.id);
+                        try {
+                          await workflowV2Service.autoApproveMilestone(ms.id);
+                          toast.success('Milestone auto-approved!');
+                          await onRefresh();
+                        } catch (err) {
+                          toast.error(getApiErrorMessage(err, 'Auto-approve window not elapsed yet.'));
+                          await onRefresh();
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="rounded-full border border-emerald-600 px-2.5 py-0.5 font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      Release Escrow &amp; Settle Net Payout
-                    </OrbitButton>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                      Check Auto-Approve
+                    </button>
+                  </div>
+                )}
 
-      {/* Deliverables Consolidated Vault View */}
-      {roomTab === 'deliverables' && (
-        <div className="space-y-4">
-          <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-text-muted)]">
-            Contract Deliverables Repository
-          </h4>
-          {allDeliverablesCount === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--orbit-border)] p-8 text-center text-[13px] text-[var(--orbit-text-secondary)]">
-              <FolderOpen className="w-7 h-7 mx-auto mb-2 text-[var(--orbit-text-muted)]" />
-              No files, folders, audio tracks, or links have been submitted on this contract yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {liveContract.milestones.map((ms) =>
-                (ms.deliverables ?? []).map((del) => (
-                  <OrbitCard key={del.id} padding="p-4" className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[var(--orbit-text)]">
-                        {ms.sequenceOrder}. {ms.title}
+                {latestDeliverable && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-950/75 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        Latest Submitted Work
                       </span>
-                      <OrbitBadge tone="indigo">{del.status}</OrbitBadge>
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {latestDeliverable.status}
+                      </span>
                     </div>
                     <DeliverableMediaGallery
-                      notes={del.notes}
-                      fileRefs={del.fileRefs}
+                      notes={latestDeliverable.notes}
+                      fileRefs={latestDeliverable.fileRefs}
                     />
-                  </OrbitCard>
-                )),
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tasks & Time/Reviews Grid */}
-      {(roomTab === 'all' || roomTab === 'tasks' || roomTab === 'reviews') && (
-        <div
-          className={`grid gap-6 pt-3 border-t border-[var(--orbit-border)] ${
-            roomTab === 'all' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-          }`}
-        >
-          {(roomTab === 'all' || roomTab === 'tasks') && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-text-muted)]">
-                  Project Tasks ({liveContract.tasks?.length ?? 0})
-                </h4>
-                <div className="inline-flex rounded-lg border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)] p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setTaskLayout('list')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 cursor-pointer ${
-                      taskLayout === 'list'
-                        ? 'bg-[var(--orbit-surface)] text-[var(--orbit-text)] font-medium'
-                        : 'text-[var(--orbit-text-secondary)]'
-                    }`}
-                  >
-                    <List className="w-3 h-3" /> List
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTaskLayout('kanban')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 cursor-pointer ${
-                      taskLayout === 'kanban'
-                        ? 'bg-[var(--orbit-surface)] text-[var(--orbit-text)] font-medium'
-                        : 'text-[var(--orbit-text-secondary)]'
-                    }`}
-                  >
-                    <Columns3 className="w-3 h-3" /> Board
-                  </button>
-                </div>
-              </div>
-
-              {liveContract.status !== 'COMPLETED' &&
-                liveContract.status !== 'CANCELLED' && (
-                  <form onSubmit={handleAddTask} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={taskTitle}
-                      onChange={(e) => setTaskTitle(e.target.value)}
-                      placeholder="Add deliverable task or sub-item..."
-                      className={orbitInputClass}
-                    />
-                    <OrbitButton type="submit" size="sm" variant="secondary">
-                      <Plus className="w-3.5 h-3.5" /> Add
-                    </OrbitButton>
-                  </form>
-                )}
-
-              {taskLayout === 'kanban' ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  {(['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE'] as const).map((col) => {
-                    const colTasks = (liveContract.tasks ?? []).filter(
-                      (t) => t.status === col,
-                    );
-                    return (
-                      <div
-                        key={col}
-                        className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 p-2.5 space-y-2"
-                      >
-                        <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--orbit-text-secondary)]">
-                          <span>{col.replace('_', ' ')}</span>
-                          <span className="orbit-tabular">{colTasks.length}</span>
-                        </div>
-                        {colTasks.length === 0 ? (
-                          <p className="text-[11px] text-[var(--orbit-text-muted)] py-2">
-                            Empty
-                          </p>
-                        ) : (
-                          colTasks.map((t) => (
-                            <div
-                              key={t.id}
-                              className="rounded-lg border border-[var(--orbit-border)] bg-[var(--orbit-surface)] p-2 space-y-1.5 text-[12px]"
-                            >
-                              <p className="font-medium text-[var(--orbit-text)]">
-                                {t.title}
-                              </p>
-                              {liveContract.status !== 'COMPLETED' &&
-                                liveContract.status !== 'CANCELLED' && (
-                                  <select
-                                    value={t.status}
-                                    onChange={async (e) => {
-                                      try {
-                                        await northstarService.updateTaskStatus(
-                                          liveContract.id,
-                                          t.id,
-                                          e.target.value,
-                                        );
-                                        await onRefresh();
-                                      } catch (err: unknown) {
-                                        toast.error(
-                                          getApiErrorMessage(err, 'Unable to update task.'),
-                                        );
-                                      }
-                                    }}
-                                    aria-label={`Task status for ${t.title}`}
-                                    className="w-full rounded-md border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)] px-1.5 py-1 text-[11px]"
-                                  >
-                                    <option value="TODO">TODO</option>
-                                    <option value="IN_PROGRESS">IN_PROGRESS</option>
-                                    <option value="REVIEW">REVIEW</option>
-                                    <option value="DONE">DONE</option>
-                                  </select>
-                                )}
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {(liveContract.tasks ?? []).map((task) => (
-                    <div
-                      key={task.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-3 py-2 text-[12.5px]"
-                    >
-                      <span className="font-medium text-[var(--orbit-text)] truncate">
-                        {task.title}
-                      </span>
-                      {liveContract.status === 'COMPLETED' ||
-                      liveContract.status === 'CANCELLED' ? (
-                        <OrbitBadge tone="neutral">{task.status}</OrbitBadge>
-                      ) : (
-                        <select
-                          value={task.status}
-                          onChange={async (e) => {
-                            try {
-                              await northstarService.updateTaskStatus(
-                                liveContract.id,
-                                task.id,
-                                e.target.value,
-                              );
-                              await onRefresh();
-                            } catch (err: unknown) {
-                              toast.error(
-                                getApiErrorMessage(err, 'Could not update task status.'),
-                              );
-                            }
-                          }}
-                          aria-label={`Task status for ${task.title}`}
-                          className="rounded-lg border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)] px-2 py-1 text-[11px] font-medium"
-                        >
-                          <option value="TODO">TODO</option>
-                          <option value="IN_PROGRESS">IN_PROGRESS</option>
-                          <option value="REVIEW">REVIEW</option>
-                          <option value="DONE">DONE</option>
-                        </select>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {(roomTab === 'all' || roomTab === 'reviews') && (
-            <div className="space-y-4">
-              <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-text-muted)]">
-                Time Logs ({liveContract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0}{' '}
-                mins)
-              </h4>
-
-              {viewerRole === 'FREELANCER' &&
-                liveContract.status !== 'COMPLETED' &&
-                liveContract.status !== 'CANCELLED' && (
-                  <form onSubmit={handleLogTime} className="flex flex-wrap gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={1440}
-                      value={timeMinutes}
-                      onChange={(e) => setTimeMinutes(e.target.value)}
-                      className={`${orbitInputClass} w-20 orbit-tabular`}
-                    />
-                    <input
-                      type="text"
-                      value={timeNote}
-                      onChange={(e) => setTimeNote(e.target.value)}
-                      placeholder="Session focus summary..."
-                      className={`${orbitInputClass} flex-1 min-w-[140px]`}
-                    />
-                    <OrbitButton type="submit" size="sm" variant="secondary">
-                      <Clock className="w-3.5 h-3.5" /> Log mins
-                    </OrbitButton>
-                  </form>
-                )}
-
-              {(() => {
-                const expectedAuthorId =
-                  viewerRole === 'CLIENT'
-                    ? liveContract.client?.id
-                    : liveContract.freelancer?.id;
-                const targetName =
-                  viewerRole === 'CLIENT'
-                    ? liveContract.freelancer?.fullName || 'specialist'
-                    : liveContract.client?.fullName || 'client';
-                const myReview = (liveContract.reviews ?? []).find(
-                  (r) =>
-                    (r.authorId && r.authorId === expectedAuthorId) ||
-                    r.author?.id === expectedAuthorId,
-                );
-                const canLeaveReview =
-                  liveContract.status === 'COMPLETED' ||
-                  liveContract.milestones.some(
-                    (m) => m.status === 'APPROVED' || m.status === 'SETTLED',
-                  );
-                const activeStar = hoverRating ?? reviewRating;
-
-                return (
-                  <div className="space-y-2.5 pt-2 border-t border-[var(--orbit-border)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--orbit-text-secondary)]">
-                      <span>
-                        {myReview
-                          ? `Your verified rating for ${targetName}`
-                          : `Verified Contract Review (${targetName})`}
-                      </span>
-                      {myReview ? (
-                        <span className="inline-flex items-center gap-0.5 text-[#BC7A22] font-semibold">
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <Star
-                              key={n}
-                              className={`w-3.5 h-3.5 ${
-                                n <= myReview.rating
-                                  ? 'fill-amber-400 text-amber-400'
-                                  : 'text-[var(--orbit-border)]'
-                              }`}
-                            />
-                          ))}
-                          <span className="orbit-tabular ml-1 text-[var(--orbit-text)]">
-                            {myReview.rating}/5
-                          </span>
-                        </span>
-                      ) : (
-                        <div
-                          className="inline-flex items-center gap-1"
-                          role="group"
-                          aria-label="Star rating selector"
-                          onMouseLeave={() => setHoverRating(null)}
-                        >
-                          {[1, 2, 3, 4, 5].map((n) => {
-                            const filled = n <= activeStar;
-                            return (
-                              <button
-                                key={n}
-                                type="button"
-                                disabled={!canLeaveReview}
-                                onMouseEnter={() => canLeaveReview && setHoverRating(n)}
-                                onClick={() => setReviewRating(n)}
-                                aria-label={`Rate ${n} ${n === 1 ? 'star' : 'stars'}`}
-                                aria-pressed={reviewRating === n}
-                                className={`p-0.5 rounded transition-transform ${
-                                  canLeaveReview
-                                    ? 'cursor-pointer hover:scale-110'
-                                    : 'cursor-not-allowed opacity-50'
-                                }`}
-                              >
-                                <Star
-                                  className={`w-4 h-4 ${
-                                    filled
-                                      ? 'fill-amber-400 text-amber-400'
-                                      : 'text-[var(--orbit-border)]'
-                                  }`}
-                                />
-                              </button>
-                            );
-                          })}
-                          <span className="orbit-tabular ml-1 text-[11px] font-semibold text-[var(--orbit-text)]">
-                            {reviewRating}/5
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {myReview ? (
-                      <p className="rounded-xl border border-[#BC7A22]/30 bg-[#BC7A22]/8 px-3 py-2 text-[12.5px] text-[var(--orbit-text)]">
-                        &ldquo;{myReview.comment}&rdquo;
+                    {latestDeliverable.reviewFeedback && (
+                      <p className="rounded-lg border border-amber-200 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+                        <strong>Client review note:</strong> {latestDeliverable.reviewFeedback}
                       </p>
-                    ) : !canLeaveReview ? (
-                      <p className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 px-3 py-2 text-[11.5px] text-[var(--orbit-text-secondary)]">
-                        Verified 1–5★ review unlocks once at least one milestone is approved or settled.
-                      </p>
-                    ) : (
-                      <form onSubmit={handleSubmitReview} className="flex flex-wrap gap-2">
-                        <input
-                          type="text"
-                          value={reviewComment}
-                          onChange={(e) => setReviewComment(e.target.value)}
-                          placeholder={`Optional review note for ${targetName}...`}
-                          className={`${orbitInputClass} flex-1 min-w-[180px]`}
-                        />
-                        <OrbitButton type="submit" size="sm">
-                          <Star className="w-3.5 h-3.5 fill-current" /> Publish Review
-                        </OrbitButton>
-                      </form>
                     )}
                   </div>
-                );
-              })()}
+                )}
 
-              {(liveContract.timeEntries?.length ?? 0) > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-[var(--orbit-border)] text-[12px] text-[var(--orbit-text-secondary)]">
-                  {liveContract.timeEntries?.slice(0, 3).map((entry) => (
-                    <div key={entry.id} className="flex justify-between gap-2">
-                      <span className="truncate">{entry.note || 'Tracked work session'}</span>
-                      <span className="orbit-tabular shrink-0 font-medium text-[var(--orbit-text)]">
-                        {entry.durationMinutes}m
+                {viewerRole === 'CLIENT' &&
+                  (ms.status === 'SUBMITTED' || ms.status === 'UNDER_REVIEW') && (
+                    <div className="space-y-2 rounded-lg border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 p-3">
+                      <input
+                        type="text"
+                        value={revisionFeedback[ms.id] || ''}
+                        onChange={(e) =>
+                          setRevisionFeedback((prev) => ({
+                            ...prev,
+                            [ms.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Optional review feedback..."
+                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() =>
+                            handleReviewDeliverable(ms.id, latestDeliverable?.id, 'APPROVE')
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve deliverable
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === ms.id}
+                          onClick={() =>
+                            handleReviewDeliverable(
+                              ms.id,
+                              latestDeliverable?.id,
+                              'REQUEST_REVISION',
+                            )
+                          }
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                        >
+                          Request revision
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {viewerRole === 'CLIENT' && ms.status === 'APPROVED' && (
+                  <button
+                    type="button"
+                    disabled={busyId === ms.id}
+                    onClick={() => handleReleaseEscrow(ms.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" /> Release milestone escrow to freelancer
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Kanban Tasks & Time Entries */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Delivery Tasks ({liveContract.tasks?.length ?? 0})
+          </h4>
+          {liveContract.status !== 'COMPLETED' && liveContract.status !== 'CANCELLED' ? (
+            <form onSubmit={handleAddTask} className="flex gap-2">
+              <input
+                type="text"
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="Add project task..."
+                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-blue-600 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </form>
+          ) : (liveContract.tasks?.length ?? 0) === 0 ? (
+            <p className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 px-3 py-2 text-xs text-slate-500">
+              Contract completed — sprint tasks are archived.
+            </p>
+          ) : null}
+          <div className="space-y-1.5">
+            {(liveContract.tasks ?? []).map((task) => (
+              <div
+                key={task.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs"
+              >
+                <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {task.title}
+                </span>
+                {liveContract.status === 'COMPLETED' || liveContract.status === 'CANCELLED' ? (
+                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    {task.status}
+                  </span>
+                ) : (
+                  <select
+                    value={task.status}
+                    onChange={async (e) => {
+                      try {
+                        await northstarService.updateTaskStatus(liveContract.id, task.id, e.target.value);
+                        await onRefresh();
+                      } catch (err: unknown) {
+                        toast.error(getApiErrorMessage(err, 'Could not update task status.'));
+                      }
+                    }}
+                    aria-label={`Task status for ${task.title}`}
+                    className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
+                  >
+                    <option value="TODO">TODO</option>
+                    <option value="IN_PROGRESS">IN_PROGRESS</option>
+                    <option value="REVIEW">REVIEW</option>
+                    <option value="DONE">DONE</option>
+                  </select>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Time Logs ({liveContract.timeEntries?.reduce((s, t) => s + t.durationMinutes, 0) ?? 0} mins)
+          </h4>
+          {viewerRole === 'FREELANCER' &&
+            liveContract.status !== 'COMPLETED' &&
+            liveContract.status !== 'CANCELLED' && (
+            <form onSubmit={handleLogTime} className="flex flex-wrap gap-2">
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={timeMinutes}
+                onChange={(e) => setTimeMinutes(e.target.value)}
+                className="w-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={timeNote}
+                onChange={(e) => setTimeNote(e.target.value)}
+                placeholder="Work log note..."
+                className="flex-1 min-w-[140px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5" /> Log mins
+              </button>
+            </form>
+          )}
+
+          {/* Verified Review Box */}
+          {(() => {
+            const expectedAuthorId =
+              viewerRole === 'CLIENT' ? liveContract.client?.id : liveContract.freelancer?.id;
+            const targetName =
+              viewerRole === 'CLIENT'
+                ? liveContract.freelancer?.fullName || 'specialist'
+                : liveContract.client?.fullName || 'client';
+            const myReview = (liveContract.reviews ?? []).find(
+              (r) =>
+                (r.authorId && r.authorId === expectedAuthorId) ||
+                r.author?.id === expectedAuthorId,
+            );
+            const canLeaveReview =
+              liveContract.status === 'COMPLETED' ||
+              liveContract.milestones.some(
+                (m) => m.status === 'APPROVED' || m.status === 'SETTLED',
+              );
+            const activeStar = hoverRating ?? reviewRating;
+
+            return (
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  <span>
+                    {myReview
+                      ? `Your verified rating for ${targetName}`
+                      : `Verified Contract Review (${targetName})`}
+                  </span>
+                  {myReview ? (
+                    <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-3.5 h-3.5 ${
+                            n <= myReview.rating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      ))}
+                      <span className="ml-1 text-slate-700 dark:text-slate-300">
+                        {myReview.rating}/5
+                      </span>
+                    </span>
+                  ) : (
+                    <div
+                      className="inline-flex items-center gap-1"
+                      role="group"
+                      aria-label="Star rating selector"
+                      onMouseLeave={() => setHoverRating(null)}
+                    >
+                      {[1, 2, 3, 4, 5].map((n) => {
+                        const filled = n <= activeStar;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            disabled={!canLeaveReview}
+                            onMouseEnter={() => canLeaveReview && setHoverRating(n)}
+                            onClick={() => setReviewRating(n)}
+                            aria-label={`Rate ${n} ${n === 1 ? 'star' : 'stars'}`}
+                            aria-pressed={reviewRating === n}
+                            className={`p-0.5 rounded transition-transform ${
+                              canLeaveReview
+                                ? 'cursor-pointer hover:scale-110'
+                                : 'cursor-not-allowed opacity-50'
+                            }`}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                filled
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-300 dark:text-slate-600'
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ml-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                        {reviewRating}/5
                       </span>
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
 
-              {(liveContract.reviews?.length ?? 0) > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-[var(--orbit-border)] text-[12px]">
-                  {liveContract.reviews?.map((rev) => (
-                    <div
-                      key={rev.id}
-                      className="rounded-xl border border-[#BC7A22]/25 bg-[#BC7A22]/8 px-3 py-2"
-                    >
-                      <span className="font-semibold">{rev.rating}★</span> by{' '}
-                      {rev.author?.fullName}: {rev.comment}
+                {myReview ? (
+                  <p className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
+                    “{myReview.comment}”
+                  </p>
+                ) : !canLeaveReview ? (
+                  <p className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-[11px] text-slate-500">
+                    Verified 1–5★ review unlocks once at least one milestone is approved or settled.
+                  </p>
+                ) : (
+                  <form onSubmit={handleSubmitReview} className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder={`Optional note for ${targetName} (or click Publish Review with stars)...`}
+                        className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" /> Publish Review
+                      </button>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </form>
+                )}
+              </div>
+            );
+          })()}
 
-              {(liveContract.disputes?.length ?? 0) > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-[var(--orbit-border)] text-[12px]">
-                  {liveContract.disputes?.map((d) => (
-                    <div
-                      key={d.id}
-                      className="rounded-xl border border-[#D84F63]/30 bg-[#D84F63]/10 px-3 py-2 text-[var(--orbit-error)]"
-                    >
-                      <span className="font-semibold">{d.status}:</span> {d.reason}
-                    </div>
-                  ))}
+          {(liveContract.timeEntries?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
+              {liveContract.timeEntries?.slice(0, 3).map((entry) => (
+                <div key={entry.id} className="flex justify-between gap-2">
+                  <span className="truncate">{entry.note || 'Tracked session'}</span>
+                  <span className="shrink-0 font-medium">{entry.durationMinutes}m</span>
                 </div>
-              )}
+              ))}
+            </div>
+          )}
+
+          {(liveContract.reviews?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+              {liveContract.reviews?.map((rev) => (
+                <div key={rev.id} className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 px-2.5 py-1.5">
+                  <span className="font-semibold">{rev.rating}★</span> by {rev.author?.fullName}: {rev.comment}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(liveContract.disputes?.length ?? 0) > 0 && (
+            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+              {liveContract.disputes?.map((d) => (
+                <div key={d.id} className="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 px-2.5 py-1.5 text-rose-700 dark:text-rose-300">
+                  <span className="font-semibold">{d.status}:</span> {d.reason}
+                </div>
+              ))}
             </div>
           )}
         </div>
-      )}
-    </OrbitCard>
+      </div>
+    </div>
   );
 }

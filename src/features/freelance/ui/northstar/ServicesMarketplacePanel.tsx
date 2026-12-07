@@ -2,23 +2,21 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  ArrowRight,
   Bookmark,
   Check,
   CheckCircle2,
   Clock,
   FileUp,
-  Handshake,
+  Loader2,
   MessageSquare,
   Package,
-  PauseCircle,
-  PlayCircle,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -39,18 +37,6 @@ import {
   DeliverableMediaGallery,
   type DeliverableFileRef,
 } from './DeliverableMediaGallery';
-import {
-  OrbitBadge,
-  OrbitButton,
-  OrbitCard,
-  OrbitDrawer,
-  OrbitEmptyState,
-  OrbitFilterChip,
-  OrbitSectionHeader,
-  OrbitSkeleton,
-  OrbitStatusBanner,
-  orbitInputClass,
-} from '../orbit/OrbitPrimitives';
 
 const SERVICE_CATEGORIES = ['All', ...UNIVERSAL_WORK_CATEGORIES];
 
@@ -71,6 +57,7 @@ export function ServicesMarketplacePanel({
   scope,
   universityId,
   onRefreshCounts,
+  onOpenContracts,
 }: ServicesMarketplacePanelProps) {
   const router = useRouter();
   const [services, setServices] = useState<ServiceListingItem[]>([]);
@@ -79,18 +66,20 @@ export function ServicesMarketplacePanel({
   const [offers, setOffers] = useState<CustomOfferItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Filters
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [showSavedOnly, setShowSavedOnly] = useState(false);
 
+  // Service Detail & 3-Tier Package Order Modal
   const [activeService, setActiveService] = useState<ServiceListingItem | null>(null);
   const [selectedTier, setSelectedTier] = useState<'BASIC' | 'STANDARD' | 'PREMIUM'>('STANDARD');
   const [selectedAddonIds, setSelectedAddonIds] = useState<Set<string>>(new Set());
   const [reqAnswers, setReqAnswers] = useState<Record<string, string>>({});
   const [ordering, setOrdering] = useState(false);
 
+  // Create Service Modal
   const [showCreate, setShowCreate] = useState(false);
-  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<string>(UNIVERSAL_WORK_CATEGORIES[0]);
@@ -103,10 +92,9 @@ export function ServicesMarketplacePanel({
   const [premPrice, setPremPrice] = useState('7999');
   const [addonTitle, setAddonTitle] = useState('Priority 24h Delivery');
   const [addonPrice, setAddonPrice] = useState('500');
-  const [reqQuestion, setReqQuestion] = useState(
-    'Share brand guidelines, repository URL, or reference files',
-  );
+  const [reqQuestion, setReqQuestion] = useState('Share brand guidelines, repo link, or reference site');
 
+  // Create Custom Offer Modal
   const [showOfferForm, setShowOfferForm] = useState(false);
   const [offerRecipientId, setOfferRecipientId] = useState('');
   const [offerTitle, setOfferTitle] = useState('');
@@ -119,6 +107,7 @@ export function ServicesMarketplacePanel({
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const loadSeqRef = useRef(0);
 
+  // Order delivery / requirements inline states
   const [deliveryNotes, setDeliveryNotes] = useState<Record<string, string>>({});
   const [deliveryFiles, setDeliveryFiles] = useState<
     Record<string, DeliverableFileRef[]>
@@ -185,7 +174,7 @@ export function ServicesMarketplacePanel({
       }
     } catch (err) {
       if (reqId === loadSeqRef.current) {
-        toast.error(getApiErrorMessage(err, 'Could not load service workspace.'));
+        toast.error(getApiErrorMessage(err, 'Could not load services data.'));
       }
     } finally {
       if (reqId === loadSeqRef.current) {
@@ -230,20 +219,6 @@ export function ServicesMarketplacePanel({
     }
   };
 
-  const handleToggleServiceStatus = async (svc: ServiceListingItem) => {
-    const nextStatus = svc.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    setBusyActionId(svc.id);
-    try {
-      await workflowV2Service.updateServiceStatus(svc.id, nextStatus);
-      toast.success(`Service ${nextStatus === 'ACTIVE' ? 'activated' : 'paused'}.`);
-      await loadData();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not update listing status.'));
-    } finally {
-      setBusyActionId(null);
-    }
-  };
-
   const handleMessageSeller = async (sellerId: string) => {
     try {
       const res = await workflowV2Service.startPreHireChat(sellerId);
@@ -263,7 +238,7 @@ export function ServicesMarketplacePanel({
         requirementsResponses:
           Object.keys(reqAnswers).length > 0 ? reqAnswers : undefined,
       });
-      toast.success('Service ordered! Escrow contract & workroom chat provisioned.');
+      toast.success('Service ordered! Escrow contract & private chat provisioned.');
       setActiveService(null);
       onRefreshCounts?.();
     } catch (err) {
@@ -348,15 +323,13 @@ export function ServicesMarketplacePanel({
         faqs: [
           {
             question: 'How does milestone protection work?',
-            answer:
-              'Your order links directly to Northstar Escrow and releases only upon approval.',
+            answer: 'Your order links directly to Northstar Escrow and releases only upon approval.',
           },
         ],
       });
 
-      toast.success('Service package published!');
+      toast.success('Service published to Explore Services!');
       setShowCreate(false);
-      setCreateStep(1);
       setNewTitle('');
       setNewDesc('');
       await loadData();
@@ -380,13 +353,12 @@ export function ServicesMarketplacePanel({
     }
   };
 
-  const activePkg =
-    activeService?.packages.find((p) => p.tier === selectedTier) ??
-    activeService?.packages[0];
+  // Compute live checkout total in modal
+  const activePkg = activeService?.packages.find((p) => p.tier === selectedTier) ?? activeService?.packages[0];
   const addonsSumMinor = (activeService?.addons || [])
     .filter((a) => selectedAddonIds.has(a.id))
     .reduce((sum, a) => sum + Number(a.priceMinor), 0);
-  const modalTotalMinor = Number(activePkg?.priceMinor || 0) + addonsSumMinor;
+  const modalTotalMinor = (Number(activePkg?.priceMinor) || 0) + addonsSumMinor;
 
   // -------------------------------------------------------------------------
   // MODE: SERVICE ORDERS
@@ -394,121 +366,112 @@ export function ServicesMarketplacePanel({
   if (mode === 'orders') {
     return (
       <div className="space-y-5">
-        <OrbitSectionHeader
-          eyebrow="Fixed-Package Fulfillment"
-          title="Service Orders"
-          description="Productized escrow orders synced directly with requirements, universal deliverables, and client sign-off."
-          actions={
-            <OrbitButton
-              variant="secondary"
-              size="sm"
-              onClick={() => void loadData()}
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh Orders
-            </OrbitButton>
-          }
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-zinc-900">Service Orders</h2>
+            <p className="text-sm text-zinc-500">
+              Instant-purchase service orders linked directly to Northstar Escrow & private chat.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
 
         {loading ? (
-          <OrbitSkeleton rows={3} />
+          <div className="flex items-center justify-center py-14 text-sm text-zinc-500">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading orders...
+          </div>
         ) : orders.length === 0 ? (
-          <OrbitEmptyState
-            icon={Package}
-            title="No service orders yet"
-            description="Order a 3-tier service package from the Service Catalog or publish your own storefront listing."
-          />
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center">
+            <Package className="mx-auto mb-2 h-8 w-8 text-zinc-400" />
+            <p className="text-sm font-medium text-zinc-800">No service orders yet</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Browse Explore Services to order a package or publish your own service to receive orders.
+            </p>
+          </div>
         ) : (
           <div className="space-y-4">
             {orders.map((order) => {
               const isBuyer = order.buyerId === currentUserId;
               const isSeller = order.sellerId === currentUserId;
               return (
-                <OrbitCard key={order.id} className="space-y-4">
+                <div
+                  key={order.id}
+                  className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <OrbitBadge
-                          tone={
-                            order.status === 'COMPLETED'
-                              ? 'success'
-                              : order.status === 'REQUIREMENTS_NEEDED'
-                                ? 'warning'
-                                : 'indigo'
-                          }
-                          withDot
-                        >
+                        <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
                           {order.status.replace(/_/g, ' ')}
-                        </OrbitBadge>
-                        <OrbitBadge tone="neutral">{order.packageTier} Tier</OrbitBadge>
-                        <span className="text-[12px] text-[var(--orbit-text-secondary)]">
-                          {isBuyer ? 'Buyer Order' : 'Client Order'} · {order.deliveryDays}d
-                          delivery
+                        </span>
+                        <span className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs font-medium text-zinc-600">
+                          {order.packageTier} Package
+                        </span>
+                        <span className="text-xs text-zinc-500">
+                          {isBuyer ? 'You ordered' : 'Client order'} · {order.deliveryDays}d delivery
                         </span>
                       </div>
-                      <h3 className="text-[17px] font-semibold text-[var(--orbit-text)]">
+                      <h3 className="text-base font-semibold text-zinc-900">
                         {order.service?.title || 'Service Order'}
                       </h3>
                     </div>
                     <div className="text-right">
-                      <p className="orbit-tabular text-[18px] font-semibold text-[var(--orbit-text)]">
+                      <p className="text-lg font-semibold text-zinc-900 tabular-nums">
                         {formatDisplayMoney(order.totalMinor, currency)}
                       </p>
-                      <p className="text-[12px] text-[var(--orbit-text-muted)]">
+                      <p className="text-xs text-zinc-500">
                         {order.revisionsIncluded} revisions included
                       </p>
                     </div>
                   </div>
 
+                  {/* Step 1: Buyer submits mandatory requirements */}
                   {isBuyer && order.status === 'REQUIREMENTS_NEEDED' && (
-                    <OrbitStatusBanner
-                      tone="warning"
-                      title="Client brief needed to start the delivery countdown"
-                      description="Provide brand guidelines, credentials, or context below."
-                    />
-                  )}
-                  {isBuyer && order.status === 'REQUIREMENTS_NEEDED' && (
-                    <div className="space-y-2.5">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                      <p className="text-xs font-semibold text-amber-900">
+                        Requirements needed before the seller&apos;s delivery clock starts
+                      </p>
                       <textarea
                         rows={2}
                         value={reqDrafts[order.id] || ''}
                         onChange={(e) =>
-                          setReqDrafts((prev) => ({
-                            ...prev,
-                            [order.id]: e.target.value,
-                          }))
+                          setReqDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
                         }
-                        placeholder="Share project specifications, asset links, or brand requirements..."
-                        className={orbitInputClass}
+                        placeholder="Share project brief, brand colors, logos, or repository links..."
+                        className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-[#14A800]"
                       />
-                      <OrbitButton
-                        size="sm"
+                      <button
+                        type="button"
                         onClick={async () => {
                           try {
                             await workflowV2Service.submitOrderRequirements(order.id, {
-                              brief:
-                                reqDrafts[order.id] ||
-                                'Confirmed standard package requirements.',
+                              brief: reqDrafts[order.id] || 'Confirmed standard requirements.',
                             });
-                            toast.success('Requirements sent! Order is now In Progress.');
+                            toast.success('Requirements submitted! Order is now In Progress.');
                             await loadData();
                           } catch (err) {
-                            toast.error(
-                              getApiErrorMessage(err, 'Could not submit requirements.'),
-                            );
+                            toast.error(getApiErrorMessage(err, 'Could not submit requirements.'));
                           }
                         }}
+                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
                       >
-                        Submit Requirements &amp; Start Timer
-                      </OrbitButton>
+                        Submit Requirements & Start Timer
+                      </button>
                     </div>
                   )}
 
+                  {/* Step 2: Seller delivers work with universal files, folders, audio & links */}
                   {isSeller &&
-                    (order.status === 'IN_PROGRESS' ||
-                      order.status === 'REVISION_REQUESTED') && (
-                      <OrbitCard subtle padding="p-4" className="space-y-3">
-                        <p className="text-[13px] font-semibold text-[var(--orbit-text)]">
-                          Deliver Completed Package (Files, Folders, Audio, PDFs &amp; Links)
+                    (order.status === 'IN_PROGRESS' || order.status === 'REVISION_REQUESTED') && (
+                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0D1424] p-4 space-y-2.5">
+                        <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">
+                          Deliver completed work (files, PDFs, audio, folders, or Drive/URL links)
                         </p>
                         <textarea
                           rows={2}
@@ -520,7 +483,7 @@ export function ServicesMarketplacePanel({
                             }))
                           }
                           placeholder="Summarize deliverables or paste Google Drive, Figma, GitHub, YouTube, or Dropbox links..."
-                          className={orbitInputClass}
+                          className="w-full rounded-xl border border-zinc-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-zinc-800 dark:text-slate-100 outline-none focus:border-[#14A800]"
                         />
                         <DeliverableAttachmentComposer
                           items={deliveryFiles[order.id] || []}
@@ -532,53 +495,43 @@ export function ServicesMarketplacePanel({
                             }))
                           }
                         />
-                        <div className="flex justify-end">
-                          <OrbitButton
-                            size="sm"
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
                             disabled={busyActionId === order.id}
                             onClick={async () => {
                               setBusyActionId(order.id);
                               try {
                                 await workflowV2Service.deliverServiceOrder(order.id, {
-                                  notes:
-                                    deliveryNotes[order.id] ||
-                                    'Delivered according to package scope.',
+                                  notes: deliveryNotes[order.id] || 'Completed as requested.',
                                   files: deliveryFiles[order.id] || [],
                                 });
-                                toast.success('Delivery dispatched for buyer approval.');
-                                setDeliveryNotes((prev) => ({
-                                  ...prev,
-                                  [order.id]: '',
-                                }));
-                                setDeliveryFiles((prev) => ({
-                                  ...prev,
-                                  [order.id]: [],
-                                }));
+                                toast.success('Delivery sent to client for review!');
+                                setDeliveryNotes((prev) => ({ ...prev, [order.id]: '' }));
+                                setDeliveryFiles((prev) => ({ ...prev, [order.id]: [] }));
                                 await loadData();
                                 onRefreshCounts?.();
                               } catch (err) {
-                                toast.error(
-                                  getApiErrorMessage(err, 'Could not deliver order.'),
-                                );
+                                toast.error(getApiErrorMessage(err, 'Could not deliver order.'));
                               } finally {
                                 setBusyActionId(null);
                               }
                             }}
+                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                           >
-                            {busyActionId === order.id
-                              ? 'Dispatching...'
-                              : 'Deliver Order'}
-                          </OrbitButton>
+                            {busyActionId === order.id ? 'Delivering...' : 'Deliver Order'}
+                          </button>
                         </div>
-                      </OrbitCard>
+                      </div>
                     )}
 
+                  {/* Step 3: Buyer reviews delivered work */}
                   {(order.deliveryNotes ||
                     (Array.isArray(order.deliveryFilesJson) &&
                       order.deliveryFilesJson.length > 0)) && (
-                    <div className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 p-4 space-y-3">
-                      <p className="text-[12.5px] font-semibold text-[var(--orbit-text)]">
-                        Latest Delivery Submission
+                    <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-[#0D1424] p-3.5 space-y-2.5">
+                      <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">
+                        Latest Delivery
                       </p>
                       <DeliverableMediaGallery
                         notes={order.deliveryNotes}
@@ -586,33 +539,28 @@ export function ServicesMarketplacePanel({
                       />
                       {isBuyer && order.status === 'DELIVERED' && (
                         <div className="flex flex-wrap gap-2 pt-1">
-                          <OrbitButton
-                            size="sm"
+                          <button
+                            type="button"
                             disabled={busyActionId === order.id}
                             onClick={async () => {
                               setBusyActionId(order.id);
                               try {
-                                await workflowV2Service.reviewServiceOrder(
-                                  order.id,
-                                  'APPROVE',
-                                );
-                                toast.success('Delivery approved & order settled.');
+                                await workflowV2Service.reviewServiceOrder(order.id, 'APPROVE');
+                                toast.success('Order approved & completed!');
                                 await loadData();
                                 onRefreshCounts?.();
                               } catch (err) {
-                                toast.error(
-                                  getApiErrorMessage(err, 'Could not approve delivery.'),
-                                );
+                                toast.error(getApiErrorMessage(err, 'Could not approve delivery.'));
                               } finally {
                                 setBusyActionId(null);
                               }
                             }}
+                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                           >
-                            Approve Delivery
-                          </OrbitButton>
-                          <OrbitButton
-                            variant="secondary"
-                            size="sm"
+                            {busyActionId === order.id ? 'Processing...' : 'Approve Delivery'}
+                          </button>
+                          <button
+                            type="button"
                             disabled={busyActionId === order.id}
                             onClick={async () => {
                               setBusyActionId(order.id);
@@ -625,24 +573,20 @@ export function ServicesMarketplacePanel({
                                 await loadData();
                                 onRefreshCounts?.();
                               } catch (err) {
-                                toast.error(
-                                  getApiErrorMessage(
-                                    err,
-                                    'Could not request revision.',
-                                  ),
-                                );
+                                toast.error(getApiErrorMessage(err, 'Could not request revision.'));
                               } finally {
                                 setBusyActionId(null);
                               }
                             }}
+                            className="rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
                           >
                             Request Revision
-                          </OrbitButton>
+                          </button>
                         </div>
                       )}
                     </div>
                   )}
-                </OrbitCard>
+                </div>
               );
             })}
           </div>
@@ -657,232 +601,218 @@ export function ServicesMarketplacePanel({
   if (mode === 'offers') {
     return (
       <div className="space-y-5">
-        <OrbitSectionHeader
-          eyebrow="Bespoke Quotations"
-          title="Custom Offers"
-          description="Issue fixed-scope quotes directly to collaborators. Accepting creates a funded contract room automatically."
-          actions={
-            <OrbitButton size="sm" onClick={() => setShowOfferForm((v) => !v)}>
-              <Plus className="h-3.5 w-3.5" /> New Quotation
-            </OrbitButton>
-          }
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-zinc-900">Custom Offers</h2>
+            <p className="text-sm text-zinc-500">
+              Send tailored project quotes directly to clients — accepting spawns a protected escrow contract automatically.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowOfferForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Create Custom Offer
+          </button>
+        </div>
 
         {showOfferForm && (
-          <OrbitCard>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setBusyActionId('create-offer');
-                try {
-                  await workflowV2Service.createCustomOffer({
-                    recipientId: offerRecipientId.trim(),
-                    title: offerTitle,
-                    description: offerDesc,
-                    priceMinor: Math.max(100, Number(offerPrice) || 3500) * 100,
-                    deliveryDays: Math.max(1, Number(offerDays) || 5),
-                    revisions: 2,
-                  });
-                  toast.success('Custom quotation sent.');
-                  setShowOfferForm(false);
-                  setOfferTitle('');
-                  setOfferDesc('');
-                  await loadData();
-                  onRefreshCounts?.();
-                } catch (err) {
-                  toast.error(getApiErrorMessage(err, 'Could not send custom offer.'));
-                } finally {
-                  setBusyActionId(null);
-                }
-              }}
-              className="space-y-4"
-            >
-              {recentContacts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] font-medium text-[var(--orbit-text-secondary)]">
-                    Recent collaborators:
-                  </span>
-                  {recentContacts.map((contact) => {
-                    const selected =
-                      offerRecipientId.trim() === contact.id ||
-                      (contact.username &&
-                        offerRecipientId.trim() === `@${contact.username}`);
-                    return (
-                      <OrbitFilterChip
-                        key={contact.id}
-                        label={`${contact.fullName}${contact.username ? ` (@${contact.username})` : ''}`}
-                        active={Boolean(selected)}
-                        onClick={() => setOfferRecipientId(contact.id)}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  required
-                  value={offerRecipientId}
-                  onChange={(e) => setOfferRecipientId(e.target.value)}
-                  placeholder="Client @username, email, name, or ID"
-                  className={orbitInputClass}
-                />
-                <input
-                  required
-                  value={offerTitle}
-                  onChange={(e) => setOfferTitle(e.target.value)}
-                  placeholder="Quotation title (e.g., Next.js Analytics Suite)"
-                  className={orbitInputClass}
-                />
-                <input
-                  required
-                  type="number"
-                  value={offerPrice}
-                  onChange={(e) => setOfferPrice(e.target.value)}
-                  placeholder="Agreed fee (INR)"
-                  className={`${orbitInputClass} orbit-tabular`}
-                />
-                <input
-                  required
-                  type="number"
-                  value={offerDays}
-                  onChange={(e) => setOfferDays(e.target.value)}
-                  placeholder="Delivery timeline (days)"
-                  className={`${orbitInputClass} orbit-tabular`}
-                />
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusyActionId('create-offer');
+              try {
+                await workflowV2Service.createCustomOffer({
+                  recipientId: offerRecipientId.trim(),
+                  title: offerTitle,
+                  description: offerDesc,
+                  priceMinor: Math.max(100, Number(offerPrice) || 3500) * 100,
+                  deliveryDays: Math.max(1, Number(offerDays) || 5),
+                  revisions: 2,
+                });
+                toast.success('Custom offer sent!');
+                setShowOfferForm(false);
+                setOfferTitle('');
+                setOfferDesc('');
+                await loadData();
+                onRefreshCounts?.();
+              } catch (err) {
+                toast.error(getApiErrorMessage(err, 'Could not send custom offer.'));
+              } finally {
+                setBusyActionId(null);
+              }
+            }}
+            className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3"
+          >
+            {recentContacts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-zinc-500">
+                  Quick-select client:
+                </span>
+                {recentContacts.map((contact) => {
+                  const selected =
+                    offerRecipientId.trim() === contact.id ||
+                    (contact.username && offerRecipientId.trim() === `@${contact.username}`);
+                  return (
+                    <button
+                      key={contact.id}
+                      type="button"
+                      onClick={() => setOfferRecipientId(contact.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? 'bg-[#14A800] text-white'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-[#14A800]'
+                      }`}
+                    >
+                      {contact.fullName}
+                      {contact.username ? ` (@${contact.username})` : ''}
+                    </button>
+                  );
+                })}
               </div>
-
-              <textarea
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
                 required
-                rows={3}
-                value={offerDesc}
-                onChange={(e) => setOfferDesc(e.target.value)}
-                placeholder="Itemized deliverables, acceptance criteria & revision count..."
-                className={`${orbitInputClass} py-2.5`}
+                value={offerRecipientId}
+                onChange={(e) => setOfferRecipientId(e.target.value)}
+                placeholder="Client @username, email, name, or User ID"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
               />
-
-              <div className="flex justify-end gap-2">
-                <OrbitButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowOfferForm(false)}
-                >
-                  Cancel
-                </OrbitButton>
-                <OrbitButton
-                  type="submit"
-                  size="sm"
-                  disabled={busyActionId === 'create-offer'}
-                >
-                  {busyActionId === 'create-offer' ? 'Sending...' : 'Dispatch Quotation'}
-                </OrbitButton>
-              </div>
-            </form>
-          </OrbitCard>
+              <input
+                required
+                value={offerTitle}
+                onChange={(e) => setOfferTitle(e.target.value)}
+                placeholder="Offer title (e.g. Custom Next.js Dashboard)"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              />
+              <input
+                required
+                type="number"
+                value={offerPrice}
+                onChange={(e) => setOfferPrice(e.target.value)}
+                placeholder="Price (INR)"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              />
+              <input
+                required
+                type="number"
+                value={offerDays}
+                onChange={(e) => setOfferDays(e.target.value)}
+                placeholder="Delivery days"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              />
+            </div>
+            <textarea
+              required
+              rows={2}
+              value={offerDesc}
+              onChange={(e) => setOfferDesc(e.target.value)}
+              placeholder="Scope, deliverables, and revision policy..."
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+            />
+            <button
+              type="submit"
+              disabled={busyActionId === 'create-offer'}
+              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
+            >
+              {busyActionId === 'create-offer' ? 'Sending...' : 'Send Offer'}
+            </button>
+          </form>
         )}
 
         {loading ? (
-          <OrbitSkeleton rows={3} />
+          <div className="py-12 text-center text-sm text-zinc-500">Loading offers...</div>
         ) : offers.length === 0 ? (
-          <OrbitEmptyState
-            icon={Handshake}
-            title="No custom quotations yet"
-            description="Send a tailored fixed-price quote to any verified client or collaborator to launch an instant escrow contract."
-          />
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
+            No custom offers yet.
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {offers.map((offer) => {
               const isRecipient = offer.recipientId === currentUserId;
               return (
-                <OrbitCard key={offer.id} className="space-y-3">
+                <div
+                  key={offer.id}
+                  className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3"
+                >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <OrbitBadge
-                        tone={
-                          offer.status === 'ACCEPTED'
-                            ? 'success'
-                            : offer.status === 'DECLINED'
-                              ? 'error'
-                              : 'indigo'
-                        }
-                      >
+                    <div>
+                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
                         {offer.status}
-                      </OrbitBadge>
-                      <h3 className="mt-2 text-[17px] font-semibold text-[var(--orbit-text)]">
+                      </span>
+                      <h3 className="mt-1.5 text-base font-semibold text-zinc-900">
                         {offer.title}
                       </h3>
-                      <p className="text-[12px] text-[var(--orbit-text-secondary)] mt-0.5">
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
                         {isRecipient
                           ? `From: ${offer.sender?.fullName || 'Specialist'}`
                           : `To: ${offer.recipient?.fullName || 'Client'}`}
                       </p>
                     </div>
-                    <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)]">
+                    <p className="text-lg font-semibold text-zinc-900 tabular-nums">
                       {formatDisplayMoney(offer.priceMinor, currency)}
                     </p>
                   </div>
-
-                  <p className="text-[13px] text-[var(--orbit-text-secondary)]">
-                    {offer.description}
-                  </p>
-                  <p className="text-[12px] text-[var(--orbit-text-muted)] orbit-tabular">
+                  <p className="text-xs text-zinc-600">{offer.description}</p>
+                  <p className="text-xs text-zinc-500">
                     {offer.deliveryDays} days delivery · {offer.revisions} revisions
                   </p>
-
                   {isRecipient && offer.status === 'PENDING' && (
-                    <div className="flex gap-2 pt-2 border-t border-[var(--orbit-border)]">
-                      <OrbitButton
-                        size="sm"
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
                         disabled={busyActionId === offer.id}
                         onClick={async () => {
                           setBusyActionId(offer.id);
                           try {
-                            await workflowV2Service.respondCustomOffer(
-                              offer.id,
-                              'ACCEPT',
-                            );
-                            toast.success('Quotation accepted! Escrow contract opened.');
+                            await workflowV2Service.respondCustomOffer(offer.id, 'ACCEPT');
+                            toast.success('Offer accepted! Contract room created.');
                             await loadData();
                             onRefreshCounts?.();
                           } catch (err) {
-                            toast.error(
-                              getApiErrorMessage(err, 'Could not accept offer.'),
-                            );
+                            toast.error(getApiErrorMessage(err, 'Could not accept offer.'));
                           } finally {
                             setBusyActionId(null);
                           }
                         }}
+                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
                       >
-                        Accept &amp; Launch Contract
-                      </OrbitButton>
-                      <OrbitButton
-                        variant="secondary"
-                        size="sm"
+                        {busyActionId === offer.id ? 'Accepting...' : 'Accept & Open Contract'}
+                      </button>
+                      <button
+                        type="button"
                         disabled={busyActionId === offer.id}
                         onClick={async () => {
                           setBusyActionId(offer.id);
                           try {
-                            await workflowV2Service.respondCustomOffer(
-                              offer.id,
-                              'DECLINE',
-                            );
-                            toast.success('Quotation declined.');
+                            await workflowV2Service.respondCustomOffer(offer.id, 'DECLINE');
+                            toast.success('Offer declined.');
                             await loadData();
                             onRefreshCounts?.();
                           } catch (err) {
-                            toast.error(
-                              getApiErrorMessage(err, 'Could not decline offer.'),
-                            );
+                            toast.error(getApiErrorMessage(err, 'Could not decline offer.'));
                           } finally {
                             setBusyActionId(null);
                           }
                         }}
+                        className="rounded-full border border-zinc-300 px-4 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
                       >
                         Decline
-                      </OrbitButton>
+                      </button>
                     </div>
                   )}
-                </OrbitCard>
+                  {offer.status === 'ACCEPTED' && onOpenContracts && (
+                    <button
+                      type="button"
+                      onClick={onOpenContracts}
+                      className="rounded-full border border-[#14A800]/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-emerald-100 cursor-pointer"
+                    >
+                      Open Contract Room →
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -892,92 +822,110 @@ export function ServicesMarketplacePanel({
   }
 
   // -------------------------------------------------------------------------
-  // MODE: EXPLORE SERVICES / MY SERVICES
+  // MODE: EXPLORE SERVICES / MY SERVICES (Fiverr Storefront Grid)
   // -------------------------------------------------------------------------
-  const visibleServices = showSavedOnly
-    ? services.filter((s) => savedIds.has(s.id))
-    : services;
-
   return (
     <div className="space-y-5">
-      <OrbitSectionHeader
-        eyebrow={mode === 'my-services' ? 'Seller Storefront' : 'Productized Catalog'}
-        title={mode === 'my-services' ? 'My Service Packages' : 'Explore Services'}
-        description={
-          mode === 'my-services'
-            ? 'Publish multi-tier fixed packages clients can compare and order cleanly through Northstar Escrow.'
-            : 'Ready-to-commission engineering, design, media, and research services backed by clear tier deliverables.'
-        }
-        actions={
-          <OrbitButton size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="h-4 w-4" /> Create Service
-          </OrbitButton>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
+            {mode === 'my-services' ? 'My Published Services' : 'Explore Services'}
+          </h2>
+          <p className="text-sm text-zinc-500 dark:text-slate-400">
+            {mode === 'my-services'
+              ? 'Productized services with Basic, Standard & Premium tiers clients can order immediately.'
+              : 'Browse ready-to-buy student & specialist services with transparent 3-tier packages and escrow protection.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreate(true)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#108A00] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" /> Create Service
+        </button>
+      </div>
 
-      {/* Search + Category Pills */}
-      <OrbitCard padding="p-4" className="space-y-3">
+      {/* Adaptive Light × Obsidian Dark Search & Category Bar */}
+      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-4 space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--orbit-text-muted)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search service tiers (e.g., Next.js SaaS, Figma kit, audio mix, research)..."
-            className={`${orbitInputClass} pl-10`}
+            placeholder="Search services like React website, Figma UI, Python automation, logo design..."
+            className="w-full rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-slate-950/80 py-2.5 pl-10 pr-4 text-sm text-zinc-900 dark:text-slate-100 placeholder:text-zinc-400 dark:placeholder:text-slate-500 outline-none focus:border-[#14A800] focus:bg-white dark:focus:bg-slate-950"
           />
         </div>
-
         <div className="flex flex-wrap gap-1.5">
           {SERVICE_CATEGORIES.map((cat) => (
-            <OrbitFilterChip
+            <button
               key={cat}
-              label={cat}
-              active={!showSavedOnly && category === cat}
+              type="button"
               onClick={() => {
                 setShowSavedOnly(false);
                 setCategory(cat);
               }}
-            />
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                !showSavedOnly && category === cat
+                  ? 'bg-zinc-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-semibold'
+                  : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-600 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              {cat}
+            </button>
           ))}
-          <OrbitFilterChip
-            label={`Saved (${savedIds.size})`}
-            active={showSavedOnly}
+          <button
+            type="button"
             onClick={() => setShowSavedOnly((prev) => !prev)}
-          />
+            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+              showSavedOnly
+                ? 'bg-[#14A800] text-white'
+                : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-700 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Bookmark className={`h-3 w-3 ${showSavedOnly ? 'fill-current' : ''}`} />
+            Saved ({savedIds.size})
+          </button>
         </div>
-      </OrbitCard>
+      </div>
 
       {loading ? (
-        <OrbitSkeleton rows={3} />
-      ) : visibleServices.length === 0 ? (
-        <OrbitEmptyState
-          icon={Sparkles}
-          title={
-            showSavedOnly
-              ? 'No saved service packages yet'
-              : 'No matching services listed here yet'
-          }
-          description={
-            showSavedOnly
-              ? 'Bookmark any service listing card to organize options here.'
-              : 'Publish a 3-tier service offering so clients can compare deliverables and order cleanly.'
-          }
-          action={
-            !showSavedOnly ? (
-              <OrbitButton onClick={() => setShowCreate(true)}>
-                Publish First Service
-              </OrbitButton>
-            ) : undefined
-          }
-        />
+        <div className="flex items-center justify-center py-16 text-sm text-zinc-500 dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading services...
+        </div>
+      ) : (showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-white/15 bg-white dark:bg-[#111827] p-12 text-center space-y-3">
+          <Sparkles className="mx-auto h-8 w-8 text-[#14A800]" />
+          <div>
+            <p className="text-base font-semibold text-zinc-900 dark:text-white">
+              {showSavedOnly ? 'No saved services yet' : 'No services published in this category yet'}
+            </p>
+            <p className="mt-1 text-sm text-zinc-500 dark:text-slate-400">
+              {showSavedOnly
+                ? 'Click the bookmark icon on any service card to save it here.'
+                : 'Be the first specialist to publish a 3-tier service listing with instant package checkout.'}
+            </p>
+          </div>
+          {!showSavedOnly && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+            >
+              Publish First Service
+            </button>
+          )}
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {visibleServices.map((svc) => (
+          {(showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).map((svc) => (
             <article
               key={svc.id}
-              className="orbit-card group flex flex-col overflow-hidden rounded-2xl hover:border-[var(--orbit-primary)]/60 transition-colors"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] transition hover:border-zinc-300 dark:hover:border-emerald-500/40 hover:shadow-md"
             >
-              <div className="relative h-40 w-full bg-[var(--orbit-surface-2)] overflow-hidden">
+              {/* Cover thumbnail */}
+              <div className="relative h-40 w-full bg-zinc-100 dark:bg-slate-900 overflow-hidden">
                 {svc.thumbnailUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -986,35 +934,31 @@ export function ServicesMarketplacePanel({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-[var(--orbit-primary-soft)] p-4 text-center">
-                    <OrbitBadge tone="indigo">{svc.category}</OrbitBadge>
-                    <p className="mt-2 line-clamp-2 text-[12px] font-medium text-[var(--orbit-text-secondary)]">
-                      {svc.skills.slice(0, 3).join(' · ') || '3-Tier Service Listing'}
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#EDF8EB] to-zinc-100 dark:from-emerald-950/50 dark:to-slate-900 p-4 text-center">
+                    <span className="rounded-full bg-white dark:bg-slate-900/90 px-3 py-1 text-xs font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25 shadow-2xs">
+                      {svc.category}
+                    </span>
+                    <p className="mt-2 line-clamp-2 text-xs font-medium text-zinc-600 dark:text-slate-300">
+                      {svc.skills.slice(0, 3).join(' · ') || '3-Tier Service Package'}
                     </p>
                   </div>
                 )}
-
                 <button
                   type="button"
                   onClick={() => void handleToggleSave(svc.id)}
-                  aria-label={
-                    savedIds.has(svc.id)
-                      ? `Unsave ${svc.title}`
-                      : `Save ${svc.title}`
-                  }
+                  aria-label={savedIds.has(svc.id) ? `Unsave ${svc.title}` : `Save ${svc.title}`}
                   aria-pressed={savedIds.has(svc.id)}
-                  className={`orbit-focus-ring absolute right-3 top-3 h-8 w-8 rounded-full flex items-center justify-center shadow-sm cursor-pointer transition-colors ${
+                  className={`absolute right-3 top-3 rounded-full p-2 shadow-xs backdrop-blur-xs cursor-pointer transition-colors ${
                     savedIds.has(svc.id)
-                      ? 'bg-[var(--orbit-primary)] text-white'
-                      : 'bg-[var(--orbit-surface)]/95 text-[var(--orbit-text-secondary)] hover:text-[var(--orbit-text)]'
+                      ? 'bg-[#14A800] text-white'
+                      : 'bg-white/90 dark:bg-slate-900/90 text-zinc-600 dark:text-slate-300 hover:text-zinc-900 dark:hover:text-white'
                   }`}
                 >
-                  <Bookmark
-                    className={`h-3.5 w-3.5 ${savedIds.has(svc.id) ? 'fill-current' : ''}`}
-                  />
+                  <Bookmark className={`h-3.5 w-3.5 ${savedIds.has(svc.id) ? 'fill-current' : ''}`} />
                 </button>
               </div>
 
+              {/* Card Body */}
               <div className="flex flex-1 flex-col p-4 space-y-3">
                 <div className="flex items-center gap-2.5">
                   <CircleAvatar
@@ -1023,90 +967,74 @@ export function ServicesMarketplacePanel({
                     sizeClass="h-8 w-8 text-[11px]"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-[var(--orbit-text)]">
+                    <p className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                       {svc.seller?.fullName || 'Northstar Specialist'}
                     </p>
-                    <p className="truncate text-[11.5px] text-[var(--orbit-text-muted)]">
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-slate-400">
                       {svc.seller?.university?.shortCode
                         ? `${svc.seller.university.shortCode} Verified Student`
-                        : 'Verified Seller'}
+                        : 'Verified Marketplace Seller'}
                     </p>
                   </div>
-
                   {(svc.reviewCount ?? 0) > 0 && Number(svc.ratingAvg) > 0 ? (
-                    <span className="orbit-tabular inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[var(--orbit-text)]">
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-800 dark:text-slate-100">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {Number(svc.ratingAvg).toFixed(1)}
-                      <span className="text-[11px] font-normal text-[var(--orbit-text-muted)]">
+                      <span className="text-[11px] font-normal text-zinc-500 dark:text-slate-400">
                         ({svc.reviewCount})
                       </span>
                     </span>
                   ) : (
-                    <OrbitBadge tone="citrus">New</OrbitBadge>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-slate-300">
+                      <Star className="h-3 w-3 text-zinc-400" />
+                      New
+                    </span>
                   )}
                 </div>
 
                 <h3
                   onClick={() => handleOpenService(svc)}
-                  className="line-clamp-2 cursor-pointer text-[16px] font-semibold leading-snug text-[var(--orbit-text)] group-hover:text-[var(--orbit-primary)] transition-colors"
+                  className="line-clamp-2 cursor-pointer text-[15px] font-semibold leading-snug text-zinc-900 dark:text-white group-hover:text-[#14A800] dark:group-hover:text-emerald-400"
                 >
                   {svc.title}
                 </h3>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {svc.skills.slice(0, 4).map((sk) => (
                     <span
                       key={sk}
-                      className="rounded-lg border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/70 px-2 py-0.5 text-[11.5px] text-[var(--orbit-text-secondary)]"
+                      className="rounded-md bg-zinc-100 dark:bg-slate-800/90 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:text-slate-300"
                     >
                       {sk}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-auto flex items-center justify-between border-t border-[var(--orbit-border)] pt-3">
+                <div className="mt-auto flex items-center justify-between border-t border-zinc-100 pt-3">
                   <div>
-                    <p className="text-[11px] text-[var(--orbit-text-muted)]">Starting at</p>
-                    <p className="orbit-tabular text-[16px] font-semibold text-[var(--orbit-text)]">
+                    <p className="text-[11px] text-zinc-500">Starting at</p>
+                    <p className="text-base font-bold text-zinc-900 tabular-nums">
                       {formatDisplayMoney(svc.startingPriceMinor, currency)}
                     </p>
                   </div>
-
                   <div className="flex items-center gap-1.5">
-                    {mode === 'my-services' && (
-                      <OrbitButton
-                        size="sm"
-                        variant="secondary"
-                        disabled={busyActionId === svc.id}
-                        onClick={() => void handleToggleServiceStatus(svc)}
-                      >
-                        {svc.status === 'ACTIVE' ? (
-                          <>
-                            <PauseCircle className="w-3.5 h-3.5" /> Pause
-                          </>
-                        ) : (
-                          <>
-                            <PlayCircle className="w-3.5 h-3.5" /> Activate
-                          </>
-                        )}
-                      </OrbitButton>
-                    )}
-
                     {svc.sellerId !== currentUserId && (
                       <button
                         type="button"
                         onClick={() => void handleMessageSeller(svc.sellerId)}
                         title="Pre-hire message"
-                        aria-label={`Message ${svc.seller?.fullName || 'seller'}`}
-                        className="orbit-focus-ring h-9 w-9 rounded-xl border border-[var(--orbit-border)] text-[var(--orbit-text-secondary)] hover:bg-[var(--orbit-surface-2)] flex items-center justify-center cursor-pointer"
+                        className="rounded-full border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer"
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
                       </button>
                     )}
-
-                    <OrbitButton size="sm" onClick={() => handleOpenService(svc)}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenService(svc)}
+                      className="rounded-full bg-[#14A800] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                    >
                       Compare Tiers
-                    </OrbitButton>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1115,83 +1043,95 @@ export function ServicesMarketplacePanel({
         </div>
       )}
 
-      {/* Split Service Details & 3-Tier Comparison Checkout Drawer */}
-      <OrbitDrawer
-        open={Boolean(activeService)}
-        onClose={() => setActiveService(null)}
-        title={activeService?.title || 'Service Details'}
-        subtitle={activeService ? `${activeService.category} · ${activeService.seller?.fullName || 'Specialist'}` : undefined}
-        widthClass="max-w-3xl"
-      >
-        {activeService && (
-          <div className="grid grid-cols-1 md:grid-cols-[1.25fr_1fr] gap-5 items-start">
-            <div className="space-y-4">
-              <p className="text-[13.5px] text-[var(--orbit-text-secondary)] leading-relaxed">
-                {activeService.description}
-              </p>
-
-              {/* Tier Selector */}
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)] p-1">
-                {(['BASIC', 'STANDARD', 'PREMIUM'] as const).map((tier) => {
-                  const pkg = activeService.packages.find((p) => p.tier === tier);
-                  if (!pkg) return null;
-                  return (
-                    <button
-                      key={tier}
-                      type="button"
-                      onClick={() => setSelectedTier(tier)}
-                      className={`orbit-focus-ring rounded-lg py-2 px-1 text-[11.5px] font-semibold transition cursor-pointer orbit-tabular ${
-                        selectedTier === tier
-                          ? 'bg-[var(--orbit-primary)] text-white shadow-xs'
-                          : 'text-[var(--orbit-text-secondary)] hover:text-[var(--orbit-text)]'
-                      }`}
-                    >
-                      {tier} · {formatDisplayMoney(pkg.priceMinor, currency)}
-                    </button>
-                  );
-                })}
+      {/* 3-TIER PACKAGE & EXTRAS ORDER MODAL (Fiverr-style) */}
+      {activeService && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
+                  {activeService.category}
+                </span>
+                <h3 className="mt-2 text-xl font-semibold text-zinc-900">
+                  {activeService.title}
+                </h3>
+                <p className="mt-1 text-sm text-zinc-600">{activeService.description}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveService(null)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
-              {activePkg && (
-                <OrbitCard subtle padding="p-4" className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-[15px] font-semibold text-[var(--orbit-text)]">
-                        {activePkg.name}
-                      </p>
-                      <p className="text-[12px] text-[var(--orbit-text-secondary)]">
-                        {activePkg.description}
-                      </p>
-                    </div>
+            {/* 3-Tier Switcher */}
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-zinc-100 p-1">
+              {(['BASIC', 'STANDARD', 'PREMIUM'] as const).map((tier) => {
+                const pkg = activeService.packages.find((p) => p.tier === tier);
+                if (!pkg) return null;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setSelectedTier(tier)}
+                    className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                      selectedTier === tier
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {tier} · {formatDisplayMoney(pkg.priceMinor, currency)}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activePkg && (
+              <div className="rounded-xl border border-zinc-200 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-base font-semibold text-zinc-900">{activePkg.name}</p>
+                    <p className="text-xs text-zinc-500">{activePkg.description}</p>
                   </div>
-                  <ul className="space-y-1.5">
-                    {activePkg.features.map((f, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center gap-2 text-[12.5px] text-[var(--orbit-text)]"
-                      >
-                        <Check className="h-3.5 w-3.5 text-[var(--orbit-success)] shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </OrbitCard>
-              )}
-
-              {activeService.addons.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-[12.5px] font-semibold text-[var(--orbit-text)]">
-                    Optional Service Extras
+                  <p className="text-xl font-bold text-zinc-900 tabular-nums">
+                    {formatDisplayMoney(activePkg.priceMinor, currency)}
                   </p>
+                </div>
+                <div className="flex flex-wrap gap-4 text-xs text-zinc-600">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-[#14A800]" /> {activePkg.deliveryDays} days delivery
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#14A800]" /> {activePkg.revisions} revisions
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#14A800]" /> Escrow Protected
+                  </span>
+                </div>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                  {activePkg.features.map((f, idx) => (
+                    <li key={idx} className="flex items-center gap-1.5 text-xs text-zinc-700">
+                      <Check className="h-3.5 w-3.5 text-[#14A800]" /> {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Service Extras */}
+            {activeService.addons.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-zinc-800">Optional Service Extras</p>
+                <div className="space-y-2">
                   {activeService.addons.map((addon) => {
                     const checked = selectedAddonIds.has(addon.id);
                     return (
                       <label
                         key={addon.id}
-                        className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors ${
-                          checked
-                            ? 'border-[var(--orbit-primary)] bg-[var(--orbit-primary-soft)]'
-                            : 'border-[var(--orbit-border)]'
+                        className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 ${
+                          checked ? 'border-[#14A800] bg-[#EDF8EB]/50' : 'border-zinc-200'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -1206,212 +1146,165 @@ export function ServicesMarketplacePanel({
                                 return next;
                               });
                             }}
+                            className="accent-[#14A800]"
                           />
-                          <span className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                            {addon.title}
-                          </span>
+                          <span className="text-xs font-medium text-zinc-800">{addon.title}</span>
                         </div>
-                        <span className="orbit-tabular text-[12.5px] font-semibold text-[var(--orbit-text)]">
+                        <span className="text-xs font-semibold text-zinc-900 tabular-nums">
                           +{formatDisplayMoney(addon.priceMinor, currency)}
                         </span>
                       </label>
                     );
                   })}
                 </div>
-              )}
+              </div>
+            )}
 
-              {activeService.requirements.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-[12.5px] font-semibold text-[var(--orbit-text)]">
-                    Project Requirements
-                  </p>
-                  {activeService.requirements.map((req) => (
-                    <div key={req.id} className="space-y-1">
-                      <label className="text-[12px] text-[var(--orbit-text-secondary)]">
-                        {req.question}
-                      </label>
-                      <input
-                        value={reqAnswers[req.id] || ''}
-                        onChange={(e) =>
-                          setReqAnswers((prev) => ({
-                            ...prev,
-                            [req.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="Share project details or links..."
-                        className={orbitInputClass}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Optional Upfront Requirements */}
+            {activeService.requirements.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-zinc-800">
+                  Order Requirements (Optional now, or submit right after checkout)
+                </p>
+                {activeService.requirements.map((req) => (
+                  <div key={req.id} className="space-y-1">
+                    <label className="text-xs text-zinc-600">{req.question}</label>
+                    <input
+                      value={reqAnswers[req.id] || ''}
+                      onChange={(e) =>
+                        setReqAnswers((prev) => ({ ...prev, [req.id]: e.target.value }))
+                      }
+                      placeholder="Enter your project details or link..."
+                      className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            {/* Sticky Checkout Card */}
-            <OrbitCard elevated padding="p-4" className="space-y-4">
-              <div className="space-y-1">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-primary)]">
-                  Order Summary
-                </span>
-                <p className="orbit-tabular text-[26px] font-semibold text-[var(--orbit-text)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
+              <div>
+                <p className="text-xs text-zinc-500">Total Escrow Order</p>
+                <p className="text-2xl font-bold text-zinc-900 tabular-nums">
                   {formatDisplayMoney(modalTotalMinor, currency)}
                 </p>
               </div>
-
-              {activePkg && (
-                <div className="space-y-2 text-[12.5px] text-[var(--orbit-text-secondary)] border-t border-[var(--orbit-border)] pt-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-[var(--orbit-primary)]" />
-                    <span>{activePkg.deliveryDays} days delivery</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--orbit-success)]" />
-                    <span>{activePkg.revisions} included revisions</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[var(--orbit-blue)]" />
-                    <span>Backed by Northstar Escrow</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2 pt-2">
-                <OrbitButton
-                  className="w-full"
+              <div className="flex gap-2">
+                {activeService.sellerId !== currentUserId && (
+                  <button
+                    type="button"
+                    onClick={() => void handleMessageSeller(activeService.sellerId)}
+                    className="rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                  >
+                    Message Seller
+                  </button>
+                )}
+                <button
+                  type="button"
                   disabled={ordering || activeService.sellerId === currentUserId}
                   onClick={() => void handlePlaceOrder()}
+                  className="rounded-full bg-[#14A800] px-6 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
                 >
                   {ordering
                     ? 'Creating Escrow Order...'
                     : activeService.sellerId === currentUserId
                       ? 'Your Own Service'
-                      : `Commission Tier (${formatDisplayMoney(modalTotalMinor, currency)})`}
-                </OrbitButton>
-
-                {activeService.sellerId !== currentUserId && (
-                  <OrbitButton
-                    variant="secondary"
-                    className="w-full"
-                    onClick={() => void handleMessageSeller(activeService.sellerId)}
-                  >
-                    <MessageSquare className="w-4 h-4" /> Ask Question First
-                  </OrbitButton>
-                )}
+                      : `Continue (${formatDisplayMoney(modalTotalMinor, currency)})`}
+                </button>
               </div>
-            </OrbitCard>
+            </div>
           </div>
-        )}
-      </OrbitDrawer>
+        </div>
+      )}
 
-      {/* Guided Service Creator Wizard Drawer */}
-      <OrbitDrawer
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        title="Create 3-Tier Service Listing"
-        subtitle="Package your expertise into Basic, Standard, and Premium deliverables."
-      >
-        <form onSubmit={handleCreateService} className="space-y-5">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { step: 1 as const, label: '1. Overview' },
-              { step: 2 as const, label: '2. Packages' },
-              { step: 3 as const, label: '3. Add-ons & Brief' },
-            ].map((s) => (
+      {/* CREATE SERVICE WIZARD MODAL */}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleCreateService}
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-zinc-900">Publish a New Service</h3>
+                <p className="text-xs text-zinc-500">
+                  Create a Fiverr-style 3-tier service listing connected to Northstar Escrow.
+                </p>
+              </div>
               <button
-                key={s.step}
                 type="button"
-                onClick={() => setCreateStep(s.step)}
-                className={`rounded-xl border px-2.5 py-2 text-[12px] font-medium cursor-pointer ${
-                  createStep === s.step
-                    ? 'border-[var(--orbit-primary)] bg-[var(--orbit-primary-soft)] text-[var(--orbit-primary)] font-semibold'
-                    : 'border-[var(--orbit-border)] text-[var(--orbit-text-secondary)]'
-                }`}
+                onClick={() => setShowCreate(false)}
+                className="rounded-full p-1 text-zinc-400 hover:bg-zinc-100 cursor-pointer"
               >
-                {s.label}
+                <X className="h-5 w-5" />
               </button>
-            ))}
-          </div>
+            </div>
 
-          {createStep === 1 && (
-            <div className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                  Service Title
-                </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="text-xs font-medium text-zinc-700">Service Title</label>
                 <input
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g., Design a production Figma SaaS UI kit or build your Next.js MVP"
-                  className={orbitInputClass}
+                  placeholder="e.g., I will edit a crisp YouTube video, design a UI kit, or build your Next.js app"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                    Category
-                  </label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className={orbitInputClass}
-                  >
-                    {SERVICE_CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                    <option value="CUSTOM">Custom discipline</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                    Core Skills (comma separated)
-                  </label>
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Category (any work type)</label>
+                <select
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                >
+                  {SERVICE_CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value="CUSTOM">Other (Enter custom work type)</option>
+                </select>
+                {newCategory === 'CUSTOM' && (
                   <input
-                    value={newSkills}
-                    onChange={(e) => setNewSkills(e.target.value)}
-                    placeholder="Next.js, Figma, NestJS..."
-                    className={orbitInputClass}
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Type your exact work field (e.g., Podcast Editing, CAD Drafting, GST Filing)"
+                    className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
                   />
-                </div>
+                )}
               </div>
-
-              {newCategory === 'CUSTOM' && (
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Skills (comma separated)</label>
                 <input
-                  value={customCategory}
-                  onChange={(e) => setCustomCategory(e.target.value)}
-                  placeholder="Enter exact discipline (e.g., Audio Mastering, CAD Modeling)"
-                  className={orbitInputClass}
+                  value={newSkills}
+                  onChange={(e) => setNewSkills(e.target.value)}
+                  placeholder="e.g., Figma, Premiere Pro, Excel, NestJS, Tutoring"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
-              )}
-
-              <div className="space-y-1">
-                <label className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                  Description &amp; Process
-                </label>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-medium text-zinc-700">Description</label>
                 <textarea
                   required
-                  rows={4}
+                  rows={3}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Clarify deliverables, turnaround timeline, and what makes your workflow dependable..."
-                  className={`${orbitInputClass} py-2.5`}
+                  placeholder="Explain what clients get, your process, and deliverables..."
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
                 <input
                   value={newThumb}
                   onChange={(e) => setNewThumb(e.target.value)}
                   placeholder="Cover image URL (optional)"
-                  className={orbitInputClass}
+                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
                 />
-                <label className="orbit-focus-ring inline-flex cursor-pointer items-center gap-1.5 min-h-[40px] rounded-xl border border-[var(--orbit-border)] px-3 text-[12px] font-medium text-[var(--orbit-text)] hover:bg-[var(--orbit-surface-2)] shrink-0">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
                   <FileUp className="h-3.5 w-3.5" />
-                  <span>{uploadingId === 'thumb' ? 'Uploading...' : 'Upload'}</span>
+                  <span>{uploadingId === 'thumb' ? 'Uploading...' : 'Upload Cover'}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -1425,109 +1318,81 @@ export function ServicesMarketplacePanel({
                 </label>
               </div>
 
-              <div className="flex justify-end">
-                <OrbitButton onClick={() => setCreateStep(2)}>
-                  Next: 3-Tier Pricing <ArrowRight className="w-3.5 h-3.5" />
-                </OrbitButton>
-              </div>
-            </div>
-          )}
-
-          {createStep === 2 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <OrbitCard subtle padding="p-3.5" className="space-y-2">
-                  <span className="text-[11px] font-semibold uppercase text-[var(--orbit-text-secondary)]">
-                    Basic Starter
-                  </span>
-                  <input
-                    type="number"
-                    value={basicPrice}
-                    onChange={(e) => setBasicPrice(e.target.value)}
-                    className={`${orbitInputClass} orbit-tabular`}
-                  />
-                  <p className="text-[11px] text-[var(--orbit-text-muted)]">3 days · 2 revisions</p>
-                </OrbitCard>
-
-                <OrbitCard subtle padding="p-3.5" className="space-y-2 border-[var(--orbit-primary)]">
-                  <span className="text-[11px] font-semibold uppercase text-[var(--orbit-primary)]">
-                    Standard Pro
-                  </span>
-                  <input
-                    type="number"
-                    value={stdPrice}
-                    onChange={(e) => setStdPrice(e.target.value)}
-                    className={`${orbitInputClass} orbit-tabular`}
-                  />
-                  <p className="text-[11px] text-[var(--orbit-text-muted)]">5 days · 4 revisions</p>
-                </OrbitCard>
-
-                <OrbitCard subtle padding="p-3.5" className="space-y-2">
-                  <span className="text-[11px] font-semibold uppercase text-[var(--orbit-text-secondary)]">
-                    Premium Complete
-                  </span>
-                  <input
-                    type="number"
-                    value={premPrice}
-                    onChange={(e) => setPremPrice(e.target.value)}
-                    className={`${orbitInputClass} orbit-tabular`}
-                  />
-                  <p className="text-[11px] text-[var(--orbit-text-muted)]">7 days · 6 revisions</p>
-                </OrbitCard>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <OrbitButton variant="secondary" onClick={() => setCreateStep(1)}>
-                  Back
-                </OrbitButton>
-                <OrbitButton onClick={() => setCreateStep(3)}>
-                  Next: Extras &amp; Brief <ArrowRight className="w-3.5 h-3.5" />
-                </OrbitButton>
-              </div>
-            </div>
-          )}
-
-          {createStep === 3 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-2">
-                <input
-                  value={addonTitle}
-                  onChange={(e) => setAddonTitle(e.target.value)}
-                  placeholder="Optional add-on title"
-                  className={orbitInputClass}
-                />
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Basic Price (₹)</label>
                 <input
                   type="number"
-                  value={addonPrice}
-                  onChange={(e) => setAddonPrice(e.target.value)}
-                  placeholder="INR"
-                  className={`${orbitInputClass} orbit-tabular`}
+                  value={basicPrice}
+                  onChange={(e) => setBasicPrice(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
                 />
               </div>
-
-              <div className="space-y-1">
-                <label className="text-[12.5px] font-medium text-[var(--orbit-text)]">
-                  Buyer Onboarding Prompt
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Standard Price (₹)</label>
+                <input
+                  type="number"
+                  value={stdPrice}
+                  onChange={(e) => setStdPrice(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Premium Price (₹)</label>
+                <input
+                  type="number"
+                  value={premPrice}
+                  onChange={(e) => setPremPrice(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-zinc-700">Optional Extra Add-on (₹)</label>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    value={addonTitle}
+                    onChange={(e) => setAddonTitle(e.target.value)}
+                    placeholder="Extra title"
+                    className="flex-1 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#14A800]"
+                  />
+                  <input
+                    type="number"
+                    value={addonPrice}
+                    onChange={(e) => setAddonPrice(e.target.value)}
+                    className="w-20 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#14A800]"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-medium text-zinc-700">
+                  Client Requirements Prompt (collected before work starts)
                 </label>
                 <input
                   value={reqQuestion}
                   onChange={(e) => setReqQuestion(e.target.value)}
-                  className={orbitInputClass}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
                 />
               </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <OrbitButton variant="secondary" onClick={() => setCreateStep(2)}>
-                  Back
-                </OrbitButton>
-                <OrbitButton type="submit" disabled={creating}>
-                  {creating ? 'Publishing...' : 'Publish Service Listing'}
-                </OrbitButton>
-              </div>
             </div>
-          )}
-        </form>
-      </OrbitDrawer>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
+              >
+                {creating ? 'Publishing...' : 'Publish Service'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

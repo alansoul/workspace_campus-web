@@ -12,22 +12,21 @@ import {
   Clock,
   Compass,
   FolderKanban,
+  Globe2,
+  GraduationCap,
   Handshake,
-  Home,
+  LayoutDashboard,
   MessageSquare,
   Package,
-  Search,
-  Settings,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
-  User,
   Users,
   Video,
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import { DynamicScrollNotch } from '@/components/ui/DynamicScrollNotch';
 import {
   northstarService,
@@ -43,6 +42,7 @@ import type {
   MarketplaceContract,
   RoleAnalyticsResponse,
 } from '../../types/northstar.types';
+import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
 import { ContractRoomPanel } from './ContractRoomPanel';
 import { AgencyWorkspaceView } from './AgencyWorkspaceView';
@@ -51,20 +51,6 @@ import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
 import { RoleAnalyticsPanel } from './RoleInsightsPanels';
 import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
-import {
-  OrbitWorkspaceShell,
-  type OrbitPrimaryRailItem,
-  type OrbitSecondaryNavGroup,
-} from '../orbit/OrbitWorkspaceShell';
-import type { OrbitCommandItem } from '../orbit/OrbitCommandPalette';
-import {
-  OrbitBadge,
-  OrbitButton,
-  OrbitCard,
-  OrbitEmptyState,
-  OrbitSectionHeader,
-  OrbitStatTile,
-} from '../orbit/OrbitPrimitives';
 
 type HubSection =
   | 'overview'
@@ -98,26 +84,26 @@ const hubSummaryCache = new Map<
   }
 >();
 
-const ADMIN_ROLE_SET = new Set([
-  'ADMIN',
-  'CAMPUS_ADMIN',
-  'SUPER_ADMIN',
-  'FINANCE_OPERATOR',
-  'SUPPORT_OPERATOR',
-]);
+interface NavGroup {
+  label: string;
+  items: Array<{
+    id: HubSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }>;
+}
 
 /**
- * Northstar Orbit Unified Workflow Hub
- * Consolidates service packages, project marketplace, contract rooms,
- * time tracking, agency studios, ledger settlements, and Workflow AI.
+ * Upwork × Fiverr Pure White-Theme Unified Northstar Workflow Hub.
+ * Combines Job Marketplace + Fiverr Service Storefront + Escrow Contracts +
+ * Hourly Tracker + Change Orders + Portfolios + Consultations + Workflow AI.
  */
 export function NorthstarUnifiedWorkflowHub() {
   const router = useRouter();
   const { user, switchWorkspaceMode } = useAuthSession();
   const [section, setSection] = useState<HubSection>('explore-services');
-  const [optimisticMode, setOptimisticMode] = useState<
-    'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN' | null
-  >(null);
+  const [optimisticMode, setOptimisticMode] = useState<'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN' | null>(null);
   const [currency, setCurrency] = useState<DisplayCurrency>('INR');
   const [scope, setScope] = useState<'GLOBAL' | 'CAMPUS_ONLY'>('GLOBAL');
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
@@ -132,57 +118,50 @@ export function NorthstarUnifiedWorkflowHub() {
     user?.activeWorkspaceMode ||
     'FREELANCER') as 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN';
 
-  const isAdminCapable = Boolean(user?.role && ADMIN_ROLE_SET.has(user.role));
-
   const userId = user?.id;
-  const loadSummary = useCallback(
-    async (forceRefresh = false) => {
-      if (!userId) return;
-      const reqId = ++loadSeqRef.current;
-      const cached = !forceRefresh ? hubSummaryCache.get(userId) : undefined;
-      if (cached) {
-        setContracts(cached.contracts);
-        setFinance(cached.finance);
-        setAnalytics(cached.analytics);
-        setUnreadAlerts(cached.unreadAlerts);
-        setSelectedContractId((prev) => prev || cached.contracts[0]?.id || '');
-        if (Date.now() - cached.ts < HUB_CACHE_TTL_MS) {
-          return;
-        }
+  const loadSummary = useCallback(async (forceRefresh = false) => {
+    if (!userId) return;
+    const reqId = ++loadSeqRef.current;
+    const cached = !forceRefresh ? hubSummaryCache.get(userId) : undefined;
+    if (cached) {
+      setContracts(cached.contracts);
+      setFinance(cached.finance);
+      setAnalytics(cached.analytics);
+      setUnreadAlerts(cached.unreadAlerts);
+      setSelectedContractId((prev) => prev || cached.contracts[0]?.id || '');
+      if (Date.now() - cached.ts < HUB_CACHE_TTL_MS) {
+        return;
       }
-      try {
-        const [ctrs, finRes, notifs, analyticsRes] = await Promise.all([
-          northstarService.listContracts().catch(() => null),
-          northstarService.getFinancialOverviewSafe(),
-          workflowV2Service.listNotifications().catch(() => null),
-          northstarService.getMyAnalytics().catch(() => null),
-        ]);
-        if (reqId !== loadSeqRef.current) return;
-        const fin = finRes.data;
-        setFinanceError(finRes.error);
-        const prevCached = hubSummaryCache.get(userId);
-        const loadedContracts = ctrs ?? prevCached?.contracts ?? [];
-        const loadedUnread = notifs
-          ? notifs.unreadCount || 0
-          : (prevCached?.unreadAlerts ?? 0);
-        hubSummaryCache.set(userId, {
-          ts: Date.now(),
-          contracts: loadedContracts,
-          finance: fin ?? prevCached?.finance ?? null,
-          analytics: analyticsRes ?? prevCached?.analytics ?? null,
-          unreadAlerts: loadedUnread,
-        });
-        if (ctrs) setContracts(loadedContracts);
-        if (fin) setFinance(fin);
-        if (analyticsRes) setAnalytics(analyticsRes);
-        if (notifs) setUnreadAlerts(loadedUnread);
-        setSelectedContractId((prev) => prev || loadedContracts[0]?.id || '');
-      } catch (err) {
-        toast.error(getApiErrorMessage(err, 'Unable to load workspace metrics.'));
-      }
-    },
-    [userId],
-  );
+    }
+    try {
+      const [ctrs, finRes, notifs, analyticsRes] = await Promise.all([
+        northstarService.listContracts().catch(() => null),
+        northstarService.getFinancialOverviewSafe(),
+        workflowV2Service.listNotifications().catch(() => null),
+        northstarService.getMyAnalytics().catch(() => null),
+      ]);
+      if (reqId !== loadSeqRef.current) return;
+      const fin = finRes.data;
+      setFinanceError(finRes.error);
+      const prevCached = hubSummaryCache.get(userId);
+      const loadedContracts = ctrs ?? prevCached?.contracts ?? [];
+      const loadedUnread = notifs ? notifs.unreadCount || 0 : (prevCached?.unreadAlerts ?? 0);
+      hubSummaryCache.set(userId, {
+        ts: Date.now(),
+        contracts: loadedContracts,
+        finance: fin ?? prevCached?.finance ?? null,
+        analytics: analyticsRes ?? prevCached?.analytics ?? null,
+        unreadAlerts: loadedUnread,
+      });
+      if (ctrs) setContracts(loadedContracts);
+      if (fin) setFinance(fin);
+      if (analyticsRes) setAnalytics(analyticsRes);
+      if (notifs) setUnreadAlerts(loadedUnread);
+      setSelectedContractId((prev) => prev || loadedContracts[0]?.id || '');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not load workspace overview.'));
+    }
+  }, [userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -191,54 +170,101 @@ export function NorthstarUnifiedWorkflowHub() {
     return () => window.clearTimeout(timer);
   }, [loadSummary]);
 
-  useAutoRefresh(() => loadSummary(true), {
-    enabled: Boolean(userId),
-    intervalMs: 12_000,
-  });
+  useAutoRefresh(() => loadSummary(true), { enabled: Boolean(userId), intervalMs: 12_000 });
 
-  const handleHubModeSwitch = async (
-    mode: 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN',
-  ) => {
-    if (mode === 'ADMIN') {
-      router.push('/admin');
-      return;
-    }
+  const handleHubModeSwitch = async (mode: 'FREELANCER' | 'CLIENT' | 'AGENCY' | 'ADMIN') => {
     setOptimisticMode(mode);
     if (mode === 'CLIENT') setSection('hire-talent');
     else if (mode === 'AGENCY') setSection('agency');
-    else setSection('explore-services');
-
+    else if (mode === 'FREELANCER') setSection('explore-services');
     try {
       await switchWorkspaceMode(mode);
     } catch {
-      if (mode === 'AGENCY') {
-        toast.info('Select or create an agency team to activate team mode.');
-      } else {
-        toast.error('Unable to synchronize active role with server.');
-      }
+      toast.error(
+        mode === 'AGENCY'
+          ? 'Create an Agency workspace first under Agency Studio.'
+          : 'Could not switch mode.',
+      );
     }
   };
+
+  const allNavGroups: NavGroup[] = [
+    {
+      label: 'Workspace',
+      items: [
+        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge: unreadAlerts > 0 ? String(unreadAlerts) : undefined,
+        },
+      ],
+    },
+    {
+      label: 'Discover',
+      items:
+        activeRoleMode === 'CLIENT'
+          ? [
+              { id: 'hire-talent', label: 'Hire Talent', icon: Users },
+              { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
+              { id: 'find-jobs', label: 'Browse All Jobs', icon: Compass },
+            ]
+          : [
+              { id: 'explore-services', label: 'Explore Services', icon: ShoppingBag, badge: 'NEW' },
+              { id: 'find-jobs', label: 'Find Jobs', icon: Compass },
+              { id: 'hire-talent', label: 'Hire Talent', icon: Users },
+            ],
+    },
+    ...(activeRoleMode !== 'CLIENT'
+      ? [
+          {
+            label: 'Freelancer Studio',
+            items: [
+              { id: 'my-services' as HubSection, label: 'My Services', icon: Package },
+              { id: 'portfolio' as HubSection, label: 'Portfolio & Badges', icon: FolderKanban },
+              { id: 'invitations' as HubSection, label: 'Invitations & Alerts', icon: Briefcase },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Project Management',
+      items: [
+        { id: 'contracts', label: 'Active Contracts', icon: Briefcase },
+        { id: 'service-orders', label: 'Service Orders', icon: ShoppingBag },
+        { id: 'custom-offers', label: 'Custom Offers', icon: Handshake },
+        { id: 'tracker', label: 'Time Tracker & Changes', icon: Clock },
+        { id: 'consultations', label: 'Consultations & Retainers', icon: Video },
+      ],
+    },
+    {
+      label: 'Growth & Finance',
+      items: [
+        { id: 'analytics', label: 'Analytics & Charts', icon: BarChart3 },
+        { id: 'wallet', label: 'Financial Centre', icon: Wallet },
+        { id: 'reputation', label: 'Reputation Levels', icon: Award },
+        { id: 'ai', label: 'Workflow AI Copilot', icon: Sparkles },
+        { id: 'agency', label: 'Agency Studio', icon: Building2 },
+      ],
+    },
+  ];
+  const navGroups = allNavGroups;
 
   const roleContracts = userId
     ? activeRoleMode === 'CLIENT'
       ? contracts.filter(
-          (c) =>
-            c.client?.id === userId ||
-            (Boolean(c.organization) && c.freelancer?.id !== userId),
+          (c) => c.client?.id === userId || (Boolean(c.organization) && c.freelancer?.id !== userId),
         )
       : activeRoleMode === 'FREELANCER'
         ? contracts.filter(
-            (c) =>
-              c.freelancer?.id === userId ||
-              (Boolean(c.organization) && c.client?.id !== userId),
+            (c) => c.freelancer?.id === userId || (Boolean(c.organization) && c.client?.id !== userId),
           )
         : contracts
     : contracts;
 
   const activeContract =
-    roleContracts.find((c) => c.id === selectedContractId) ??
-    roleContracts[0] ??
-    null;
+    roleContracts.find((c) => c.id === selectedContractId) ?? roleContracts[0] ?? null;
 
   const escrowHeldMinor = roleContracts.reduce(
     (sum, c) =>
@@ -249,529 +275,12 @@ export function NorthstarUnifiedWorkflowHub() {
     0,
   );
 
-  const primaryRail: OrbitPrimaryRailItem[] = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: Home,
-      active: section === 'overview' || section === 'notifications',
-      badgeCount: unreadAlerts,
-      onSelect: () => setSection('overview'),
-    },
-    {
-      id: 'discover',
-      label: 'Discover',
-      icon: Compass,
-      active:
-        section === 'explore-services' ||
-        section === 'find-jobs' ||
-        section === 'hire-talent',
-      onSelect: () =>
-        setSection(activeRoleMode === 'CLIENT' ? 'hire-talent' : 'explore-services'),
-    },
-    {
-      id: 'work',
-      label: 'My Work',
-      icon: Briefcase,
-      active:
-        section === 'contracts' ||
-        section === 'service-orders' ||
-        section === 'custom-offers' ||
-        section === 'tracker' ||
-        section === 'consultations' ||
-        section === 'my-services' ||
-        section === 'invitations',
-      badgeCount: roleContracts.length,
-      onSelect: () => setSection('contracts'),
-    },
-    {
-      id: 'messages',
-      label: 'Messages',
-      icon: MessageSquare,
-      active: false,
-      onSelect: () => router.push('/chat'),
-    },
-    {
-      id: 'teams',
-      label: 'Teams',
-      icon: Building2,
-      active: section === 'agency',
-      onSelect: () => setSection('agency'),
-    },
-    {
-      id: 'finance',
-      label: 'Finance',
-      icon: Wallet,
-      active: section === 'wallet' || section === 'analytics',
-      onSelect: () => setSection('wallet'),
-    },
-    {
-      id: 'profile',
-      label: 'Profile',
-      icon: User,
-      active: section === 'portfolio' || section === 'reputation',
-      onSelect: () => setSection('portfolio'),
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: Settings,
-      active: section === 'ai',
-      onSelect: () => setSection('ai'),
-    },
-  ];
-
-  const secondaryGroups: OrbitSecondaryNavGroup[] = [
-    {
-      label: 'Overview',
-      items: [
-        {
-          id: 'overview',
-          label: 'Workspace overview',
-          icon: Home,
-          active: section === 'overview',
-          onSelect: () => setSection('overview'),
-        },
-        {
-          id: 'notifications',
-          label: 'Activity & alerts',
-          icon: Bell,
-          badge: unreadAlerts > 0 ? String(unreadAlerts) : undefined,
-          active: section === 'notifications',
-          onSelect: () => setSection('notifications'),
-        },
-      ],
-    },
-    {
-      label: 'Marketplace',
-      items:
-        activeRoleMode === 'CLIENT'
-          ? [
-              {
-                id: 'hire-talent',
-                label: 'Hire specialists',
-                icon: Users,
-                active: section === 'hire-talent',
-                onSelect: () => setSection('hire-talent'),
-              },
-              {
-                id: 'explore-services',
-                label: 'Service catalog',
-                icon: ShoppingBag,
-                active: section === 'explore-services',
-                onSelect: () => setSection('explore-services'),
-              },
-              {
-                id: 'find-jobs',
-                label: 'Open project briefs',
-                icon: Search,
-                active: section === 'find-jobs',
-                onSelect: () => setSection('find-jobs'),
-              },
-            ]
-          : [
-              {
-                id: 'explore-services',
-                label: 'Service catalog',
-                icon: ShoppingBag,
-                active: section === 'explore-services',
-                onSelect: () => setSection('explore-services'),
-              },
-              {
-                id: 'find-jobs',
-                label: 'Open project briefs',
-                icon: Search,
-                active: section === 'find-jobs',
-                onSelect: () => setSection('find-jobs'),
-              },
-              {
-                id: 'hire-talent',
-                label: 'Specialist directory',
-                icon: Users,
-                active: section === 'hire-talent',
-                onSelect: () => setSection('hire-talent'),
-              },
-            ],
-    },
-    ...(activeRoleMode !== 'CLIENT'
-      ? [
-          {
-            label: 'Seller Studio',
-            items: [
-              {
-                id: 'my-services',
-                label: 'Service packages',
-                icon: Package,
-                active: section === 'my-services',
-                onSelect: () => setSection('my-services'),
-              },
-              {
-                id: 'portfolio',
-                label: 'Portfolio showcase',
-                icon: FolderKanban,
-                active: section === 'portfolio',
-                onSelect: () => setSection('portfolio'),
-              },
-              {
-                id: 'invitations',
-                label: 'Invites & saved rules',
-                icon: Briefcase,
-                active: section === 'invitations',
-                onSelect: () => setSection('invitations'),
-              },
-            ],
-          } satisfies OrbitSecondaryNavGroup,
-        ]
-      : []),
-    {
-      label: 'Delivery & Escrow',
-      items: [
-        {
-          id: 'contracts',
-          label: 'Contract rooms',
-          icon: Briefcase,
-          badge: roleContracts.length > 0 ? String(roleContracts.length) : undefined,
-          active: section === 'contracts',
-          onSelect: () => setSection('contracts'),
-        },
-        {
-          id: 'service-orders',
-          label: 'Service orders',
-          icon: ShoppingBag,
-          active: section === 'service-orders',
-          onSelect: () => setSection('service-orders'),
-        },
-        {
-          id: 'custom-offers',
-          label: 'Custom quotations',
-          icon: Handshake,
-          active: section === 'custom-offers',
-          onSelect: () => setSection('custom-offers'),
-        },
-        {
-          id: 'tracker',
-          label: 'Time tracker & scope',
-          icon: Clock,
-          active: section === 'tracker',
-          onSelect: () => setSection('tracker'),
-        },
-        {
-          id: 'consultations',
-          label: 'Sessions & retainers',
-          icon: Video,
-          active: section === 'consultations',
-          onSelect: () => setSection('consultations'),
-        },
-      ],
-    },
-    {
-      label: 'Finance & Intelligence',
-      items: [
-        {
-          id: 'wallet',
-          label: 'Escrow & payouts',
-          icon: Wallet,
-          active: section === 'wallet',
-          onSelect: () => setSection('wallet'),
-        },
-        {
-          id: 'analytics',
-          label: 'Performance analytics',
-          icon: BarChart3,
-          active: section === 'analytics',
-          onSelect: () => setSection('analytics'),
-        },
-        {
-          id: 'reputation',
-          label: 'Reputation standing',
-          icon: Award,
-          active: section === 'reputation',
-          onSelect: () => setSection('reputation'),
-        },
-        {
-          id: 'ai',
-          label: 'Workflow AI copilot',
-          icon: Sparkles,
-          active: section === 'ai',
-          onSelect: () => setSection('ai'),
-        },
-        {
-          id: 'agency',
-          label: 'Agency studio',
-          icon: Building2,
-          active: section === 'agency',
-          onSelect: () => setSection('agency'),
-        },
-      ],
-    },
-    {
-      label: 'Dedicated Consoles',
-      items: [
-        {
-          id: 'route-client',
-          label: 'Client hiring console',
-          href: '/client/dashboard',
-          icon: Users,
-          active: false,
-        },
-        {
-          id: 'route-freelancer',
-          label: 'Proposals & payouts',
-          href: '/workspace',
-          icon: ShieldCheck,
-          active: false,
-        },
-        {
-          id: 'route-security',
-          label: 'Account security',
-          href: '/settings/security',
-          icon: Settings,
-          active: false,
-        },
-      ],
-    },
-  ];
-
-  const commandItems: OrbitCommandItem[] = [
-    {
-      id: 'cmd-overview',
-      group: 'Navigate',
-      label: 'Workspace overview',
-      description: 'Balances, escrow summary & live marketplace highlights',
-      icon: Home,
-      onSelect: () => setSection('overview'),
-    },
-    {
-      id: 'cmd-services',
-      group: 'Navigate',
-      label: 'Explore service packages',
-      description: 'Fixed-tier services with milestone-backed checkout',
-      icon: ShoppingBag,
-      onSelect: () => setSection('explore-services'),
-    },
-    {
-      id: 'cmd-jobs',
-      group: 'Navigate',
-      label: 'Open project briefs',
-      description: 'Filter global and campus project briefs & bid interactively',
-      icon: Search,
-      onSelect: () => setSection('find-jobs'),
-    },
-    {
-      id: 'cmd-contracts',
-      group: 'Navigate',
-      label: 'Active contract rooms',
-      description: 'Milestones, deliverables, time logs & disputes',
-      icon: Briefcase,
-      onSelect: () => setSection('contracts'),
-    },
-    {
-      id: 'cmd-wallet',
-      group: 'Navigate',
-      label: 'Escrow & financial centre',
-      description: 'Double-entry settlement invoices, fees & withdrawals',
-      icon: Wallet,
-      onSelect: () => setSection('wallet'),
-    },
-    {
-      id: 'cmd-ai',
-      group: 'Navigate',
-      label: 'Workflow AI copilot',
-      description: 'Draft scoped proposals, briefs, milestones & deliverables',
-      icon: Sparkles,
-      onSelect: () => setSection('ai'),
-    },
-    {
-      id: 'cmd-role-client',
-      group: 'Switch Role',
-      label: 'Switch to Client Hiring Console',
-      description: 'Open /client/dashboard for briefs, applicants & funding',
-      icon: Users,
-      onSelect: () => router.push('/client/dashboard'),
-    },
-    {
-      id: 'cmd-role-freelancer',
-      group: 'Switch Role',
-      label: 'Switch to Freelancer Console',
-      description: 'Open /workspace for proposals, time logs & bank withdrawals',
-      icon: User,
-      onSelect: () => router.push('/workspace'),
-    },
-    {
-      id: 'cmd-role-agency',
-      group: 'Switch Role',
-      label: 'Open Agency Studio',
-      description: 'Manage team seats, agency contracts & shared revenue',
-      icon: Building2,
-      onSelect: () => router.push('/agency'),
-    },
-    {
-      id: 'cmd-toggle-scope',
-      group: 'Preferences',
-      label:
-        scope === 'GLOBAL'
-          ? 'Switch visibility to My Campus only'
-          : 'Switch visibility to Global marketplace',
-      description: 'Toggle verified university vs global scope',
-      icon: Compass,
-      onSelect: () =>
-        setScope((prev) => (prev === 'GLOBAL' ? 'CAMPUS_ONLY' : 'GLOBAL')),
-    },
-  ];
-
-  const sectionSubtitle =
-    activeRoleMode === 'CLIENT'
-      ? 'Client Hiring Desk'
-      : activeRoleMode === 'AGENCY'
-        ? 'Agency Operations'
-        : 'Specialist Studio';
-
-  const contextRightPanel =
-    section === 'overview' ? (
-      <div className="space-y-4">
-        <OrbitCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-primary)]">
-              Direct Role Consoles
-            </span>
-            <OrbitBadge tone="indigo">Route Synced</OrbitBadge>
-          </div>
-          <p className="text-[13px] text-[var(--orbit-text-secondary)] leading-relaxed">
-            Open focused workspaces tailored to your immediate workflow without losing unified ledger continuity.
-          </p>
-          <div className="space-y-2 pt-1">
-            <button
-              type="button"
-              onClick={() => router.push('/client/post-job')}
-              className="orbit-focus-ring w-full rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 hover:border-[var(--orbit-primary)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
-            >
-              <div className="text-[13px] font-semibold text-[var(--orbit-text)]">
-                Client Hiring Console →
-              </div>
-              <div className="text-[12px] text-[var(--orbit-text-secondary)]">
-                Post project brief, shortlist &amp; fund escrow
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/workspace')}
-              className="orbit-focus-ring w-full rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 hover:border-[var(--orbit-primary)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
-            >
-              <div className="text-[13px] font-semibold text-[var(--orbit-text)]">
-                Freelancer Proposals &amp; Payouts →
-              </div>
-              <div className="text-[12px] text-[var(--orbit-text-secondary)]">
-                Manage proposals, payout accounts &amp; withdrawals
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/agency')}
-              className="orbit-focus-ring w-full rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 hover:border-[var(--orbit-primary)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
-            >
-              <div className="text-[13px] font-semibold text-[var(--orbit-text)]">
-                Agency Team Studio →
-              </div>
-              <div className="text-[12px] text-[var(--orbit-text-secondary)]">
-                Seat invitations, splits &amp; team pipelines
-              </div>
-            </button>
-          </div>
-        </OrbitCard>
-
-        <OrbitCard subtle className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-[var(--orbit-text)]">
-              Workflow AI Copilot
-            </span>
-            <OrbitBadge tone="citrus">Assistant</OrbitBadge>
-          </div>
-          <p className="text-[12.5px] text-[var(--orbit-text-secondary)] leading-relaxed">
-            Draft clean scopes, milestone breakups, or tailored project bids grounded in your workspace role.
-          </p>
-          <OrbitButton
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={() => setSection('ai')}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--orbit-primary)]" />
-            Launch AI Studio
-          </OrbitButton>
-        </OrbitCard>
-      </div>
-    ) : undefined;
-
   return (
-    <OrbitWorkspaceShell
-      title="Workflow Hub"
-      subtitle={sectionSubtitle}
-      userRole={user?.role || 'STUDENT'}
-      activeMode={activeRoleMode}
-      isAdminCapable={isAdminCapable}
-      isAgencyCapable
-      onSwitchMode={(mode) => void handleHubModeSwitch(mode)}
-      primaryRail={primaryRail}
-      secondaryGroups={secondaryGroups}
-      scope={scope}
-      onScopeChange={setScope}
-      currency={currency}
-      onCurrencyChange={setCurrency}
-      unreadNotifications={unreadAlerts}
-      onOpenNotifications={() => setSection('notifications')}
-      commandItems={commandItems}
-      rightPanel={contextRightPanel}
-      mobileDock={[
-        {
-          id: 'dock-services',
-          label: 'Services',
-          icon: ShoppingBag,
-          active: section === 'explore-services',
-          onSelect: () => setSection('explore-services'),
-        },
-        {
-          id: 'dock-jobs',
-          label: 'Briefs',
-          icon: Compass,
-          active: section === 'find-jobs',
-          onSelect: () => setSection('find-jobs'),
-        },
-        {
-          id: 'dock-contracts',
-          label: 'Contracts',
-          icon: Briefcase,
-          active: section === 'contracts',
-          badgeCount: roleContracts.length,
-          onSelect: () => setSection('contracts'),
-        },
-        {
-          id: 'dock-orders',
-          label: 'Orders',
-          icon: Package,
-          active: section === 'service-orders',
-          onSelect: () => setSection('service-orders'),
-        },
-        {
-          id: 'dock-wallet',
-          label: 'Ledger',
-          icon: Wallet,
-          active: section === 'wallet',
-          onSelect: () => setSection('wallet'),
-        },
-      ]}
-    >
+    <div className="min-h-[calc(100vh-56px)] bg-[#F6F7FA] dark:bg-[#090E1A] text-zinc-900 dark:text-slate-100 transition-colors">
       <DynamicScrollNotch
-        accent="indigo"
-        title={`Northstar Orbit · ${
-          activeRoleMode === 'CLIENT'
-            ? 'Client'
-            : activeRoleMode === 'AGENCY'
-              ? 'Agency'
-              : 'Freelancer'
-        }`}
-        subtitle={`${roleContracts.length} active contract${
-          roleContracts.length === 1 ? '' : 's'
-        }`}
+        accent="emerald"
+        title={`Northstar · ${activeRoleMode === 'CLIENT' ? 'Client' : activeRoleMode === 'AGENCY' ? 'Agency' : 'Freelancer'}`}
+        subtitle={`${roleContracts.length} contract${roleContracts.length === 1 ? '' : 's'}`}
         metric={formatDisplayMoney(
           activeRoleMode === 'CLIENT'
             ? escrowHeldMinor
@@ -805,250 +314,429 @@ export function NorthstarUnifiedWorkflowHub() {
           },
           {
             id: 'wallet',
-            label: 'Ledger',
+            label: 'Wallet',
             active: section === 'wallet',
             onClick: () => setSection('wallet'),
           },
         ]}
       />
 
-      {section === 'overview' && (
-        <div className="space-y-6">
-          <OrbitCard className="p-5 sm:p-6">
-            <OrbitSectionHeader
-              eyebrow="Northstar Orbit Workspace"
-              title={`Welcome back, ${user?.fullName || user?.name || 'Builder'}`}
-              description="Run fixed-tier service storefronts, submit milestone proposals, manage multi-seat agencies, and settle escrow transparently."
-              actions={
-                <>
-                  <OrbitButton onClick={() => setSection('explore-services')}>
-                    <ShoppingBag className="w-4 h-4" />
-                    Browse Services
-                  </OrbitButton>
-                  <OrbitButton
-                    variant="secondary"
-                    onClick={() => setSection('find-jobs')}
-                  >
-                    <Compass className="w-4 h-4" />
-                    Explore Briefs
-                  </OrbitButton>
-                </>
-              }
+      {/* Crisp Adaptive Light × Obsidian Dark Top Utility Header */}
+      <div className="border-b border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0E1526]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <CircleAvatar
+              src={user?.avatarUrl}
+              name={user?.fullName || user?.name || 'Member'}
+              sizeClass="h-9 w-9 text-xs"
             />
-          </OrbitCard>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <OrbitStatTile
-              label="Active Contracts"
-              value={String(roleContracts.length)}
-              hint="Milestone & order rooms"
-              icon={Briefcase}
-              tone="indigo"
-              onClick={() => setSection('contracts')}
-            />
-            <OrbitStatTile
-              label="Available Wallet"
-              value={formatDisplayMoney(
-                finance?.balances?.availableBalanceMinor || 0,
-                currency,
-              )}
-              hint="Settled funds eligible for withdrawal"
-              icon={Wallet}
-              tone="success"
-              onClick={() => setSection('wallet')}
-            />
-            <OrbitStatTile
-              label="Escrow In Progress"
-              value={formatDisplayMoney(escrowHeldMinor, currency)}
-              hint="Funded or pending review"
-              icon={ShieldCheck}
-              tone="blue"
-              onClick={() => setSection('contracts')}
-            />
-            <OrbitStatTile
-              label="Unread Activity"
-              value={String(unreadAlerts)}
-              hint="Proposals, reviews & releases"
-              icon={Bell}
-              tone={unreadAlerts > 0 ? 'coral' : 'neutral'}
-              onClick={() => setSection('notifications')}
-            />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
+                  Northstar Workflow
+                </h1>
+                <span className="rounded-full bg-[#EDF8EB] dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25">
+                  Jobs + Services
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-slate-400">
+                Unified campus & global freelance marketplace
+              </p>
+            </div>
           </div>
 
-          <ServicesMarketplacePanel
-            mode="explore"
-            currentUserId={user?.id || ''}
-            currency={currency}
-            scope={scope}
-            universityId={user?.universityId}
-            onRefreshCounts={() => loadSummary(true)}
-          />
-        </div>
-      )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Campus vs Global Scope Pill */}
+            <div className="inline-flex rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-slate-900 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setScope('GLOBAL')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                  scope === 'GLOBAL'
+                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
+                    : 'text-zinc-500 dark:text-slate-400'
+                }`}
+              >
+                <Globe2 className="h-3.5 w-3.5" /> Global
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('CAMPUS_ONLY')}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                  scope === 'CAMPUS_ONLY'
+                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
+                    : 'text-zinc-500 dark:text-slate-400'
+                }`}
+              >
+                <GraduationCap className="h-3.5 w-3.5" /> My Campus
+              </button>
+            </div>
 
-      {(section === 'explore-services' ||
-        section === 'my-services' ||
-        section === 'service-orders' ||
-        section === 'custom-offers') && (
-        <ServicesMarketplacePanel
-          mode={
-            section === 'explore-services'
-              ? 'explore'
-              : section === 'my-services'
-                ? 'my-services'
-                : section === 'service-orders'
-                  ? 'orders'
-                  : 'offers'
-          }
-          currentUserId={user?.id || ''}
-          currency={currency}
-          scope={scope}
-          universityId={user?.universityId}
-          onRefreshCounts={() => loadSummary(true)}
-          onOpenContracts={() => setSection('contracts')}
-        />
-      )}
+            {/* Multi-Currency Switcher */}
+            <select
+              aria-label="Display currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+              className="rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 outline-none focus:border-[#14A800]"
+            >
+              <option value="INR">INR (₹)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
 
-      {section === 'find-jobs' && (
-        <PublicMarketplaceView
-          initialTab="jobs"
-          isAuthenticated
-          defaultScope={scope === 'CAMPUS_ONLY' ? 'CAMPUS' : 'ALL'}
-        />
-      )}
-
-      {section === 'hire-talent' && (
-        <PublicMarketplaceView
-          initialTab="talent"
-          isAuthenticated
-          defaultScope={scope === 'CAMPUS_ONLY' ? 'CAMPUS' : 'ALL'}
-        />
-      )}
-
-      {section === 'contracts' && (
-        <div className="space-y-5">
-          <OrbitSectionHeader
-            eyebrow="Contract Delivery"
-            title={`Active Contract Rooms (${roleContracts.length})`}
-            description="Review milestone status, upload universal deliverables, track time entries, and release escrow safely."
-            actions={
-              roleContracts.length > 1 ? (
-                <select
-                  aria-label="Select contract room"
-                  value={activeContract?.id || ''}
-                  onChange={(e) => setSelectedContractId(e.target.value)}
-                  className="orbit-focus-ring min-h-[40px] rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--orbit-text)]"
-                >
-                  {roleContracts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              ) : undefined
-            }
-          />
-
-          {activeContract ? (
-            <ContractRoomPanel
-              contract={activeContract}
-              viewerRole={
-                activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
-              }
-              payments={finance?.payments || []}
-              onRefresh={() => loadSummary(true)}
+            <WorkspaceModeSwitcher
+              activeMode={activeRoleMode}
+              onSwitch={handleHubModeSwitch}
             />
-          ) : (
-            <OrbitEmptyState
-              icon={Briefcase}
-              title="No active contracts yet"
-              description="Order a service package or accept a project proposal to launch your first milestone escrow room."
-              action={
-                <div className="flex flex-wrap gap-2 justify-center">
-                  <OrbitButton onClick={() => setSection('explore-services')}>
-                    Explore Services
-                  </OrbitButton>
-                  <OrbitButton
-                    variant="secondary"
-                    onClick={() => setSection('find-jobs')}
+
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 hover:bg-zinc-50 dark:hover:bg-slate-800"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-[#14A800] dark:text-emerald-400" /> Messages
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Responsive Grid: Crisp Left Navigation + Adaptive Content Stage */}
+      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-start gap-6 px-4 pt-5 pb-28 sm:px-6 lg:py-6">
+        {/* Mobile Horizontal Pill Bar */}
+        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 lg:hidden">
+          {navGroups.flatMap((g) => g.items).map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
+                  active
+                    ? 'bg-[#14A800] text-white shadow-sm shadow-emerald-600/20'
+                    : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] text-zinc-700 dark:text-slate-300'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop Left Navigation Rail */}
+        <aside className="hidden lg:block w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <p className="px-3 text-[11px] font-semibold text-zinc-400 dark:text-slate-500 uppercase tracking-wider">
+                {group.label}
+              </p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[#EDF8EB] dark:bg-emerald-500/15 font-semibold text-[#0F6E00] dark:text-emerald-300'
+                        : 'text-zinc-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#111827] hover:text-zinc-900 dark:hover:text-white'
+                    }`}
                   >
-                    Browse Project Briefs
-                  </OrbitButton>
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && (
+                      <span className="rounded-full bg-[#14A800] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+          {/* Quick Role Hub Links */}
+          <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">Dedicated Role Views</p>
+            <div className="flex flex-col gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => router.push('/client')}
+                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+              >
+                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
+                  Client Hiring Console →
+                </span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
+                  4-step job wizard, applicants & company billing
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/workspace')}
+                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+              >
+                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
+                  Freelancer Proposals & Ledger →
+                </span>
+                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
+                  Payout bank/UPI setup, withdrawals & proposals
+                </span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Primary White-Theme Stage */}
+        <main className="min-w-0 flex-1 space-y-6">
+          {section === 'overview' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">
+                    Welcome back, {user?.fullName || user?.name || 'Builder'}
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    Win projects via job proposals OR publish Fiverr-style service packages — all backed by unified escrow.
+                  </p>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSection('explore-services')}
+                    className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                  >
+                    Explore Services
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSection('find-jobs')}
+                    className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                  >
+                    Browse Jobs
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Active Contracts</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {roleContracts.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Available Wallet</p>
+                  <p className="mt-1 text-2xl font-bold text-[#14A800] tabular-nums">
+                    {formatDisplayMoney(finance?.balances?.availableBalanceMinor || 0, currency)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Escrow Held</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {formatDisplayMoney(escrowHeldMinor, currency)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs text-zinc-500">Unread Alerts</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
+                    {unreadAlerts}
+                  </p>
+                </div>
+              </div>
+
+              <ServicesMarketplacePanel
+                mode="explore"
+                currentUserId={user?.id || ''}
+                currency={currency}
+                scope={scope}
+                universityId={user?.universityId}
+                onRefreshCounts={() => loadSummary(true)}
+              />
+            </div>
+          )}
+
+          {(section === 'explore-services' ||
+            section === 'my-services' ||
+            section === 'service-orders' ||
+            section === 'custom-offers') && (
+            <ServicesMarketplacePanel
+              mode={
+                section === 'explore-services'
+                  ? 'explore'
+                  : section === 'my-services'
+                    ? 'my-services'
+                    : section === 'service-orders'
+                      ? 'orders'
+                      : 'offers'
               }
+              currentUserId={user?.id || ''}
+              currency={currency}
+              scope={scope}
+              universityId={user?.universityId}
+              onRefreshCounts={() => loadSummary(true)}
+              onOpenContracts={() => setSection('contracts')}
             />
           )}
-        </div>
-      )}
 
-      {section === 'analytics' && (
-        <div className="space-y-5">
-          <OrbitSectionHeader
-            eyebrow="Telemetry"
-            title={
-              activeRoleMode === 'CLIENT'
-                ? 'Hiring Spend & Settlement Insights'
-                : 'Earnings & Conversion Performance'
-            }
-            description="Interactive monthly cashflow splines, settlement distribution, funnel stages, and category mix."
-            actions={
-              <OrbitButton
-                variant="secondary"
-                size="sm"
-                onClick={() => void loadSummary(true)}
+          {section === 'find-jobs' && (
+            <PublicMarketplaceView initialTab="jobs" isAuthenticated />
+          )}
+
+          {section === 'hire-talent' && (
+            <PublicMarketplaceView initialTab="talent" isAuthenticated />
+          )}
+
+          {section === 'contracts' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold text-zinc-900">
+                  Active Escrow Contracts ({roleContracts.length})
+                </h2>
+                {roleContracts.length > 1 && (
+                  <select
+                    value={activeContract?.id || ''}
+                    onChange={(e) => setSelectedContractId(e.target.value)}
+                    className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium"
+                  >
+                    {roleContracts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {activeContract ? (
+                <ContractRoomPanel
+                  contract={activeContract}
+                  viewerRole={
+                    activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
+                  }
+                  payments={finance?.payments || []}
+                  onRefresh={() => loadSummary(true)}
+                />
+              ) : (
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
+                  No active contracts yet. Order a service or accept a job proposal to launch your first escrow room.
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === 'analytics' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-zinc-900">
+                    {activeRoleMode === 'CLIENT'
+                      ? 'Client Hiring & Spend Analytics'
+                      : 'Freelancer Earnings & Growth Analytics'}
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Visual trends across monthly cashflow, milestone settlement distribution, conversion funnel, and top work categories.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadSummary(true)}
+                  className="rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] cursor-pointer"
+                >
+                  Refresh charts
+                </button>
+              </div>
+              <RoleAnalyticsPanel
+                analytics={analytics}
+                mode={activeRoleMode === 'CLIENT' ? 'CLIENT' : 'FREELANCER'}
+              />
+            </div>
+          )}
+
+          {section === 'wallet' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-zinc-900">
+                    Financial Centre, 10% Commission &amp; GST Invoices
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Real-time double-entry ledger balances, escrow holds, 10% platform commission receipts, and payout history.
+                  </p>
+                </div>
+                <Link
+                  href="/workspace/withdrawals"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00]"
+                >
+                  Manage Payout Accounts &amp; Withdrawals →
+                </Link>
+              </div>
+              <BillingAndInvoicesPanel
+                finance={finance}
+                mode="UNIFIED"
+                escrowHeldMinor={escrowHeldMinor}
+                error={financeError}
+                onRefresh={() => loadSummary(true)}
+              />
+            </div>
+          )}
+
+          {section === 'agency' && <AgencyWorkspaceView />}
+
+          {(section === 'portfolio' ||
+            section === 'tracker' ||
+            section === 'consultations' ||
+            section === 'reputation' ||
+            section === 'ai' ||
+            section === 'invitations' ||
+            section === 'notifications') && (
+            <PortfolioGrowthPanel
+              mode={section}
+              currentUserId={user?.id || ''}
+              currency={currency}
+              contracts={contracts}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Thumb-Zone Floating Glass Bottom Dock */}
+      <nav
+        aria-label="Mobile Freelance Navigation"
+        className="fixed bottom-3 inset-x-3 z-30 lg:hidden rounded-2xl border border-zinc-200/80 dark:border-white/15 bg-white/92 dark:bg-[#0D1426]/92 px-2 py-1.5 shadow-[0_12px_32px_-8px_rgba(2,6,23,0.35)] backdrop-blur-xl"
+      >
+        <div className="grid grid-cols-5 gap-1">
+          {[
+            { id: 'explore-services' as HubSection, label: 'Services', icon: ShoppingBag },
+            { id: 'find-jobs' as HubSection, label: 'Jobs', icon: Compass },
+            { id: 'contracts' as HubSection, label: 'Contracts', icon: Briefcase },
+            { id: 'service-orders' as HubSection, label: 'Orders', icon: Package },
+            { id: 'wallet' as HubSection, label: 'Wallet', icon: Wallet },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = section === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSection(tab.id)}
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#14A800] text-white shadow-xs'
+                    : 'text-zinc-600 dark:text-slate-400 hover:text-zinc-900 dark:hover:text-white'
+                }`}
               >
-                Refresh Analytics
-              </OrbitButton>
-            }
-          />
-          <RoleAnalyticsPanel
-            analytics={analytics}
-            mode={activeRoleMode === 'CLIENT' ? 'CLIENT' : 'FREELANCER'}
-          />
+                <Icon className="h-4 w-4" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
-
-      {section === 'wallet' && (
-        <div className="space-y-5">
-          <OrbitSectionHeader
-            eyebrow="Financial Ledger"
-            title="Escrow Balances, 10% Commission & GST Invoices"
-            description="Double-entry settlement records, sandbox/gateway holds, platform fee breakdowns, and payout tracking."
-            actions={
-              <Link
-                href="/workspace/withdrawals"
-                className="orbit-focus-ring inline-flex items-center gap-2 min-h-[40px] rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-[13px] font-medium text-white transition-colors"
-              >
-                Manage Bank Accounts &amp; Withdrawals →
-              </Link>
-            }
-          />
-          <BillingAndInvoicesPanel
-            finance={finance}
-            mode="UNIFIED"
-            escrowHeldMinor={escrowHeldMinor}
-            error={financeError}
-            onRefresh={() => loadSummary(true)}
-          />
-        </div>
-      )}
-
-      {section === 'agency' && <AgencyWorkspaceView embedded />}
-
-      {(section === 'portfolio' ||
-        section === 'tracker' ||
-        section === 'consultations' ||
-        section === 'reputation' ||
-        section === 'ai' ||
-        section === 'invitations' ||
-        section === 'notifications') && (
-        <PortfolioGrowthPanel
-          mode={section}
-          currentUserId={user?.id || ''}
-          currency={currency}
-          contracts={contracts}
-        />
-      )}
-    </OrbitWorkspaceShell>
+      </nav>
+    </div>
   );
 }
