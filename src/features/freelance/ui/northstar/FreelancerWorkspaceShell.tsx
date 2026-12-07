@@ -364,12 +364,12 @@ export function FreelancerWorkspaceShell({
       router.push(WORKSPACE_MODE_ROUTES[mode]);
     } catch {
       setPendingMode(null);
-      toast.error(
-        mode === 'AGENCY'
-          ? 'Create or join an Agency first under the Agency workspace.'
-          : 'Could not switch workspace mode.',
-      );
-      if (mode === 'AGENCY') router.push('/agency');
+      if (mode === 'AGENCY') {
+        toast.info('Create your first Agency organization to activate Agency mode.');
+        router.push('/agency');
+        return;
+      }
+      toast.error('Could not switch workspace mode.');
     }
   };
 
