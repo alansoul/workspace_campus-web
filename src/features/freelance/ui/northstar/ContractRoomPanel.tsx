@@ -448,7 +448,7 @@ export function ContractRoomPanel({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-6 shadow-2xs">
+    <div className="ns-studio-card rounded-3xl p-5 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">

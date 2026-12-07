@@ -177,7 +177,7 @@ export function BillingAndInvoicesPanel({
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{mode === 'CLIENT' ? 'Total Escrow Settled' : 'Gross Contract Value'}</span>
-            <ShieldCheck className="w-4 h-4 text-[#14A800]" />
+            <ShieldCheck className="w-4 h-4 text-[#0F9D68]" />
           </div>
           <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
             {formatMinorCurrency(grossSettled || escrowCaptured, currency)}
@@ -204,9 +204,9 @@ export function BillingAndInvoicesPanel({
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{mode === 'CLIENT' ? 'Net Released to Talent (90%)' : 'Available Wallet Balance'}</span>
-            <Wallet className="w-4 h-4 text-[#14A800]" />
+            <Wallet className="w-4 h-4 text-[#0F9D68]" />
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-[#14A800] tabular-nums">
+          <p className="mt-1.5 text-2xl font-bold text-[#0F9D68] tabular-nums">
             {formatMinorCurrency(
               mode === 'CLIENT' ? netSettled : availableMinor,
               currency,
@@ -251,7 +251,7 @@ export function BillingAndInvoicesPanel({
               <button
                 type="button"
                 onClick={() => void onRefresh()}
-                className="rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#14A800] cursor-pointer"
+                className="rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0F9D68] cursor-pointer"
               >
                 Sync ledger
               </button>
@@ -268,7 +268,7 @@ export function BillingAndInvoicesPanel({
             {mode !== 'CLIENT' && (
               <Link
                 href="/workspace/withdrawals"
-                className="inline-flex items-center gap-1 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0F9D68] hover:bg-[#0C8558] px-4 py-1.5 text-xs font-semibold text-white"
               >
                 Withdraw Balance <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
@@ -278,7 +278,7 @@ export function BillingAndInvoicesPanel({
 
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 flex">
           <div
-            className="h-full bg-[#14A800] transition-all"
+            className="h-full bg-[#0F9D68] transition-all"
             style={{ width: `${Math.max(0, 100 - feePercent)}%` }}
           />
           <div
@@ -288,7 +288,7 @@ export function BillingAndInvoicesPanel({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#14A800]" />
+            <span className="h-2 w-2 rounded-full bg-[#0F9D68]" />
             Specialist Net ({100 - feePercent}%):{' '}
             <strong className="text-slate-900 dark:text-white tabular-nums">
               {formatMinorCurrency(netSettled, currency)}
@@ -320,7 +320,7 @@ export function BillingAndInvoicesPanel({
               <button
                 type="button"
                 onClick={() => void onRefresh()}
-                className="rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#14A800] cursor-pointer"
+                className="rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0F9D68] cursor-pointer"
               >
                 Sync ledger
               </button>
@@ -356,7 +356,7 @@ export function BillingAndInvoicesPanel({
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-white">
-                        <FileText className="w-3.5 h-3.5 text-[#14A800]" />
+                        <FileText className="w-3.5 h-3.5 text-[#0F9D68]" />
                         {inv.invoiceNumber}
                       </span>
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -386,7 +386,7 @@ export function BillingAndInvoicesPanel({
                       </p>
                       <p className="text-[11px] text-slate-500 tabular-nums">
                         Fee ({(bps / 100).toFixed(0)}%): {formatMinorCurrency(fee, inv.currency)} · Net:{' '}
-                        <span className="font-semibold text-[#14A800]">
+                        <span className="font-semibold text-[#0F9D68]">
                           {formatMinorCurrency(net, inv.currency)}
                         </span>
                       </p>
@@ -394,7 +394,7 @@ export function BillingAndInvoicesPanel({
                     <button
                       type="button"
                       onClick={() => setSelectedInvoice(inv)}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#14A800] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#0F9D68] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                     >
                       View Invoice
                     </button>
@@ -463,7 +463,7 @@ export function BillingAndInvoicesPanel({
               {mode !== 'CLIENT' && availableMinor > 0 && (
                 <Link
                   href="/workspace/withdrawals"
-                  className="inline-flex items-center gap-1 font-semibold text-[#14A800] hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-[#0F9D68] hover:underline"
                 >
                   <ArrowDownRight className="w-3.5 h-3.5" />
                   Link payout account &amp; withdraw {formatMinorCurrency(availableMinor, currency)}
@@ -512,7 +512,7 @@ export function BillingAndInvoicesPanel({
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14A800]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F9D68]">
                   <Building2 className="w-4 h-4" /> Northstar Workspace GST Receipt
                 </div>
                 <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
@@ -575,7 +575,7 @@ export function BillingAndInvoicesPanel({
                   {formatMinorCurrency(selectedInvoice.taxMinor ?? 0, selectedInvoice.currency)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-2 text-sm font-bold text-[#14A800]">
+              <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-2 text-sm font-bold text-[#0F9D68]">
                 <span>Net Specialist Settlement</span>
                 <span className="tabular-nums">
                   {formatMinorCurrency(

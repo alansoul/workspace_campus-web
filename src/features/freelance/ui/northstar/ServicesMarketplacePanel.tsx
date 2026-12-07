@@ -384,7 +384,7 @@ export function ServicesMarketplacePanel({
 
         {loading ? (
           <div className="flex items-center justify-center py-14 text-sm text-zinc-500">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading orders...
+            <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F9D68]" /> Loading orders...
           </div>
         ) : orders.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center">
@@ -407,7 +407,7 @@ export function ServicesMarketplacePanel({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
+                        <span className="rounded-full bg-[#DCFCEB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E4A]">
                           {order.status.replace(/_/g, ' ')}
                         </span>
                         <span className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs font-medium text-zinc-600">
@@ -444,7 +444,7 @@ export function ServicesMarketplacePanel({
                           setReqDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
                         }
                         placeholder="Share project brief, brand colors, logos, or repository links..."
-                        className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-[#14A800]"
+                        className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-[#0F9D68]"
                       />
                       <button
                         type="button"
@@ -459,7 +459,7 @@ export function ServicesMarketplacePanel({
                             toast.error(getApiErrorMessage(err, 'Could not submit requirements.'));
                           }
                         }}
-                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                        className="rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
                       >
                         Submit Requirements & Start Timer
                       </button>
@@ -483,7 +483,7 @@ export function ServicesMarketplacePanel({
                             }))
                           }
                           placeholder="Summarize deliverables or paste Google Drive, Figma, GitHub, YouTube, or Dropbox links..."
-                          className="w-full rounded-xl border border-zinc-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-zinc-800 dark:text-slate-100 outline-none focus:border-[#14A800]"
+                          className="w-full rounded-xl border border-zinc-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-zinc-800 dark:text-slate-100 outline-none focus:border-[#0F9D68]"
                         />
                         <DeliverableAttachmentComposer
                           items={deliveryFiles[order.id] || []}
@@ -517,7 +517,7 @@ export function ServicesMarketplacePanel({
                                 setBusyActionId(null);
                               }
                             }}
-                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
+                            className="rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-60 cursor-pointer"
                           >
                             {busyActionId === order.id ? 'Delivering...' : 'Deliver Order'}
                           </button>
@@ -555,7 +555,7 @@ export function ServicesMarketplacePanel({
                                 setBusyActionId(null);
                               }
                             }}
-                            className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
+                            className="rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-60 cursor-pointer"
                           >
                             {busyActionId === order.id ? 'Processing...' : 'Approve Delivery'}
                           </button>
@@ -611,7 +611,7 @@ export function ServicesMarketplacePanel({
           <button
             type="button"
             onClick={() => setShowOfferForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F9D68] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Create Custom Offer
           </button>
@@ -661,8 +661,8 @@ export function ServicesMarketplacePanel({
                       onClick={() => setOfferRecipientId(contact.id)}
                       className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
                         selected
-                          ? 'bg-[#14A800] text-white'
-                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-[#14A800]'
+                          ? 'bg-[#0F9D68] text-white'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-[#0F9D68]'
                       }`}
                     >
                       {contact.fullName}
@@ -678,14 +678,14 @@ export function ServicesMarketplacePanel({
                 value={offerRecipientId}
                 onChange={(e) => setOfferRecipientId(e.target.value)}
                 placeholder="Client @username, email, name, or User ID"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
               />
               <input
                 required
                 value={offerTitle}
                 onChange={(e) => setOfferTitle(e.target.value)}
                 placeholder="Offer title (e.g. Custom Next.js Dashboard)"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
               />
               <input
                 required
@@ -693,7 +693,7 @@ export function ServicesMarketplacePanel({
                 value={offerPrice}
                 onChange={(e) => setOfferPrice(e.target.value)}
                 placeholder="Price (INR)"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
               />
               <input
                 required
@@ -701,7 +701,7 @@ export function ServicesMarketplacePanel({
                 value={offerDays}
                 onChange={(e) => setOfferDays(e.target.value)}
                 placeholder="Delivery days"
-                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
               />
             </div>
             <textarea
@@ -710,12 +710,12 @@ export function ServicesMarketplacePanel({
               value={offerDesc}
               onChange={(e) => setOfferDesc(e.target.value)}
               placeholder="Scope, deliverables, and revision policy..."
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
             />
             <button
               type="submit"
               disabled={busyActionId === 'create-offer'}
-              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
+              className="rounded-full bg-[#0F9D68] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-60 cursor-pointer"
             >
               {busyActionId === 'create-offer' ? 'Sending...' : 'Send Offer'}
             </button>
@@ -777,7 +777,7 @@ export function ServicesMarketplacePanel({
                             setBusyActionId(null);
                           }
                         }}
-                        className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-60 cursor-pointer"
+                        className="rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-60 cursor-pointer"
                       >
                         {busyActionId === offer.id ? 'Accepting...' : 'Accept & Open Contract'}
                       </button>
@@ -807,7 +807,7 @@ export function ServicesMarketplacePanel({
                     <button
                       type="button"
                       onClick={onOpenContracts}
-                      className="rounded-full border border-[#14A800]/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-emerald-100 cursor-pointer"
+                      className="rounded-full border border-[#0F9D68]/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-[#0F6E4A] hover:bg-emerald-100 cursor-pointer"
                     >
                       Open Contract Room →
                     </button>
@@ -828,10 +828,10 @@ export function ServicesMarketplacePanel({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
+          <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0F1D2E] dark:text-white">
             {mode === 'my-services' ? 'My Published Services' : 'Explore Services'}
           </h2>
-          <p className="text-sm text-zinc-500 dark:text-slate-400">
+          <p className="text-sm text-[#64748B] dark:text-slate-400">
             {mode === 'my-services'
               ? 'Productized services with Basic, Standard & Premium tiers clients can order immediately.'
               : 'Browse ready-to-buy student & specialist services with transparent 3-tier packages and escrow protection.'}
@@ -840,21 +840,21 @@ export function ServicesMarketplacePanel({
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#108A00] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" /> Create Service
         </button>
       </div>
 
-      {/* Adaptive Light × Obsidian Dark Search & Category Bar */}
-      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-4 space-y-3">
+      {/* Frosted Studio Search & Category Bar */}
+      <div className="ns-studio-card rounded-3xl p-4 space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-slate-500" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search services like React website, Figma UI, Python automation, logo design..."
-            className="w-full rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-slate-950/80 py-2.5 pl-10 pr-4 text-sm text-zinc-900 dark:text-slate-100 placeholder:text-zinc-400 dark:placeholder:text-slate-500 outline-none focus:border-[#14A800] focus:bg-white dark:focus:bg-slate-950"
+            className="w-full rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-950/80 py-2.5 pl-10 pr-4 text-sm text-[#0F1D2E] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-[#0F9D68] focus:bg-white dark:focus:bg-slate-950"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -868,8 +868,8 @@ export function ServicesMarketplacePanel({
               }}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 !showSavedOnly && category === cat
-                  ? 'bg-zinc-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-semibold'
-                  : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-600 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
+                  ? 'bg-[#0F1D2E] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] text-white font-semibold shadow-2xs'
+                  : 'border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900 text-[#475569] dark:text-slate-300 hover:border-[#0F9D68]/40 dark:hover:bg-slate-800'
               }`}
             >
               {cat}
@@ -880,8 +880,8 @@ export function ServicesMarketplacePanel({
             onClick={() => setShowSavedOnly((prev) => !prev)}
             className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               showSavedOnly
-                ? 'bg-[#14A800] text-white'
-                : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 text-zinc-700 dark:text-slate-300 hover:bg-zinc-50 dark:hover:bg-slate-800'
+                ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white'
+                : 'border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900 text-[#475569] dark:text-slate-300 hover:border-[#0F9D68]/40 dark:hover:bg-slate-800'
             }`}
           >
             <Bookmark className={`h-3 w-3 ${showSavedOnly ? 'fill-current' : ''}`} />
@@ -891,17 +891,17 @@ export function ServicesMarketplacePanel({
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-sm text-zinc-500 dark:text-slate-400">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#14A800]" /> Loading services...
+        <div className="flex items-center justify-center py-16 text-sm text-[#64748B] dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F9D68]" /> Loading services...
         </div>
       ) : (showSavedOnly ? services.filter((s) => savedIds.has(s.id)) : services).length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-white/15 bg-white dark:bg-[#111827] p-12 text-center space-y-3">
-          <Sparkles className="mx-auto h-8 w-8 text-[#14A800]" />
+        <div className="ns-studio-card rounded-3xl border-dashed p-12 text-center space-y-3">
+          <Sparkles className="mx-auto h-8 w-8 text-[#0F9D68]" />
           <div>
-            <p className="text-base font-semibold text-zinc-900 dark:text-white">
+            <p className="text-base font-semibold text-[#0F1D2E] dark:text-white">
               {showSavedOnly ? 'No saved services yet' : 'No services published in this category yet'}
             </p>
-            <p className="mt-1 text-sm text-zinc-500 dark:text-slate-400">
+            <p className="mt-1 text-sm text-[#64748B] dark:text-slate-400">
               {showSavedOnly
                 ? 'Click the bookmark icon on any service card to save it here.'
                 : 'Be the first specialist to publish a 3-tier service listing with instant package checkout.'}
@@ -911,7 +911,7 @@ export function ServicesMarketplacePanel({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+              className="rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-5 py-2 text-xs font-semibold text-white cursor-pointer shadow-xs"
             >
               Publish First Service
             </button>
@@ -934,8 +934,8 @@ export function ServicesMarketplacePanel({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#EDF8EB] to-zinc-100 dark:from-emerald-950/50 dark:to-slate-900 p-4 text-center">
-                    <span className="rounded-full bg-white dark:bg-slate-900/90 px-3 py-1 text-xs font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25 shadow-2xs">
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#DCFCEB] to-zinc-100 dark:from-emerald-950/50 dark:to-slate-900 p-4 text-center">
+                    <span className="rounded-full bg-white dark:bg-slate-900/90 px-3 py-1 text-xs font-semibold text-[#0F6E4A] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25 shadow-2xs">
                       {svc.category}
                     </span>
                     <p className="mt-2 line-clamp-2 text-xs font-medium text-zinc-600 dark:text-slate-300">
@@ -950,7 +950,7 @@ export function ServicesMarketplacePanel({
                   aria-pressed={savedIds.has(svc.id)}
                   className={`absolute right-3 top-3 rounded-full p-2 shadow-xs backdrop-blur-xs cursor-pointer transition-colors ${
                     savedIds.has(svc.id)
-                      ? 'bg-[#14A800] text-white'
+                      ? 'bg-[#0F9D68] text-white'
                       : 'bg-white/90 dark:bg-slate-900/90 text-zinc-600 dark:text-slate-300 hover:text-zinc-900 dark:hover:text-white'
                   }`}
                 >
@@ -994,7 +994,7 @@ export function ServicesMarketplacePanel({
 
                 <h3
                   onClick={() => handleOpenService(svc)}
-                  className="line-clamp-2 cursor-pointer text-[15px] font-semibold leading-snug text-zinc-900 dark:text-white group-hover:text-[#14A800] dark:group-hover:text-emerald-400"
+                  className="line-clamp-2 cursor-pointer text-[15px] font-semibold leading-snug text-zinc-900 dark:text-white group-hover:text-[#0F9D68] dark:group-hover:text-emerald-400"
                 >
                   {svc.title}
                 </h3>
@@ -1031,7 +1031,7 @@ export function ServicesMarketplacePanel({
                     <button
                       type="button"
                       onClick={() => handleOpenService(svc)}
-                      className="rounded-full bg-[#14A800] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                      className="rounded-full bg-[#0F9D68] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
                     >
                       Compare Tiers
                     </button>
@@ -1049,7 +1049,7 @@ export function ServicesMarketplacePanel({
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
+                <span className="rounded-full bg-[#DCFCEB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E4A]">
                   {activeService.category}
                 </span>
                 <h3 className="mt-2 text-xl font-semibold text-zinc-900">
@@ -1101,19 +1101,19 @@ export function ServicesMarketplacePanel({
                 </div>
                 <div className="flex flex-wrap gap-4 text-xs text-zinc-600">
                   <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-[#14A800]" /> {activePkg.deliveryDays} days delivery
+                    <Clock className="h-3.5 w-3.5 text-[#0F9D68]" /> {activePkg.deliveryDays} days delivery
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#14A800]" /> {activePkg.revisions} revisions
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#0F9D68]" /> {activePkg.revisions} revisions
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#14A800]" /> Escrow Protected
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#0F9D68]" /> Escrow Protected
                   </span>
                 </div>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
                   {activePkg.features.map((f, idx) => (
                     <li key={idx} className="flex items-center gap-1.5 text-xs text-zinc-700">
-                      <Check className="h-3.5 w-3.5 text-[#14A800]" /> {f}
+                      <Check className="h-3.5 w-3.5 text-[#0F9D68]" /> {f}
                     </li>
                   ))}
                 </ul>
@@ -1131,7 +1131,7 @@ export function ServicesMarketplacePanel({
                       <label
                         key={addon.id}
                         className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 ${
-                          checked ? 'border-[#14A800] bg-[#EDF8EB]/50' : 'border-zinc-200'
+                          checked ? 'border-[#0F9D68] bg-[#DCFCEB]/50' : 'border-zinc-200'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -1146,7 +1146,7 @@ export function ServicesMarketplacePanel({
                                 return next;
                               });
                             }}
-                            className="accent-[#14A800]"
+                            className="accent-[#0F9D68]"
                           />
                           <span className="text-xs font-medium text-zinc-800">{addon.title}</span>
                         </div>
@@ -1175,7 +1175,7 @@ export function ServicesMarketplacePanel({
                         setReqAnswers((prev) => ({ ...prev, [req.id]: e.target.value }))
                       }
                       placeholder="Enter your project details or link..."
-                      className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                      className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
                     />
                   </div>
                 ))}
@@ -1203,7 +1203,7 @@ export function ServicesMarketplacePanel({
                   type="button"
                   disabled={ordering || activeService.sellerId === currentUserId}
                   onClick={() => void handlePlaceOrder()}
-                  className="rounded-full bg-[#14A800] px-6 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
+                  className="rounded-full bg-[#0F9D68] px-6 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-50 cursor-pointer"
                 >
                   {ordering
                     ? 'Creating Escrow Order...'
@@ -1248,7 +1248,7 @@ export function ServicesMarketplacePanel({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g., I will edit a crisp YouTube video, design a UI kit, or build your Next.js app"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
               <div>
@@ -1256,7 +1256,7 @@ export function ServicesMarketplacePanel({
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 >
                   {SERVICE_CATEGORIES.filter((c) => c !== 'All').map((c) => (
                     <option key={c} value={c}>
@@ -1270,7 +1270,7 @@ export function ServicesMarketplacePanel({
                     value={customCategory}
                     onChange={(e) => setCustomCategory(e.target.value)}
                     placeholder="Type your exact work field (e.g., Podcast Editing, CAD Drafting, GST Filing)"
-                    className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                    className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
                   />
                 )}
               </div>
@@ -1280,7 +1280,7 @@ export function ServicesMarketplacePanel({
                   value={newSkills}
                   onChange={(e) => setNewSkills(e.target.value)}
                   placeholder="e.g., Figma, Premiere Pro, Excel, NestJS, Tutoring"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -1291,7 +1291,7 @@ export function ServicesMarketplacePanel({
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Explain what clients get, your process, and deliverables..."
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
 
@@ -1300,7 +1300,7 @@ export function ServicesMarketplacePanel({
                   value={newThumb}
                   onChange={(e) => setNewThumb(e.target.value)}
                   placeholder="Cover image URL (optional)"
-                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
                   <FileUp className="h-3.5 w-3.5" />
@@ -1324,7 +1324,7 @@ export function ServicesMarketplacePanel({
                   type="number"
                   value={basicPrice}
                   onChange={(e) => setBasicPrice(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
               <div>
@@ -1333,7 +1333,7 @@ export function ServicesMarketplacePanel({
                   type="number"
                   value={stdPrice}
                   onChange={(e) => setStdPrice(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
               <div>
@@ -1342,7 +1342,7 @@ export function ServicesMarketplacePanel({
                   type="number"
                   value={premPrice}
                   onChange={(e) => setPremPrice(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
                 />
               </div>
               <div>
@@ -1352,13 +1352,13 @@ export function ServicesMarketplacePanel({
                     value={addonTitle}
                     onChange={(e) => setAddonTitle(e.target.value)}
                     placeholder="Extra title"
-                    className="flex-1 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#14A800]"
+                    className="flex-1 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#0F9D68]"
                   />
                   <input
                     type="number"
                     value={addonPrice}
                     onChange={(e) => setAddonPrice(e.target.value)}
-                    className="w-20 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#14A800]"
+                    className="w-20 rounded-xl border border-zinc-200 px-2.5 py-2 text-xs outline-none focus:border-[#0F9D68]"
                   />
                 </div>
               </div>
@@ -1369,7 +1369,7 @@ export function ServicesMarketplacePanel({
                 <input
                   value={reqQuestion}
                   onChange={(e) => setReqQuestion(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
                 />
               </div>
             </div>
@@ -1385,7 +1385,7 @@ export function ServicesMarketplacePanel({
               <button
                 type="submit"
                 disabled={creating}
-                className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
+                className="rounded-full bg-[#0F9D68] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-50 cursor-pointer"
               >
                 {creating ? 'Publishing...' : 'Publish Service'}
               </button>
