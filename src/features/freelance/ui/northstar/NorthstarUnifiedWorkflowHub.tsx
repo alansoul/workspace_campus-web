@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
-import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import {
   northstarService,
   getApiErrorMessage,
@@ -50,6 +49,12 @@ import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
 import { RoleAnalyticsPanel } from './RoleInsightsPanels';
 import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import {
+  PastelActiveModeCard,
+  PastelDesktopIconRail,
+  PastelEditorialHero,
+  PastelKpiCard,
+} from './PastelStudioPrimitives';
 
 type HubSection =
   | 'overview'
@@ -274,247 +279,334 @@ export function NorthstarUnifiedWorkflowHub() {
     0,
   );
 
+  const isAdminCapable = Boolean(
+    user?.capabilities?.isAdminCapable ||
+      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(user?.role || ''),
+  );
+
+  const railItems = [
+    {
+      id: 'overview',
+      label: 'Overview',
+      icon: LayoutDashboard,
+      active: section === 'overview',
+      onClick: () => setSection('overview'),
+    },
+    {
+      id: 'explore-services',
+      label: 'Explore Services',
+      icon: ShoppingBag,
+      active: section === 'explore-services' || section === 'my-services',
+      onClick: () => setSection('explore-services'),
+    },
+    {
+      id: 'find-jobs',
+      label: 'Find Jobs',
+      icon: Compass,
+      active: section === 'find-jobs',
+      onClick: () => setSection('find-jobs'),
+    },
+    {
+      id: 'hire-talent',
+      label: 'Hire Talent',
+      icon: Users,
+      active: section === 'hire-talent',
+      onClick: () => setSection('hire-talent'),
+    },
+    {
+      id: 'contracts',
+      label: 'Contracts',
+      icon: Briefcase,
+      active: section === 'contracts',
+      onClick: () => setSection('contracts'),
+    },
+    {
+      id: 'messages',
+      label: 'Messages',
+      icon: MessageSquare,
+      href: '/chat',
+    },
+    {
+      id: 'wallet',
+      label: 'Financial Centre',
+      icon: Wallet,
+      active: section === 'wallet',
+      onClick: () => setSection('wallet'),
+    },
+  ];
+
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F6F7FA] dark:bg-[#090E1A] text-zinc-900 dark:text-slate-100 transition-colors">
-      {/* Crisp Adaptive Light × Obsidian Dark Top Utility Header */}
-      <div className="border-b border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0E1526]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <CircleAvatar
-              src={user?.avatarUrl}
-              name={user?.fullName || user?.name || 'Member'}
-              sizeClass="h-9 w-9 text-xs"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
-                  Northstar Workflow
-                </h1>
-                <span className="rounded-full bg-[#EDF8EB] dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00] dark:text-emerald-300 border border-transparent dark:border-emerald-500/25">
-                  Jobs + Services
-                </span>
-              </div>
-              <p className="text-xs text-zinc-500 dark:text-slate-400">
-                Unified campus & global freelance marketplace
-              </p>
-            </div>
-          </div>
+    <div className="ns-studio-backdrop min-h-[calc(100vh-56px)] text-[#0F1D2E] dark:text-slate-100 transition-colors">
+      <div className="flex min-h-[calc(100vh-56px)]">
+        <PastelDesktopIconRail items={railItems} />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Campus vs Global Scope Pill */}
-            <div className="inline-flex rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-slate-900 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setScope('GLOBAL')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
-                  scope === 'GLOBAL'
-                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
-                    : 'text-zinc-500 dark:text-slate-400'
-                }`}
-              >
-                <Globe2 className="h-3.5 w-3.5" /> Global
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('CAMPUS_ONLY')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
-                  scope === 'CAMPUS_ONLY'
-                    ? 'bg-white dark:bg-slate-800 text-zinc-900 dark:text-white shadow-2xs'
-                    : 'text-zinc-500 dark:text-slate-400'
-                }`}
-              >
-                <GraduationCap className="h-3.5 w-3.5" /> My Campus
-              </button>
-            </div>
+        <div className="min-w-0 flex-1">
+          <div className="mx-auto max-w-[1440px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-12">
+            {/* Editorial Display Header (Image #1 Blueprint) */}
+            <PastelEditorialHero
+              title="Northstar Workflow"
+              badge="Jobs + Services"
+              subtitle="Unified campus & global freelance marketplace"
+              actions={
+                <>
+                  {/* Campus vs Global Scope Pill */}
+                  <div className="inline-flex rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 p-0.5 text-xs shadow-2xs backdrop-blur-sm">
+                    <button
+                      type="button"
+                      onClick={() => setScope('GLOBAL')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                        scope === 'GLOBAL'
+                          ? 'bg-[#0F1D2E] text-white dark:bg-white dark:text-[#0F1D2E] shadow-2xs'
+                          : 'text-[#55637A] dark:text-slate-400 hover:text-[#0F1D2E] dark:hover:text-white'
+                      }`}
+                    >
+                      <Globe2 className="h-3.5 w-3.5" /> Global
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScope('CAMPUS_ONLY')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition ${
+                        scope === 'CAMPUS_ONLY'
+                          ? 'bg-[#0F1D2E] text-white dark:bg-white dark:text-[#0F1D2E] shadow-2xs'
+                          : 'text-[#55637A] dark:text-slate-400 hover:text-[#0F1D2E] dark:hover:text-white'
+                      }`}
+                    >
+                      <GraduationCap className="h-3.5 w-3.5" /> My Campus
+                    </button>
+                  </div>
 
-            {/* Multi-Currency Switcher */}
-            <select
-              aria-label="Display currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
-              className="rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 outline-none focus:border-[#14A800]"
-            >
-              <option value="INR">INR (₹)</option>
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR (€)</option>
-            </select>
-
-            <WorkspaceModeSwitcher
-              activeMode={activeRoleMode}
-              onSwitch={handleHubModeSwitch}
-            />
-
-            <Link
-              href="/chat"
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-slate-200 hover:bg-zinc-50 dark:hover:bg-slate-800"
-            >
-              <MessageSquare className="h-3.5 w-3.5 text-[#14A800] dark:text-emerald-400" /> Messages
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Responsive Grid: Crisp Left Navigation + Adaptive Content Stage */}
-      <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-start gap-6 px-4 pt-5 pb-28 sm:px-6 lg:py-6">
-        {/* Mobile Horizontal Pill Bar */}
-        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 lg:hidden">
-          {navGroups.flatMap((g) => g.items).map((item) => {
-            const Icon = item.icon;
-            const active = section === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSection(item.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
-                  active
-                    ? 'bg-[#14A800] text-white shadow-sm shadow-emerald-600/20'
-                    : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] text-zinc-700 dark:text-slate-300'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Desktop Left Navigation Rail */}
-        <aside className="hidden lg:block w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
-          {navGroups.map((group) => (
-            <div key={group.label} className="space-y-1">
-              <p className="px-3 text-[11px] font-semibold text-zinc-400 dark:text-slate-500 uppercase tracking-wider">
-                {group.label}
-              </p>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
-                      active
-                        ? 'bg-[#EDF8EB] dark:bg-emerald-500/15 font-semibold text-[#0F6E00] dark:text-emerald-300'
-                        : 'text-zinc-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#111827] hover:text-zinc-900 dark:hover:text-white'
-                    }`}
+                  {/* Multi-Currency Switcher */}
+                  <select
+                    aria-label="Display currency"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 outline-none focus:border-[#0F9D68] shadow-2xs"
                   >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.badge && (
-                      <span className="rounded-full bg-[#14A800] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        {item.badge}
+                    <option value="INR">INR (₹)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                  </select>
+
+                  <Link
+                    href="/workspace"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 transition shadow-2xs"
+                  >
+                    Freelancer Ledger
+                  </Link>
+
+                  <Link
+                    href="/client/dashboard"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 transition shadow-2xs"
+                  >
+                    Client Console
+                  </Link>
+
+                  <Link
+                    href="/chat"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-[#0F9D68] dark:text-emerald-400" /> Messages
+                  </Link>
+                </>
+              }
+            />
+
+            {/* Main Responsive Grid: Frosted Active Mode + Emerald Nav Sidebar + Studio Content */}
+            <div className="mt-6 flex flex-col lg:flex-row items-start gap-6">
+              {/* Mobile Mode Switcher + Horizontal Section Pills */}
+              <div className="w-full space-y-2.5 lg:hidden">
+                <WorkspaceModeSwitcher
+                  activeMode={activeRoleMode}
+                  isAdminCapable={isAdminCapable}
+                  isAgencyCapable
+                  onSwitch={handleHubModeSwitch}
+                />
+                <div className="flex w-full gap-1.5 overflow-x-auto pb-1">
+                  {navGroups.flatMap((g) => g.items).map((item) => {
+                    const Icon = item.icon;
+                    const active = section === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSection(item.id)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white shadow-sm shadow-emerald-600/20'
+                            : 'border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-[#111827] text-[#334155] dark:text-slate-300'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Desktop Left Navigation Sidebar */}
+              <aside className="hidden lg:block w-60 shrink-0 space-y-5 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+                <PastelActiveModeCard
+                  activeMode={activeRoleMode}
+                  isAdminCapable={isAdminCapable}
+                  isAgencyCapable
+                  onSwitch={handleHubModeSwitch}
+                />
+
+                {navGroups.map((group) => (
+                  <div key={group.label} className="space-y-1">
+                    <p className="px-3 text-[11px] font-semibold text-[#8A94A6] dark:text-slate-500 uppercase tracking-wider">
+                      {group.label}
+                    </p>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = section === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setSection(item.id)}
+                          className={`flex w-full items-center justify-between rounded-full px-3.5 py-2 text-left text-[13px] font-medium transition cursor-pointer ${
+                            active
+                              ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] font-semibold text-white shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
+                              : 'text-[#475569] dark:text-slate-300 hover:bg-white/75 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 truncate">
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {item.badge && (
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                active
+                                  ? 'bg-white/25 text-white'
+                                  : 'bg-[#0F9D68] text-white'
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+
+                {/* Dedicated Role Hub Links */}
+                <div className="ns-studio-card rounded-2xl p-3.5 space-y-2.5">
+                  <p className="text-xs font-semibold text-[#0F1D2E] dark:text-slate-100">
+                    Dedicated Role Views
+                  </p>
+                  <div className="flex flex-col gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => router.push('/client/dashboard')}
+                      className="rounded-xl border border-[#DDE5F0] dark:border-white/10 bg-white/70 dark:bg-slate-900/60 px-3 py-2 text-left hover:border-[#0F9D68]/60 hover:bg-[#DCFCEB]/35 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+                    >
+                      <span className="block font-semibold text-[#0F1D2E] dark:text-slate-100">
+                        Client Hiring Console →
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                      <span className="mt-0.5 block text-[11px] text-[#64748B] dark:text-slate-400">
+                        4-step job wizard, applicants &amp; company billing
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/workspace')}
+                      className="rounded-xl border border-[#DDE5F0] dark:border-white/10 bg-white/70 dark:bg-slate-900/60 px-3 py-2 text-left hover:border-[#0F9D68]/60 hover:bg-[#DCFCEB]/35 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+                    >
+                      <span className="block font-semibold text-[#0F1D2E] dark:text-slate-100">
+                        Freelancer Proposals &amp; Ledger →
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[#64748B] dark:text-slate-400">
+                        Payout bank/UPI setup, withdrawals &amp; proposals
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </aside>
 
-          {/* Quick Role Hub Links */}
-          <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111827] p-3.5 space-y-2.5">
-            <p className="text-xs font-semibold text-zinc-800 dark:text-slate-100">Dedicated Role Views</p>
-            <div className="flex flex-col gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => router.push('/client')}
-                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
-              >
-                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
-                  Client Hiring Console →
-                </span>
-                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
-                  4-step job wizard, applicants & company billing
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push('/workspace')}
-                className="rounded-xl border border-zinc-200 dark:border-white/10 px-3 py-2 text-left hover:border-[#14A800] hover:bg-[#EDF8EB]/50 dark:hover:bg-emerald-500/10 transition cursor-pointer"
-              >
-                <span className="block font-semibold text-zinc-800 dark:text-slate-100">
-                  Freelancer Proposals & Ledger →
-                </span>
-                <span className="mt-0.5 block text-[11px] text-zinc-500 dark:text-slate-400">
-                  Payout bank/UPI setup, withdrawals & proposals
-                </span>
-              </button>
-            </div>
-          </div>
-        </aside>
+              {/* Primary Pastel Studio Content Stage */}
+              <main className="min-w-0 flex-1 space-y-6">
+                {section === 'overview' && (
+                  <div className="space-y-6">
+                    {/* 4 Pastel Gradient KPI Cards Row (Image #1 Layout) */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                      <PastelKpiCard
+                        tone="mint"
+                        label="Active Contracts"
+                        value={roleContracts.length}
+                        sublabel="Escrow rooms live"
+                        icon={Briefcase}
+                        onClick={() => setSection('contracts')}
+                      />
+                      <PastelKpiCard
+                        tone="sky"
+                        label="Available Wallet"
+                        value={formatDisplayMoney(
+                          finance?.balances?.availableBalanceMinor || 0,
+                          currency,
+                        )}
+                        sublabel="Ready for payout"
+                        icon={Wallet}
+                        onClick={() => setSection('wallet')}
+                      />
+                      <PastelKpiCard
+                        tone="periwinkle"
+                        label="Escrow Held"
+                        value={formatDisplayMoney(escrowHeldMinor, currency)}
+                        sublabel="Protected milestone funds"
+                        icon={Handshake}
+                        onClick={() => setSection('contracts')}
+                      />
+                      <PastelKpiCard
+                        tone="lavender"
+                        label="Unread Alerts"
+                        value={unreadAlerts}
+                        sublabel="Invites & updates"
+                        icon={Bell}
+                        onClick={() => setSection('notifications')}
+                      />
+                    </div>
 
-        {/* Primary White-Theme Stage */}
-        <main className="min-w-0 flex-1 space-y-6">
-          {section === 'overview' && (
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-6 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">
-                    Welcome back, {user?.fullName || user?.name || 'Builder'}
-                  </h2>
-                  <p className="mt-1 text-sm text-zinc-500">
-                    Win projects via job proposals OR publish Fiverr-style service packages — all backed by unified escrow.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSection('explore-services')}
-                    className="rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
-                  >
-                    Explore Services
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSection('find-jobs')}
-                    className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
-                  >
-                    Browse Jobs
-                  </button>
-                </div>
-              </div>
+                    <div className="ns-studio-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <h2 className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#0F1D2E] dark:text-white">
+                          Welcome back, {user?.fullName || user?.name || 'Builder'}
+                        </h2>
+                        <p className="mt-1 text-sm text-[#64748B] dark:text-slate-400">
+                          Win projects via job proposals OR publish Fiverr-style service packages — all backed by unified escrow.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSection('explore-services')}
+                          className="rounded-full bg-[#0F1D2E] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-5 py-2 text-xs font-semibold text-white hover:bg-[#192D45] transition cursor-pointer shadow-xs"
+                        >
+                          Explore Services
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSection('find-jobs')}
+                          className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900 px-5 py-2 text-xs font-semibold text-[#0F1D2E] dark:text-slate-200 hover:border-[#0F9D68]/50 transition cursor-pointer"
+                        >
+                          Browse Jobs
+                        </button>
+                      </div>
+                    </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <p className="text-xs text-zinc-500">Active Contracts</p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {roleContracts.length}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <p className="text-xs text-zinc-500">Available Wallet</p>
-                  <p className="mt-1 text-2xl font-bold text-[#14A800] tabular-nums">
-                    {formatDisplayMoney(finance?.balances?.availableBalanceMinor || 0, currency)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <p className="text-xs text-zinc-500">Escrow Held</p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {formatDisplayMoney(escrowHeldMinor, currency)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <p className="text-xs text-zinc-500">Unread Alerts</p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-                    {unreadAlerts}
-                  </p>
-                </div>
-              </div>
-
-              <ServicesMarketplacePanel
-                mode="explore"
-                currentUserId={user?.id || ''}
-                currency={currency}
-                scope={scope}
-                universityId={user?.universityId}
-                onRefreshCounts={() => loadSummary(true)}
-              />
-            </div>
-          )}
+                    <ServicesMarketplacePanel
+                      mode="explore"
+                      currentUserId={user?.id || ''}
+                      currency={currency}
+                      scope={scope}
+                      universityId={user?.universityId}
+                      onRefreshCounts={() => loadSummary(true)}
+                    />
+                  </div>
+                )}
 
           {(section === 'explore-services' ||
             section === 'my-services' ||
@@ -547,122 +639,125 @@ export function NorthstarUnifiedWorkflowHub() {
             <PublicMarketplaceView initialTab="talent" isAuthenticated />
           )}
 
-          {section === 'contracts' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xl font-semibold text-zinc-900">
-                  Active Escrow Contracts ({roleContracts.length})
-                </h2>
-                {roleContracts.length > 1 && (
-                  <select
-                    value={activeContract?.id || ''}
-                    onChange={(e) => setSelectedContractId(e.target.value)}
-                    className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium"
-                  >
-                    {roleContracts.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
+                {section === 'contracts' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
+                        Active Escrow Contracts ({roleContracts.length})
+                      </h2>
+                      {roleContracts.length > 1 && (
+                        <select
+                          value={activeContract?.id || ''}
+                          onChange={(e) => setSelectedContractId(e.target.value)}
+                          className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/90 dark:bg-slate-900 px-4 py-1.5 text-xs font-medium text-[#0F1D2E] dark:text-slate-200"
+                        >
+                          {roleContracts.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.title}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {activeContract ? (
+                      <ContractRoomPanel
+                        contract={activeContract}
+                        viewerRole={
+                          activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
+                        }
+                        payments={finance?.payments || []}
+                        onRefresh={() => loadSummary(true)}
+                      />
+                    ) : (
+                      <div className="ns-studio-card rounded-3xl border-dashed p-10 text-center text-sm text-[#64748B] dark:text-slate-400">
+                        No active contracts yet. Order a service or accept a job proposal to launch your first escrow room.
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
-              {activeContract ? (
-                <ContractRoomPanel
-                  contract={activeContract}
-                  viewerRole={
-                    activeContract.client?.id === user?.id ? 'CLIENT' : 'FREELANCER'
-                  }
-                  payments={finance?.payments || []}
-                  onRefresh={() => loadSummary(true)}
-                />
-              ) : (
-                <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-                  No active contracts yet. Order a service or accept a job proposal to launch your first escrow room.
-                </div>
-              )}
+
+                {section === 'analytics' && (
+                  <div className="space-y-4">
+                    <div className="ns-studio-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
+                          {activeRoleMode === 'CLIENT'
+                            ? 'Client Hiring & Spend Analytics'
+                            : 'Freelancer Earnings & Growth Analytics'}
+                        </h2>
+                        <p className="text-xs text-[#64748B] dark:text-slate-400">
+                          Visual trends across monthly cashflow, milestone settlement distribution, conversion funnel, and top work categories.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void loadSummary(true)}
+                        className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68] cursor-pointer"
+                      >
+                        Refresh charts
+                      </button>
+                    </div>
+                    <RoleAnalyticsPanel
+                      analytics={analytics}
+                      mode={activeRoleMode === 'CLIENT' ? 'CLIENT' : 'FREELANCER'}
+                    />
+                  </div>
+                )}
+
+                {section === 'wallet' && (
+                  <div className="space-y-4">
+                    <div className="ns-studio-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
+                          Financial Centre, 10% Commission &amp; GST Invoices
+                        </h2>
+                        <p className="text-xs text-[#64748B] dark:text-slate-400">
+                          Real-time double-entry ledger balances, escrow holds, 10% platform commission receipts, and payout history.
+                        </p>
+                      </div>
+                      <Link
+                        href="/workspace/withdrawals"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1D2E] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-5 py-2 text-xs font-semibold text-white hover:bg-[#192D45] transition shadow-xs"
+                      >
+                        Manage Payout Accounts &amp; Withdrawals →
+                      </Link>
+                    </div>
+                    <BillingAndInvoicesPanel
+                      finance={finance}
+                      mode="UNIFIED"
+                      escrowHeldMinor={escrowHeldMinor}
+                      error={financeError}
+                      onRefresh={() => loadSummary(true)}
+                    />
+                  </div>
+                )}
+
+                {section === 'agency' && <AgencyWorkspaceView />}
+
+                {(section === 'portfolio' ||
+                  section === 'tracker' ||
+                  section === 'consultations' ||
+                  section === 'reputation' ||
+                  section === 'ai' ||
+                  section === 'invitations' ||
+                  section === 'notifications') && (
+                  <PortfolioGrowthPanel
+                    mode={section}
+                    currentUserId={user?.id || ''}
+                    currency={currency}
+                    contracts={contracts}
+                  />
+                )}
+              </main>
             </div>
-          )}
-
-          {section === 'analytics' && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-zinc-900">
-                    {activeRoleMode === 'CLIENT'
-                      ? 'Client Hiring & Spend Analytics'
-                      : 'Freelancer Earnings & Growth Analytics'}
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Visual trends across monthly cashflow, milestone settlement distribution, conversion funnel, and top work categories.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void loadSummary(true)}
-                  className="rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] cursor-pointer"
-                >
-                  Refresh charts
-                </button>
-              </div>
-              <RoleAnalyticsPanel
-                analytics={analytics}
-                mode={activeRoleMode === 'CLIENT' ? 'CLIENT' : 'FREELANCER'}
-              />
-            </div>
-          )}
-
-          {section === 'wallet' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-semibold text-zinc-900">
-                    Financial Centre, 10% Commission &amp; GST Invoices
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Real-time double-entry ledger balances, escrow holds, 10% platform commission receipts, and payout history.
-                  </p>
-                </div>
-                <Link
-                  href="/workspace/withdrawals"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00]"
-                >
-                  Manage Payout Accounts &amp; Withdrawals →
-                </Link>
-              </div>
-              <BillingAndInvoicesPanel
-                finance={finance}
-                mode="UNIFIED"
-                escrowHeldMinor={escrowHeldMinor}
-                error={financeError}
-                onRefresh={() => loadSummary(true)}
-              />
-            </div>
-          )}
-
-          {section === 'agency' && <AgencyWorkspaceView />}
-
-          {(section === 'portfolio' ||
-            section === 'tracker' ||
-            section === 'consultations' ||
-            section === 'reputation' ||
-            section === 'ai' ||
-            section === 'invitations' ||
-            section === 'notifications') && (
-            <PortfolioGrowthPanel
-              mode={section}
-              currentUserId={user?.id || ''}
-              currency={currency}
-              contracts={contracts}
-            />
-          )}
-        </main>
+          </div>
+        </div>
       </div>
 
       {/* Mobile Thumb-Zone Floating Glass Bottom Dock */}
       <nav
         aria-label="Mobile Freelance Navigation"
-        className="fixed bottom-3 inset-x-3 z-30 lg:hidden rounded-2xl border border-zinc-200/80 dark:border-white/15 bg-white/92 dark:bg-[#0D1426]/92 px-2 py-1.5 shadow-[0_12px_32px_-8px_rgba(2,6,23,0.35)] backdrop-blur-xl"
+        className="fixed bottom-3 inset-x-3 z-30 lg:hidden rounded-2xl border border-[#DDE5F0] dark:border-white/15 bg-white/92 dark:bg-[#0D1426]/92 px-2 py-1.5 shadow-[0_12px_32px_-8px_rgba(2,6,23,0.35)] backdrop-blur-xl"
       >
         <div className="grid grid-cols-5 gap-1">
           {[
@@ -681,8 +776,8 @@ export function NorthstarUnifiedWorkflowHub() {
                 onClick={() => setSection(tab.id)}
                 className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition cursor-pointer ${
                   active
-                    ? 'bg-[#14A800] text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-slate-400 hover:text-zinc-900 dark:hover:text-white'
+                    ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white shadow-xs'
+                    : 'text-[#55637A] dark:text-slate-400 hover:text-[#0F1D2E] dark:hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4" />

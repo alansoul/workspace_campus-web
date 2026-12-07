@@ -279,7 +279,7 @@ export function RoleAnalyticsPanel({
     const counts = ms ?? { funded: 0, submitted: 0, settled: 0, pending: 0 };
     const total = Math.max(1, counts.funded + counts.submitted + counts.settled + counts.pending);
     const items = [
-      { label: 'Settled', value: counts.settled, color: '#14A800' },
+      { label: 'Settled', value: counts.settled, color: '#0F9D68' },
       { label: 'In Review', value: counts.submitted, color: '#F59E0B' },
       { label: 'Escrow Funded', value: counts.funded, color: '#0284C7' },
       { label: 'Planned', value: counts.pending, color: '#94A3B8' },
@@ -389,20 +389,20 @@ export function RoleAnalyticsPanel({
     );
     const funnelMax = Math.max(1, c?.proposalsReceived ?? 0, c?.jobsPosted ?? 0);
     const funnelRows = [
-      { label: 'Jobs Published', value: c?.jobsPosted ?? 0, color: '#14A800' },
+      { label: 'Jobs Published', value: c?.jobsPosted ?? 0, color: '#0F9D68' },
       { label: 'Proposals Received', value: c?.proposalsReceived ?? 0, color: '#16A34A' },
       { label: 'Shortlisted', value: c?.shortlistedApplicants ?? 0, color: '#0284C7' },
-      { label: 'Hired Contracts', value: c?.hiredContractsCount ?? 0, color: '#0F6E00' },
+      { label: 'Hired Contracts', value: c?.hiredContractsCount ?? 0, color: '#0F6E4A' },
     ];
     return (
       <div className="space-y-4">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#14A800]" />
+              <BarChart3 className="w-4 h-4 text-[#0F9D68]" />
               Client Hiring Funnel &amp; Escrow Spend Analytics
             </h2>
-            <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
+            <span className="rounded-full bg-[#DCFCEB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E4A]">
               {c?.conversionRatePct ?? 0}% hire rate
             </span>
           </div>
@@ -422,7 +422,7 @@ export function RoleAnalyticsPanel({
             </div>
             <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
               <p className="text-[11px] text-zinc-500">Total Escrow Released</p>
-              <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
+              <p className="text-lg font-semibold tabular-nums text-[#0F9D68] mt-0.5">
                 {formatMinorCurrency(c?.totalSpentMinor ?? 0)}
               </p>
             </div>
@@ -476,7 +476,7 @@ export function RoleAnalyticsPanel({
                       </div>
                       <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#14A800]"
+                          className="h-full rounded-full bg-[#0F9D68]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -495,9 +495,9 @@ export function RoleAnalyticsPanel({
   const loggedHours = ((f?.loggedMinutes ?? 0) / 60).toFixed(1);
   const fFunnelMax = Math.max(1, f?.proposalsSent ?? 0);
   const fFunnel = [
-    { label: 'Proposals Sent', value: f?.proposalsSent ?? 0, color: '#14A800' },
+    { label: 'Proposals Sent', value: f?.proposalsSent ?? 0, color: '#0F9D68' },
     { label: 'Shortlisted', value: f?.shortlistedProposals ?? 0, color: '#0284C7' },
-    { label: 'Won / Contracts', value: f?.acceptedProposals ?? 0, color: '#0F6E00' },
+    { label: 'Won / Contracts', value: f?.acceptedProposals ?? 0, color: '#0F6E4A' },
     { label: 'Completed Contracts', value: f?.completedContracts ?? 0, color: '#16A34A' },
   ];
 
@@ -505,10 +505,10 @@ export function RoleAnalyticsPanel({
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[#14A800]" />
+          <TrendingUp className="w-4 h-4 text-[#0F9D68]" />
           Specialist Performance &amp; Earnings Analytics
         </h2>
-        <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
+        <span className="rounded-full bg-[#DCFCEB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E4A]">
           {f?.winRatePct ?? 0}% proposal win rate
         </span>
       </div>
@@ -522,7 +522,7 @@ export function RoleAnalyticsPanel({
         </div>
         <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
           <p className="text-[11px] text-zinc-500">Verified Lifetime Earned</p>
-          <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
+          <p className="text-lg font-semibold tabular-nums text-[#0F9D68] mt-0.5">
             {formatMinorCurrency(f?.totalEarnedMinor ?? 0)}
           </p>
         </div>

@@ -14,6 +14,13 @@ import {
 } from '../../src/features/freelance/ui/northstar/RoleInsightsPanels';
 import { BillingAndInvoicesPanel } from '../../src/features/freelance/ui/northstar/BillingAndInvoicesPanel';
 import { DeliverableMediaGallery } from '../../src/features/freelance/ui/northstar/DeliverableMediaGallery';
+import {
+  PastelActiveModeCard,
+  PastelDesktopIconRail,
+  PastelEditorialHero,
+  PastelKpiCard,
+} from '../../src/features/freelance/ui/northstar/PastelStudioPrimitives';
+import { Briefcase, Wallet } from 'lucide-react';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../src/proxy';
 import * as apiModule from '../../src/lib/api';
@@ -576,7 +583,8 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       name: /Unsave NestJS \+ PostgreSQL Microservices API/i,
     });
     expect(savedBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(savedBtn.className).toContain('bg-[#EDF8EB]');
+    expect(savedBtn.className).toContain('bg-[#DCFCEB]');
+    expect(savedBtn.className).toContain('text-[#0F6E4A]');
 
     expect(await screen.findByText(/Proposal sent/i)).toBeInTheDocument();
   });
@@ -676,5 +684,62 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText('brand-guide.pdf')).toBeInTheDocument();
     expect(screen.getByText('exports/')).toBeInTheDocument();
     expect(screen.getByText('exports/9x16/reel-9x16.mp4')).toBeInTheDocument();
+  });
+
+  it('renders Pastel Studio primitives: editorial hero, 4 pastel KPIs, icon rail, and active mode grid', () => {
+    const onSwitch = vi.fn();
+    const onRailClick = vi.fn();
+
+    render(
+      <div>
+        <PastelDesktopIconRail
+          items={[
+            {
+              id: 'overview',
+              label: 'Client Overview',
+              icon: Briefcase,
+              active: true,
+              onClick: onRailClick,
+            },
+            {
+              id: 'wallet',
+              label: 'Wallet',
+              icon: Wallet,
+              href: '/workspace/withdrawals',
+            },
+          ]}
+        />
+        <PastelEditorialHero
+          title="Client Hiring Console"
+          badge="Jobs & Escrow"
+          subtitle="Publish project briefs, shortlist applicants, and manage milestones & invoices."
+        />
+        <PastelActiveModeCard
+          activeMode="CLIENT"
+          isAdminCapable
+          onSwitch={onSwitch}
+        />
+        <PastelKpiCard
+          tone="mint"
+          label="Published jobs"
+          value={3}
+          sublabel="2 active"
+          icon={Briefcase}
+          href="/client/jobs"
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Client Hiring Console' })).toBeInTheDocument();
+    expect(screen.getByText('Jobs & Escrow')).toBeInTheDocument();
+    expect(screen.getByText('Active mode')).toBeInTheDocument();
+    expect(screen.getByText('Published jobs')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Client Overview/i }));
+    expect(onRailClick).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Freelancer/i }));
+    expect(onSwitch).toHaveBeenCalledWith('FREELANCER');
   });
 });

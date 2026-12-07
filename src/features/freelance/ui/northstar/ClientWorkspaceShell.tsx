@@ -46,6 +46,12 @@ import {
 import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { CLIENT_INDUSTRIES, UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
+import {
+  PastelActiveModeCard,
+  PastelDesktopIconRail,
+  PastelEditorialHero,
+  PastelKpiCard,
+} from './PastelStudioPrimitives';
 
 const CLIENT_CACHE_TTL_MS = 30_000;
 const clientShellCache = new Map<
@@ -368,114 +374,437 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     }
   };
 
-  return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
-      <div className="border-b border-zinc-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+  const railItems = [
+    {
+      id: 'dashboard',
+      label: 'Client Overview',
+      icon: Briefcase,
+      active: section === 'dashboard',
+      href: '/client/dashboard',
+    },
+    {
+      id: 'post-job',
+      label: 'Post a Project',
+      icon: PlusCircle,
+      active: section === 'post-job',
+      href: '/client/post-job',
+    },
+    {
+      id: 'jobs',
+      label: 'My Job Posts',
+      icon: FileText,
+      active: section === 'jobs',
+      href: '/client/jobs',
+    },
+    {
+      id: 'proposals',
+      label: 'Applicants & Bids',
+      icon: Users,
+      active: section === 'proposals',
+      href: '/client/proposals',
+    },
+    {
+      id: 'talent',
+      label: 'Find Talent',
+      icon: Search,
+      active: section === 'talent' || section === 'saved-talent',
+      href: '/client/talent',
+    },
+    {
+      id: 'contracts',
+      label: 'Contracts',
+      icon: CheckCircle2,
+      active: section === 'contracts',
+      href: '/client/contracts',
+    },
+    {
+      id: 'messages',
+      label: 'Messages',
+      icon: MessageSquare,
+      active: section === 'messages',
+      href: '/client/messages',
+    },
+    {
+      id: 'billing',
+      label: 'Billing & Invoices',
+      icon: CreditCard,
+      active: section === 'billing',
+      href: '/client/billing',
+    },
+  ];
+
+  const isAdminCapable = Boolean(
+    user?.capabilities?.isAdminCapable ||
+      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
+        user?.role || '',
+      ),
+  );
+
+  const pipelineAndApplicants = (
+    <div className="space-y-5">
+      {/* Hiring Pipeline Snapshot Frosted Well (Image #1 Blueprint) */}
+      <div className="ns-studio-well rounded-3xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-zinc-900">
-                Client Hiring Console
-              </h1>
-              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
-                Jobs & Escrow
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Publish project briefs, shortlist applicants, and manage milestones & invoices
+            <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#0F1D2E] dark:text-white">
+              {section === 'jobs'
+                ? `My Job Posts (${myJobs.length})`
+                : section === 'proposals'
+                  ? `Applicants & Proposal Review (${jobProposals.length})`
+                  : `Hiring Pipeline Snapshot (${myJobs.length} briefs)`}
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
+              {section === 'jobs'
+                ? 'Pause, reopen, complete, or close your published project briefs.'
+                : section === 'proposals'
+                  ? 'Select a project below to shortlist, decline, or hire ranked specialists into an escrow contract.'
+                  : 'Manage your active job posts and jump straight into applicants or contracts.'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/freelance"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] hover:text-[#0F6E00]"
-            >
-              ← Northstar Workflow (Jobs + Services)
-            </Link>
-            <Link
-              href="/workspace"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-            >
-              Freelancer Ledger
-            </Link>
-          </div>
+          <Link
+            href="/client/post-job"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-xs transition"
+          >
+            <PlusCircle className="w-3.5 h-3.5" /> New project
+          </Link>
         </div>
+
+        {myJobs.length === 0 ? (
+          <div className="ns-studio-card rounded-2xl border-dashed p-6 text-center text-xs text-[#64748B] dark:text-slate-400">
+            No project briefs published yet. Create your first project to start receiving ranked specialist proposals.
+          </div>
+        ) : (
+          <div className={section === 'dashboard' ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+            {myJobs.map((job) => (
+              <div
+                key={job.id}
+                className={`rounded-2xl border p-4 transition-all space-y-2.5 ${
+                  selectedJobId === job.id
+                    ? 'border-[#0F9D68]/50 bg-white/95 dark:bg-[#131F36] shadow-[0_6px_18px_-6px_rgba(15,157,104,0.2)]'
+                    : 'border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-[#0E1525]/90 hover:border-[#0F9D68]/40'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedJobId(job.id)}
+                  className="w-full text-left cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-sm text-[#0F1D2E] dark:text-white truncate">
+                      {job.title}
+                    </p>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase shrink-0 ${
+                        job.status === 'OPEN'
+                          ? 'bg-[#DCFCEB] text-[#0F6E4A] dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'bg-[#FEF3C7] text-[#92400E] dark:bg-amber-500/20 dark:text-amber-300'
+                      }`}
+                    >
+                      {job.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 tabular-nums">
+                    {job.visibilityScope} · {job.proposalCount} proposals ·{' '}
+                    {formatMinorCurrency(job.budgetMinMinor, job.currency)}–
+                    {formatMinorCurrency(job.budgetMaxMinor, job.currency)}
+                  </p>
+                </button>
+                {section === 'jobs' && (
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    {job.status === 'OPEN' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateJobStatus(job.id, 'DRAFT')}
+                        className="rounded-lg border border-[#DDE5F0] dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                      >
+                        Pause to Draft
+                      </button>
+                    ) : job.status !== 'COMPLETED' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateJobStatus(job.id, 'OPEN')}
+                        className="rounded-lg border border-[#0F9D68]/30 bg-[#DCFCEB]/60 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-300 cursor-pointer"
+                      >
+                        Reopen Hiring
+                      </button>
+                    ) : null}
+                    {job.status !== 'COMPLETED' && job.status !== 'CANCELLED' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateJobStatus(job.id, 'COMPLETED')}
+                          className="rounded-lg border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                        >
+                          Mark Completed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateJobStatus(job.id, 'CANCELLED')}
+                          className="rounded-lg border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
+                        >
+                          Close Job
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-start gap-6">
-        <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
-            <p className="text-xs font-medium text-zinc-500 px-2">Active mode</p>
-            <WorkspaceModeSwitcher
-              layout="grid"
-              activeMode={pendingMode ?? 'CLIENT'}
-              isAdminCapable={Boolean(
-                user?.capabilities?.isAdminCapable ||
-                  ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
-                    user?.role || '',
-                  ),
-              )}
-              isAgencyCapable
-              onSwitch={handleModeSwitch}
-            />
-          </div>
+      {section !== 'jobs' && jobProposals.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-[#0F1D2E] dark:text-slate-200 px-1">
+            Ranked applicants for selected job
+          </h3>
+          {jobProposals.map((prop) => {
+            const breakdownEntries = prop.match?.breakdown
+              ? Object.entries(prop.match.breakdown)
+              : [];
+            return (
+              <div
+                key={prop.id}
+                className="ns-studio-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CircleAvatar
+                      src={prop.freelancer?.avatarUrl}
+                      name={prop.freelancer?.fullName || 'Applicant'}
+                      sizeClass="h-7 w-7 text-[10px]"
+                    />
+                    <span className="font-semibold text-sm text-[#0F1D2E] dark:text-white">
+                      {prop.freelancer?.fullName || 'Applicant'}
+                    </span>
+                    {prop.match && (
+                      <span className="rounded-full bg-[#DCFCEB] dark:bg-emerald-950 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-300">
+                        {prop.match.score}% match
+                      </span>
+                    )}
+                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      {prop.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#475569] dark:text-slate-400">
+                    {prop.coverLetter}
+                  </p>
+                  <p className="text-xs font-semibold text-[#0F1D2E] dark:text-slate-200 tabular-nums">
+                    Proposed: {formatMinorCurrency(prop.bidAmountMinor ?? prop.bidAmount * 100)} ·{' '}
+                    {prop.deliveryDays} days
+                  </p>
+                  {breakdownEntries.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      {breakdownEntries.map(([metricKey, val]) => (
+                        <div key={metricKey} className="space-y-0.5">
+                          <div className="flex justify-between text-[10px] text-slate-500 capitalize">
+                            <span>{metricKey.replace(/([A-Z])/g, ' $1')}</span>
+                            <span className="tabular-nums">{Math.round(Number(val))}%</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#0F9D68]"
+                              style={{ width: `${Math.max(0, Math.min(100, Number(val)))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
-            {CLIENT_NAV.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.section;
-              return (
-                <Link
-                  key={item.section}
-                  href={item.href}
-                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#14A800] text-white font-semibold'
-                      : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-      <div className="flex-1 min-w-0 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Published jobs</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">{myJobs.length}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Active contracts</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">
-              {clientContracts.filter((c) => c.status === 'ACTIVE').length}
-            </p>
-            {clientContracts.length > 0 && (
-              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                {clientContracts.filter((c) => c.status === 'COMPLETED').length} completed · {clientContracts.length} total
-              </p>
-            )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Applicants loaded</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">{jobProposals.length}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Payments & Invoices</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">
-              {(finance?.payments.length ?? 0)} / {(finance?.invoices.length ?? 0)}
-            </p>
-          </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  {prop.freelancer?.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await workflowV2Service.startPreHireChat(
+                            prop.freelancer!.id,
+                          );
+                          router.push(
+                            `/chat?channel=${encodeURIComponent(res.channelId)}`,
+                          );
+                        } catch (err) {
+                          toast.error(
+                            getApiErrorMessage(err, 'Could not open pre-hire chat.'),
+                          );
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#DDE5F0] dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Message
+                    </button>
+                  )}
+                  {prop.status !== 'SHORTLISTED' && prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
+                          const list = await northstarService.listJobProposals(selectedJobId);
+                          setJobProposals(list);
+                          toast.success('Applicant shortlisted.');
+                        } catch (err: unknown) {
+                          toast.error(getApiErrorMessage(err, 'Could not shortlist proposal.'));
+                        }
+                      }}
+                      className="rounded-full border border-[#DDE5F0] dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+                    >
+                      Shortlist
+                    </button>
+                  )}
+                  {prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await northstarService.updateProposalStatus(prop.id, 'DECLINED');
+                            const list = await northstarService.listJobProposals(selectedJobId);
+                            setJobProposals(list);
+                            toast.success('Applicant declined.');
+                          } catch (err: unknown) {
+                            toast.error(getApiErrorMessage(err, 'Could not decline proposal.'));
+                          }
+                        }}
+                        className="rounded-full border border-rose-200 dark:border-rose-900 px-3.5 py-1.5 text-xs font-medium text-rose-600 cursor-pointer"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleHireProposal(prop.id)}
+                        className="rounded-full bg-[#0F9D68] hover:bg-[#0C8558] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer shadow-xs"
+                      >
+                        Hire & open contract
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="ns-studio-backdrop min-h-[calc(100vh-56px)] text-[#0F1D2E] dark:text-slate-100 transition-colors">
+      <div className="flex min-h-[calc(100vh-56px)]">
+        <PastelDesktopIconRail items={railItems} />
+
+        <div className="min-w-0 flex-1">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <PastelEditorialHero
+              title="Client Hiring Console"
+              badge="Jobs & Escrow"
+              subtitle="Publish project briefs, shortlist applicants, and manage milestones & invoices."
+              actions={
+                <>
+                  <Link
+                    href="/freelance"
+                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 hover:text-[#0F9D68] transition shadow-2xs"
+                  >
+                    ← Northstar Workflow (Jobs + Services)
+                  </Link>
+                  <Link
+                    href="/workspace"
+                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs"
+                  >
+                    Freelancer Ledger
+                  </Link>
+                </>
+              }
+            />
+
+            <div className="flex flex-col lg:flex-row items-start gap-6">
+              {/* Mobile Mode Switcher */}
+              <div className="w-full lg:hidden space-y-2">
+                <WorkspaceModeSwitcher
+                  activeMode={pendingMode ?? 'CLIENT'}
+                  isAdminCapable={isAdminCapable}
+                  isAgencyCapable
+                  onSwitch={handleModeSwitch}
+                />
+              </div>
+
+              <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+                <div className="hidden lg:block">
+                  <PastelActiveModeCard
+                    activeMode={pendingMode ?? 'CLIENT'}
+                    isAdminCapable={isAdminCapable}
+                    isAgencyCapable
+                    onSwitch={handleModeSwitch}
+                  />
+                </div>
+
+                <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+                  {CLIENT_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const active = section === item.section;
+                    return (
+                      <Link
+                        key={item.section}
+                        href={item.href}
+                        className={`inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all ${
+                          active
+                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
+                            : 'text-[#475569] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </aside>
+
+              <div className="flex-1 min-w-0 space-y-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                  <PastelKpiCard
+                    tone="mint"
+                    label="Published jobs"
+                    value={myJobs.length}
+                    icon={Briefcase}
+                    href="/client/jobs"
+                  />
+                  <PastelKpiCard
+                    tone="sky"
+                    label="Active contracts"
+                    value={clientContracts.filter((c) => c.status === 'ACTIVE').length}
+                    sublabel={
+                      clientContracts.length > 0
+                        ? `${clientContracts.filter((c) => c.status === 'COMPLETED').length} completed · ${clientContracts.length} total`
+                        : undefined
+                    }
+                    icon={FileText}
+                    href="/client/contracts"
+                  />
+                  <PastelKpiCard
+                    tone="periwinkle"
+                    label="Applicants loaded"
+                    value={jobProposals.length}
+                    icon={Users}
+                    href="/client/proposals"
+                  />
+                  <PastelKpiCard
+                    tone="lavender"
+                    label="Payments & invoices"
+                    value={`${finance?.payments.length ?? 0} / ${finance?.invoices.length ?? 0}`}
+                    icon={CreditCard}
+                    href="/client/billing"
+                  />
+                </div>
 
         {section === 'post-job' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-5">
+          <div className="ns-studio-card rounded-3xl p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
                   4-Step Project Brief Wizard (Step {wizardStep} of 4)
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -741,303 +1070,72 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'dashboard' && (
-          <form
-            onSubmit={handleSaveClientProfile}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Client Brand & Organization Profile
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Specialists see your company details and industry when reviewing project briefs.
-                </p>
-              </div>
-              <button
-                type="submit"
-                disabled={isSavingProfile}
-                className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-              >
-                {isSavingProfile ? 'Saving...' : 'Save profile'}
-              </button>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-7 space-y-5">
+              {pipelineAndApplicants}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <input
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Company or studio name"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-              <input
-                type="text"
-                list="client-industries-list"
-                value={companyIndustry}
-                onChange={(e) => setCompanyIndustry(e.target.value)}
-                placeholder="Industry (e.g., Media & Creators, Education, Retail, Tech)"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-              <datalist id="client-industries-list">
-                {CLIENT_INDUSTRIES.map((ind) => (
-                  <option key={ind} value={ind} />
-                ))}
-              </datalist>
-              <input
-                type="url"
-                value={companyWebsite}
-                onChange={(e) => setCompanyWebsite(e.target.value)}
-                placeholder="https://company.example"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-            </div>
-            <input
-              type="text"
-              value={companyDescription}
-              onChange={(e) => setCompanyDescription(e.target.value)}
-              placeholder="Short description of team and hiring focus..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-            />
-          </form>
-        )}
-
-        {(section === 'jobs' || section === 'proposals' || section === 'dashboard') && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  {section === 'jobs'
-                    ? `My Job Posts (${myJobs.length})`
-                    : section === 'proposals'
-                      ? `Applicants & Proposal Review (${jobProposals.length})`
-                      : `Hiring Pipeline Snapshot (${myJobs.length} briefs)`}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {section === 'jobs'
-                    ? 'Pause, reopen, complete, or close your published project briefs.'
-                    : section === 'proposals'
-                      ? 'Select a project below to shortlist, decline, or hire ranked specialists into an escrow contract.'
-                      : 'Manage your active job posts and jump straight into applicants or contracts.'}
-                </p>
+            <form
+              onSubmit={handleSaveClientProfile}
+              className="xl:col-span-5 ns-studio-card rounded-3xl p-5 space-y-3.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-base font-semibold text-[#0F1D2E] dark:text-white">
+                    Client Brand &amp; Organization Profile
+                  </h2>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                    Specialists see your company details and industry when reviewing project briefs.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSavingProfile}
+                  className="rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60 shadow-xs shrink-0"
+                >
+                  {isSavingProfile ? 'Saving...' : 'Save profile'}
+                </button>
               </div>
-              <Link
-                href="/client/post-job"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
-              >
-                <PlusCircle className="w-3.5 h-3.5" /> New project
-              </Link>
-            </div>
-
-            {myJobs.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {myJobs.map((job) => (
-                  <div
-                    key={job.id}
-                    className={`rounded-2xl border p-4 transition-colors space-y-2 ${
-                      selectedJobId === job.id
-                        ? 'border-[#14A800] bg-[#EDF8EB]/60'
-                        : 'border-zinc-200 bg-white'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedJobId(job.id)}
-                      className="w-full text-left cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
-                          {job.title}
-                        </p>
-                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase shrink-0">
-                          {job.status}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {job.visibilityScope} · {job.proposalCount} proposals ·{' '}
-                        {formatMinorCurrency(job.budgetMinMinor, job.currency)}–
-                        {formatMinorCurrency(job.budgetMaxMinor, job.currency)}
-                      </p>
-                    </button>
-                    {section === 'jobs' && (
-                      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                        {job.status === 'OPEN' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateJobStatus(job.id, 'DRAFT')}
-                            className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium cursor-pointer"
-                          >
-                            Pause to Draft
-                          </button>
-                        ) : job.status !== 'COMPLETED' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateJobStatus(job.id, 'OPEN')}
-                            className="rounded-lg border border-[#14A800]/30 bg-[#EDF8EB] px-2.5 py-1 text-[11px] font-semibold text-[#0F6E00] cursor-pointer"
-                          >
-                            Reopen Hiring
-                          </button>
-                        ) : null}
-                        {job.status !== 'COMPLETED' && job.status !== 'CANCELLED' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateJobStatus(job.id, 'COMPLETED')}
-                              className="rounded-lg border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                            >
-                              Mark Completed
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateJobStatus(job.id, 'CANCELLED')}
-                              className="rounded-lg border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
-                            >
-                              Close Job
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
+              <div className="space-y-2.5">
+                <input
+                  type="text"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="Company or studio name"
+                  className="w-full rounded-xl border border-[#DDE5F0] dark:border-slate-700 bg-white/95 dark:bg-slate-950 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F9D68]"
+                />
+                <input
+                  type="text"
+                  list="client-industries-list"
+                  value={companyIndustry}
+                  onChange={(e) => setCompanyIndustry(e.target.value)}
+                  placeholder="Industry (e.g., Media & Creators, Education, Retail, Tech)"
+                  className="w-full rounded-xl border border-[#DDE5F0] dark:border-slate-700 bg-white/95 dark:bg-slate-950 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F9D68]"
+                />
+                <datalist id="client-industries-list">
+                  {CLIENT_INDUSTRIES.map((ind) => (
+                    <option key={ind} value={ind} />
+                  ))}
+                </datalist>
+                <input
+                  type="url"
+                  value={companyWebsite}
+                  onChange={(e) => setCompanyWebsite(e.target.value)}
+                  placeholder="Website (https://company.example)"
+                  className="w-full rounded-xl border border-[#DDE5F0] dark:border-slate-700 bg-white/95 dark:bg-slate-950 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F9D68]"
+                />
+                <textarea
+                  rows={3}
+                  value={companyDescription}
+                  onChange={(e) => setCompanyDescription(e.target.value)}
+                  placeholder="Short description of team and hiring focus..."
+                  className="w-full rounded-xl border border-[#DDE5F0] dark:border-slate-700 bg-white/95 dark:bg-slate-950 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F9D68] resize-none"
+                />
               </div>
-            )}
-
-            {section !== 'jobs' && jobProposals.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Ranked applicants for selected job
-                </h3>
-                {jobProposals.map((prop) => {
-                  const breakdownEntries = prop.match?.breakdown
-                    ? Object.entries(prop.match.breakdown)
-                    : [];
-                  return (
-                    <div
-                      key={prop.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-2 flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <CircleAvatar
-                            src={prop.freelancer?.avatarUrl}
-                            name={prop.freelancer?.fullName || 'Applicant'}
-                            sizeClass="h-7 w-7 text-[10px]"
-                          />
-                          <span className="font-semibold text-sm">
-                            {prop.freelancer?.fullName || 'Applicant'}
-                          </span>
-                          {prop.match && (
-                            <span className="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                              {prop.match.score}% match
-                            </span>
-                          )}
-                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px]">
-                            {prop.status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400">
-                          {prop.coverLetter}
-                        </p>
-                        <p className="text-xs font-medium text-slate-800 dark:text-slate-200 tabular-nums">
-                          Proposed: {formatMinorCurrency(prop.bidAmountMinor ?? prop.bidAmount * 100)} ·{' '}
-                          {prop.deliveryDays} days
-                        </p>
-                        {breakdownEntries.length > 0 && (
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                            {breakdownEntries.map(([metricKey, val]) => (
-                              <div key={metricKey} className="space-y-0.5">
-                                <div className="flex justify-between text-[10px] text-slate-500 capitalize">
-                                  <span>{metricKey.replace(/([A-Z])/g, ' $1')}</span>
-                                  <span className="tabular-nums">{Math.round(Number(val))}%</span>
-                                </div>
-                                <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                                  <div
-                                    className="h-full rounded-full bg-emerald-500"
-                                    style={{ width: `${Math.max(0, Math.min(100, Number(val)))}%` }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap gap-2 shrink-0">
-                        {prop.freelancer?.id && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const res = await workflowV2Service.startPreHireChat(
-                                  prop.freelancer!.id,
-                                );
-                                router.push(
-                                  `/chat?channel=${encodeURIComponent(res.channelId)}`,
-                                );
-                              } catch (err) {
-                                toast.error(
-                                  getApiErrorMessage(err, 'Could not open pre-hire chat.'),
-                                );
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" /> Message
-                          </button>
-                        )}
-                        {prop.status !== 'SHORTLISTED' && prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await northstarService.updateProposalStatus(prop.id, 'SHORTLISTED');
-                                const list = await northstarService.listJobProposals(selectedJobId);
-                                setJobProposals(list);
-                                toast.success('Applicant shortlisted.');
-                              } catch (err: unknown) {
-                                toast.error(getApiErrorMessage(err, 'Could not shortlist proposal.'));
-                              }
-                            }}
-                            className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
-                          >
-                            Shortlist
-                          </button>
-                        )}
-                        {prop.status !== 'ACCEPTED' && prop.status !== 'DECLINED' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await northstarService.updateProposalStatus(prop.id, 'DECLINED');
-                                  const list = await northstarService.listJobProposals(selectedJobId);
-                                  setJobProposals(list);
-                                  toast.success('Applicant declined.');
-                                } catch (err: unknown) {
-                                  toast.error(getApiErrorMessage(err, 'Could not decline proposal.'));
-                                }
-                              }}
-                              className="rounded-xl border border-rose-200 dark:border-rose-900 px-3 py-1.5 text-xs font-medium text-rose-600 cursor-pointer"
-                            >
-                              Decline
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleHireProposal(prop.id)}
-                              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer"
-                            >
-                              Hire & open contract
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            </form>
           </div>
         )}
+
+        {(section === 'jobs' || section === 'proposals') && pipelineAndApplicants}
 
         {section === 'talent' && (
           <PublicMarketplaceView
@@ -1051,23 +1149,23 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
                   Saved Talent Shortlist ({savedTalent.length})
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Verified specialists bookmarked across your active hiring pipelines.
                 </p>
               </div>
               <Link
                 href="/client/talent"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-xs"
               >
                 <Search className="w-3.5 h-3.5" /> Discover specialists
               </Link>
             </div>
 
             {savedTalent.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+              <div className="ns-studio-card rounded-3xl border-dashed p-8 text-center text-sm text-[#64748B] dark:text-slate-400">
                 No specialists saved yet. Browse Find Talent and bookmark top candidates to shortlist them here.
               </div>
             ) : (
@@ -1075,7 +1173,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 {savedTalent.map((person) => (
                   <div
                     key={person.savedId}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 space-y-3"
+                    className="ns-studio-card rounded-2xl p-4 space-y-3"
                   >
                     <div className="flex items-center gap-2.5">
                       <CircleAvatar
@@ -1084,10 +1182,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                         sizeClass="h-9 w-9 text-xs"
                       />
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <h3 className="text-sm font-semibold text-[#0F1D2E] dark:text-white truncate">
                           {person.user.fullName}
                         </h3>
-                        <p className="text-xs text-slate-500 truncate">{person.headline}</p>
+                        <p className="text-xs text-[#64748B] truncate">{person.headline}</p>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1101,7 +1199,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                       ))}
                     </div>
                     {person.note && (
-                      <p className="text-xs italic text-slate-600 dark:text-slate-400">
+                      <p className="text-xs italic text-[#475569] dark:text-slate-400">
                         Note: {person.note}
                       </p>
                     )}
@@ -1121,7 +1219,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                             toast.error('Could not remove specialist.');
                           }
                         }}
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
+                        className="rounded-full border border-[#DDE5F0] dark:border-slate-700 px-3 py-1 text-[11px] font-medium text-rose-600 cursor-pointer"
                       >
                         Remove
                       </button>
@@ -1135,11 +1233,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
 
         {(section === 'contracts' || section === 'dashboard') && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Client contracts & escrow vaults ({clientContracts.length})
+            <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
+              Client contracts &amp; escrow vaults ({clientContracts.length})
             </h2>
             {clientContracts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
+              <div className="ns-studio-card rounded-3xl border-dashed p-8 text-center text-sm text-[#64748B] dark:text-slate-400">
                 Publish a project or hire a shortlisted applicant to manage milestones and escrow releases here.
               </div>
             ) : (
@@ -1157,22 +1255,22 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'projects' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Deliverables & Task Execution Board
+          <div className="ns-studio-card rounded-3xl p-5 space-y-4">
+            <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
+              Deliverables &amp; Task Execution Board
             </h2>
             {clientContracts.length === 0 ? (
-              <p className="text-sm text-slate-500">No active contract execution boards yet.</p>
+              <p className="text-sm text-[#64748B] dark:text-slate-400">No active contract execution boards yet.</p>
             ) : (
               <div className="space-y-3">
                 {clientContracts.map((ctr) => (
                   <div
                     key={ctr.id}
-                    className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2"
+                    className="rounded-2xl border border-[#DDE5F0] dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold">{ctr.title}</span>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-[#64748B] dark:text-slate-400">
                         {(ctr.tasks ?? []).filter((t) => t.status === 'DONE').length} /{' '}
                         {(ctr.tasks ?? []).length} tasks done
                       </span>
@@ -1198,23 +1296,23 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'milestones' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <div className="ns-studio-card rounded-3xl p-5 space-y-4">
+            <h2 className="font-serif text-xl font-semibold text-[#0F1D2E] dark:text-white">
               All Milestone Escrow Schedules
             </h2>
             {clientContracts.flatMap((c) => c.milestones.map((m) => ({ c, m }))).length === 0 ? (
-              <p className="text-sm text-slate-500">No milestones scheduled yet.</p>
+              <p className="text-sm text-[#64748B] dark:text-slate-400">No milestones scheduled yet.</p>
             ) : (
               <div className="space-y-2 text-xs">
                 {clientContracts.flatMap((c) =>
                   c.milestones.map((m) => (
                     <div
                       key={m.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DDE5F0] dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3.5"
                     >
                       <div>
-                        <p className="font-semibold text-slate-900 dark:text-white">{m.title}</p>
-                        <p className="text-slate-500">{c.title}</p>
+                        <p className="font-semibold text-[#0F1D2E] dark:text-white">{m.title}</p>
+                        <p className="text-[#64748B] dark:text-slate-400">{c.title}</p>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium">
@@ -1250,8 +1348,11 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         {section === 'analytics' && (
           <RoleAnalyticsPanel analytics={analytics} mode="CLIENT" isLoading={isLoading} />
         )}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
     </div>
   );
 }

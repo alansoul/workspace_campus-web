@@ -617,19 +617,19 @@ export function DeliverableAttachmentComposer({
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="Paste Google Drive, Figma, GitHub, YouTube, or any link..."
-            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#14A800]"
+            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0F9D68]"
           />
           <input
             type="text"
             value={linkLabel}
             onChange={(e) => setLinkLabel(e.target.value)}
             placeholder="Label (optional)"
-            className="sm:w-36 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#14A800]"
+            className="sm:w-36 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0F9D68]"
           />
           <button
             type="button"
             onClick={handleAddLink}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#14A800] hover:bg-[#108A00] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#0F9D68] hover:bg-[#0C8558] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add
           </button>

@@ -190,7 +190,7 @@ export function PortfolioGrowthPanel({
           </div>
           {reputation && (
             <div className="flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF8EB] px-3 py-1 text-xs font-semibold text-[#0F6E00]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCEB] px-3 py-1 text-xs font-semibold text-[#0F6E4A]">
                 <Award className="h-3.5 w-3.5" /> {reputation.levelLabel}
               </span>
               {reputation.badges.map((b) => (
@@ -236,25 +236,25 @@ export function PortfolioGrowthPanel({
               value={pfTitle}
               onChange={(e) => setPfTitle(e.target.value)}
               placeholder="Project title (e.g. Realtime Campus Escrow Platform)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
             />
             <input
               value={pfStack}
               onChange={(e) => setPfStack(e.target.value)}
               placeholder="Tech stack (comma separated)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
             />
             <input
               value={pfGithub}
               onChange={(e) => setPfGithub(e.target.value)}
               placeholder="GitHub repository URL (optional)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
             />
             <input
               value={pfDemo}
               onChange={(e) => setPfDemo(e.target.value)}
               placeholder="Live demo URL (optional)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
             />
           </div>
           <textarea
@@ -263,11 +263,11 @@ export function PortfolioGrowthPanel({
             value={pfDesc}
             onChange={(e) => setPfDesc(e.target.value)}
             placeholder="Describe the problem solved, your role, and measurable outcome..."
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
+            className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#0F9D68]"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F9D68] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add to Portfolio
           </button>
@@ -310,7 +310,7 @@ export function PortfolioGrowthPanel({
                   {item.techStack.map((t) => (
                     <span
                       key={t}
-                      className="rounded-md bg-[#EDF8EB] px-2 py-0.5 text-[11px] font-medium text-[#0F6E00]"
+                      className="rounded-md bg-[#DCFCEB] px-2 py-0.5 text-[11px] font-medium text-[#0F6E4A]"
                     >
                       {t}
                     </span>
@@ -322,7 +322,7 @@ export function PortfolioGrowthPanel({
                       href={item.githubUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-zinc-700 hover:text-[#14A800]"
+                      className="inline-flex items-center gap-1 text-zinc-700 hover:text-[#0F9D68]"
                     >
                       <FolderGit2 className="h-3.5 w-3.5" /> GitHub Repo
                     </a>
@@ -332,7 +332,7 @@ export function PortfolioGrowthPanel({
                       href={item.liveDemoUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[#14A800] hover:underline"
+                      className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
                     >
                       <ExternalLink className="h-3.5 w-3.5" /> Live Demo
                     </a>
@@ -367,7 +367,7 @@ export function PortfolioGrowthPanel({
             <select
               value={effectiveContractId}
               onChange={(e) => setSelectedContractId(e.target.value)}
-              className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 outline-none focus:border-[#14A800]"
+              className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 outline-none focus:border-[#0F9D68]"
             >
               {contracts.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -388,7 +388,7 @@ export function PortfolioGrowthPanel({
             <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[#14A800]" />
+                  <Clock className="h-4 w-4 text-[#0F9D68]" />
                   <h3 className="text-sm font-semibold text-zinc-900">Work Diary & Timer</h3>
                 </div>
                 <span className="text-xs font-medium text-zinc-500 tabular-nums">
@@ -436,7 +436,7 @@ export function PortfolioGrowthPanel({
                         toast.success('Work timer started.');
                         await loadData();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
                     >
                       <Play className="h-3.5 w-3.5" /> Start Work Timer
                     </button>
@@ -471,7 +471,7 @@ export function PortfolioGrowthPanel({
                               toast.success('Time entry approved.');
                               await loadData();
                             }}
-                            className="rounded-full bg-[#14A800] px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+                            className="rounded-full bg-[#0F9D68] px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
                           >
                             Approve
                           </button>
@@ -486,7 +486,7 @@ export function PortfolioGrowthPanel({
             {/* Formal Change Orders */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <FileDiff className="h-4 w-4 text-[#14A800]" />
+                <FileDiff className="h-4 w-4 text-[#0F9D68]" />
                 <h3 className="text-sm font-semibold text-zinc-900">
                   Change Orders (Scope & Budget Add-ons)
                 </h3>
@@ -556,7 +556,7 @@ export function PortfolioGrowthPanel({
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-zinc-900">{co.title}</span>
-                        <span className="font-semibold text-[#14A800] tabular-nums">
+                        <span className="font-semibold text-[#0F9D68] tabular-nums">
                           +{formatDisplayMoney(co.additionalPriceMinor, currency)}
                         </span>
                       </div>
@@ -573,7 +573,7 @@ export function PortfolioGrowthPanel({
                               toast.success('Change order approved! New milestone added.');
                               await loadData();
                             }}
-                            className="rounded-full bg-[#14A800] px-3 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                            className="rounded-full bg-[#0F9D68] px-3 py-1 text-[10px] font-semibold text-white cursor-pointer"
                           >
                             Approve Change
                           </button>
@@ -608,7 +608,7 @@ export function PortfolioGrowthPanel({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <Video className="h-4 w-4 text-[#14A800]" />
+              <Video className="h-4 w-4 text-[#0F9D68]" />
               <h3 className="text-sm font-semibold text-zinc-900">Offer a Paid Consultation</h3>
             </div>
             <form
@@ -632,7 +632,7 @@ export function PortfolioGrowthPanel({
                 value={cTitle}
                 onChange={(e) => setCTitle(e.target.value)}
                 placeholder="e.g. 30-Min Full-Stack Architecture & Code Review"
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
               />
               <textarea
                 required
@@ -640,7 +640,7 @@ export function PortfolioGrowthPanel({
                 value={cDesc}
                 onChange={(e) => setCDesc(e.target.value)}
                 placeholder="What will clients walk away with?"
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
               />
               <div className="flex gap-2">
                 <select
@@ -660,7 +660,7 @@ export function PortfolioGrowthPanel({
                 />
                 <button
                   type="submit"
-                  className="rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+                  className="rounded-full bg-[#0F9D68] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] cursor-pointer"
                 >
                   Publish
                 </button>
@@ -693,7 +693,7 @@ export function PortfolioGrowthPanel({
                         toast.success('Consultation booked with LiveKit video room!');
                         await loadData();
                       }}
-                      className="rounded-full bg-[#14A800] px-3.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+                      className="rounded-full bg-[#0F9D68] px-3.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
                     >
                       Book Session
                     </button>
@@ -705,7 +705,7 @@ export function PortfolioGrowthPanel({
 
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[#14A800]" />
+              <Calendar className="h-4 w-4 text-[#0F9D68]" />
               <h3 className="text-sm font-semibold text-zinc-900">
                 Booked LiveKit Calls ({bookings.length}) & Retainers ({subscriptions.length})
               </h3>
@@ -725,7 +725,7 @@ export function PortfolioGrowthPanel({
             ))}
             <div className="pt-2 border-t border-zinc-100 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
-                <Repeat className="h-3.5 w-3.5 text-[#14A800]" /> Active Recurring Subscriptions
+                <Repeat className="h-3.5 w-3.5 text-[#0F9D68]" /> Active Recurring Subscriptions
               </div>
               {subscriptions.length === 0 ? (
                 <p className="text-xs text-zinc-500">No recurring monthly/weekly retainers active yet.</p>
@@ -784,7 +784,7 @@ export function PortfolioGrowthPanel({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                 <p className="text-xs text-zinc-500">Current Level</p>
-                <p className="mt-1 text-lg font-bold text-[#14A800]">{reputation.levelLabel}</p>
+                <p className="mt-1 text-lg font-bold text-[#0F9D68]">{reputation.levelLabel}</p>
               </div>
               <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                 <p className="text-xs text-zinc-500">Reliability Score</p>
@@ -814,7 +814,7 @@ export function PortfolioGrowthPanel({
                     key={tier}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                       reputation.levelLabel === tier
-                        ? 'bg-[#14A800] text-white'
+                        ? 'bg-[#0F9D68] text-white'
                         : 'border border-zinc-200 bg-zinc-50 text-zinc-600'
                     }`}
                   >
@@ -856,7 +856,7 @@ export function PortfolioGrowthPanel({
                           toast.success('Invitation accepted!');
                           await loadData();
                         }}
-                        className="rounded-full bg-[#14A800] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        className="rounded-full bg-[#0F9D68] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
                       >
                         Accept
                       </button>
@@ -880,7 +880,7 @@ export function PortfolioGrowthPanel({
 
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <BookmarkCheck className="h-4 w-4 text-[#14A800]" />
+            <BookmarkCheck className="h-4 w-4 text-[#0F9D68]" />
             <h3 className="text-base font-semibold text-zinc-900">Saved Searches & Job Alerts</h3>
           </div>
           <form
@@ -903,18 +903,18 @@ export function PortfolioGrowthPanel({
               value={searchLabel}
               onChange={(e) => setSearchLabel(e.target.value)}
               placeholder="Alert label (e.g. React + Next.js)"
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#14A800]"
+              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#0F9D68]"
             />
             <input
               required
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Keywords"
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#14A800]"
+              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#0F9D68]"
             />
             <button
               type="submit"
-              className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-full bg-[#0F9D68] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
             >
               Save Alert
             </button>
@@ -955,7 +955,7 @@ export function PortfolioGrowthPanel({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-[#14A800]" />
+            <Bell className="h-5 w-5 text-[#0F9D68]" />
             <h2 className="text-xl font-semibold text-zinc-900">Marketplace Notifications</h2>
           </div>
           <button
@@ -982,7 +982,7 @@ export function PortfolioGrowthPanel({
                 className={`rounded-2xl border p-4 ${
                   n.isRead
                     ? 'border-zinc-200 bg-white'
-                    : 'border-[#14A800]/30 bg-[#EDF8EB]/40'
+                    : 'border-[#0F9D68]/30 bg-[#DCFCEB]/40'
                 }`}
               >
                 <p className="text-sm font-semibold text-zinc-900">{n.title}</p>
@@ -1005,7 +1005,7 @@ export function PortfolioGrowthPanel({
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-semibold text-zinc-900 flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-[#14A800]" /> Northstar Workflow AI Assistant
+          <Sparkles className="h-5 w-5 text-[#0F9D68]" /> Northstar Workflow AI Assistant
         </h2>
         <p className="text-sm text-zinc-500">
           Generate crisp job briefs, milestone plans, winning proposals, and 3-tier service listings in seconds.
@@ -1048,7 +1048,7 @@ export function PortfolioGrowthPanel({
               onClick={() => setAiMode(id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 aiMode === id
-                  ? 'bg-[#14A800] text-white'
+                  ? 'bg-[#0F9D68] text-white'
                   : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
               }`}
             >
@@ -1063,7 +1063,7 @@ export function PortfolioGrowthPanel({
           value={aiPrompt}
           onChange={(e) => setAiPrompt(e.target.value)}
           placeholder="Describe your project, job brief, or service idea..."
-          className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#14A800]"
+          className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F9D68]"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1072,20 +1072,20 @@ export function PortfolioGrowthPanel({
             value={aiBudget}
             onChange={(e) => setAiBudget(e.target.value)}
             placeholder="Target budget (₹)"
-            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
           />
           <input
             value={aiSkills}
             onChange={(e) => setAiSkills(e.target.value)}
             placeholder="Skills (comma separated)"
-            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#0F9D68]"
           />
         </div>
 
         <button
           type="submit"
           disabled={aiRunning}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F9D68] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0C8558] disabled:opacity-50 cursor-pointer"
         >
           {aiRunning ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1096,9 +1096,9 @@ export function PortfolioGrowthPanel({
         </button>
 
         {aiOutput && (
-          <div className="rounded-xl border border-[#14A800]/30 bg-[#EDF8EB]/40 p-4 space-y-2">
+          <div className="rounded-xl border border-[#0F9D68]/30 bg-[#DCFCEB]/40 p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F6E00]">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F6E4A]">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Generated Draft
               </span>
               <button
@@ -1107,7 +1107,7 @@ export function PortfolioGrowthPanel({
                   void navigator.clipboard?.writeText(aiOutput);
                   toast.success('Copied to clipboard!');
                 }}
-                className="text-xs font-semibold text-[#14A800] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#0F9D68] hover:underline cursor-pointer"
               >
                 Copy
               </button>

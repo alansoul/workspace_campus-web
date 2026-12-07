@@ -15,6 +15,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, 'Times New Roman', serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -534,4 +535,44 @@ body.search-modal-open {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Northstar Pastel Studio Workspace Surfaces */
+.ns-studio-backdrop {
+  background:
+    radial-gradient(ellipse 68% 48% at 12% 14%, rgba(212, 234, 255, 0.72) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 46% at 88% 18%, rgba(232, 219, 255, 0.65) 0%, transparent 60%),
+    radial-gradient(ellipse 62% 52% at 52% 88%, rgba(213, 249, 232, 0.56) 0%, transparent 64%),
+    linear-gradient(160deg, #f3f6fc 0%, #eff4fb 48%, #f6f3fb 100%);
+}
+
+.dark .ns-studio-backdrop {
+  background:
+    radial-gradient(ellipse 65% 45% at 12% 14%, rgba(16, 185, 129, 0.11) 0%, transparent 60%),
+    radial-gradient(ellipse 58% 45% at 88% 18%, rgba(99, 102, 241, 0.12) 0%, transparent 60%),
+    linear-gradient(160deg, #070b14 0%, #0a1120 52%, #090e1c 100%);
+}
+
+.ns-studio-card {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 10px 30px -14px rgba(15, 23, 42, 0.11);
+  backdrop-filter: blur(12px);
+}
+
+.dark .ns-studio-card {
+  background: rgba(14, 21, 37, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.65);
+}
+
+.ns-studio-well {
+  background: rgba(235, 241, 250, 0.76);
+  border: 1px solid rgba(216, 224, 238, 0.85);
+  backdrop-filter: blur(10px);
+}
+
+.dark .ns-studio-well {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }

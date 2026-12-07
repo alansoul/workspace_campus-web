@@ -1,6 +1,6 @@
 // src/app/layout.tsx
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Plus_Jakarta_Sans, JetBrains_Mono, Newsreader } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/features/auth/hooks/useAuthSession';
 import { ThemeProvider } from '@/features/theme/ThemeProvider';
@@ -17,6 +17,13 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-newsreader',
   display: 'swap',
 });
 
@@ -47,7 +54,7 @@ export default function RootLayout({
       lang="en"
       dir="ltr"
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
     >
       <body className="font-sans antialiased bg-white dark:bg-[#070a11] text-slate-900 dark:text-slate-100">
         {/* Skip-to-content link for keyboard/screen-reader users */}
