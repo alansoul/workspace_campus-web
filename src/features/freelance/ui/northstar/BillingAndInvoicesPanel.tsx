@@ -25,6 +25,7 @@ import type {
 interface BillingAndInvoicesPanelProps {
   finance: FinancialOverviewResponse | null;
   mode: 'CLIENT' | 'FREELANCER' | 'UNIFIED';
+  currentUserId?: string;
   view?: 'full' | 'earnings' | 'transactions' | 'payouts';
   escrowHeldMinor?: number;
   error?: string | null;
@@ -40,24 +41,54 @@ const STATUS_STYLE: Record<string, string> = {
   FAILED: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
-function computeTotals(finance: FinancialOverviewResponse | null) {
-  const invoices = finance?.invoices ?? [];
-  const payments = finance?.payments ?? [];
-  const payouts = finance?.payouts ?? [];
+function computeTotals(
+  finance: FinancialOverviewResponse | null,
+  mode: 'CLIENT' | 'FREELANCER' | 'UNIFIED',
+  currentUserId?: string,
+) {
+  const allInvoices = finance?.invoices ?? [];
+  const allPayments = finance?.payments ?? [];
+  const payouts = mode === 'CLIENT' ? [] : (finance?.payouts ?? []);
 
-  const grossSettled =
-    finance?.summary?.grossSettledMinor ??
-    invoices.reduce((acc, inv) => acc + Number(inv.totalMinor || 0), 0);
-  const feeTotal =
-    finance?.summary?.totalCommissionMinor ??
-    invoices.reduce((acc, inv) => acc + Number(inv.platformFeeMinor || 0), 0);
-  const netSettled =
-    finance?.summary?.netSettledMinor ?? Math.max(0, grossSettled - feeTotal);
-  const escrowCaptured =
-    finance?.summary?.escrowCapturedMinor ??
-    payments
-      .filter((p) => p.status === 'CAPTURED')
-      .reduce((acc, p) => acc + Number(p.amountMinor || 0), 0);
+  const isRoleFiltered = Boolean(currentUserId && mode !== 'UNIFIED');
+
+  const invoices = isRoleFiltered
+    ? allInvoices.filter((inv) => {
+        const clientId = inv.contract?.clientId ?? inv.contract?.client?.id;
+        const freelancerId = inv.contract?.freelancerId ?? inv.contract?.freelancer?.id;
+        if (mode === 'CLIENT') {
+          return clientId ? clientId === currentUserId : true;
+        }
+        return freelancerId ? freelancerId === currentUserId : true;
+      })
+    : allInvoices;
+
+  const payments = isRoleFiltered
+    ? allPayments.filter((pay) => {
+        if (!pay.clientId) return mode === 'CLIENT';
+        return mode === 'CLIENT' ? pay.clientId === currentUserId : pay.clientId !== currentUserId;
+      })
+    : allPayments;
+
+  const grossSettled = isRoleFiltered
+    ? invoices.reduce((acc, inv) => acc + Number(inv.totalMinor || 0), 0)
+    : (finance?.summary?.grossSettledMinor ??
+      invoices.reduce((acc, inv) => acc + Number(inv.totalMinor || 0), 0));
+  const feeTotal = isRoleFiltered
+    ? invoices.reduce((acc, inv) => acc + Number(inv.platformFeeMinor || 0), 0)
+    : (finance?.summary?.totalCommissionMinor ??
+      invoices.reduce((acc, inv) => acc + Number(inv.platformFeeMinor || 0), 0));
+  const netSettled = isRoleFiltered
+    ? Math.max(0, grossSettled - feeTotal)
+    : (finance?.summary?.netSettledMinor ?? Math.max(0, grossSettled - feeTotal));
+  const escrowCaptured = isRoleFiltered
+    ? payments
+        .filter((p) => p.status === 'CAPTURED')
+        .reduce((acc, p) => acc + Number(p.amountMinor || 0), 0)
+    : (finance?.summary?.escrowCapturedMinor ??
+      payments
+        .filter((p) => p.status === 'CAPTURED')
+        .reduce((acc, p) => acc + Number(p.amountMinor || 0), 0));
 
   return {
     invoices,
@@ -73,6 +104,7 @@ function computeTotals(finance: FinancialOverviewResponse | null) {
 export function BillingAndInvoicesPanel({
   finance,
   mode,
+  currentUserId,
   view = 'full',
   escrowHeldMinor = 0,
   error = null,
@@ -85,7 +117,7 @@ export function BillingAndInvoicesPanel({
   const showPayouts = view === 'full' || view === 'payouts';
   const [selectedInvoice, setSelectedInvoice] = useState<FinancialInvoiceItem | null>(null);
   const { invoices, payments, payouts, grossSettled, feeTotal, netSettled, escrowCaptured } =
-    computeTotals(finance);
+    computeTotals(finance, mode, currentUserId);
 
   const currency = finance?.balances?.currency || invoices[0]?.currency || 'INR';
   const availableMinor = Number(finance?.balances?.availableBalanceMinor ?? 0);

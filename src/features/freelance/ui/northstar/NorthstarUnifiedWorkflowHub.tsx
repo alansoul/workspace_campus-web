@@ -183,6 +183,7 @@ export function NorthstarUnifiedWorkflowHub() {
     else if (mode === 'FREELANCER') setSection('explore-services');
     try {
       await switchWorkspaceMode(mode);
+      if (mode === 'ADMIN') router.push('/admin');
     } catch {
       toast.error(
         mode === 'AGENCY'
@@ -279,6 +280,13 @@ export function NorthstarUnifiedWorkflowHub() {
     0,
   );
 
+  const clientSettledMinor = (finance?.invoices ?? [])
+    .filter((inv) => {
+      const cId = inv.contract?.clientId ?? inv.contract?.client?.id;
+      return userId && cId ? cId === userId : true;
+    })
+    .reduce((sum, inv) => sum + Number(inv.totalMinor || 0), 0);
+
   const isAdminCapable = Boolean(
     user?.capabilities?.isAdminCapable ||
       ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(user?.role || ''),
@@ -349,6 +357,13 @@ export function NorthstarUnifiedWorkflowHub() {
               subtitle="Unified campus & global freelance marketplace"
               actions={
                 <>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/90 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#0F1D2E] dark:text-slate-100 hover:border-[#0F9D68]/50 transition shadow-2xs"
+                  >
+                    ← Dashboard
+                  </Link>
+
                   {/* Campus vs Global Scope Pill */}
                   <div className="inline-flex rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 p-0.5 text-xs shadow-2xs backdrop-blur-sm">
                     <button
@@ -445,7 +460,7 @@ export function NorthstarUnifiedWorkflowHub() {
               </div>
 
               {/* Desktop Left Navigation Sidebar */}
-              <aside className="hidden lg:block w-60 shrink-0 space-y-5 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+              <aside className="hidden lg:block w-60 shrink-0 space-y-5 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:pr-1">
                 <PastelActiveModeCard
                   activeMode={activeRoleMode}
                   isAdminCapable={isAdminCapable}
@@ -543,12 +558,16 @@ export function NorthstarUnifiedWorkflowHub() {
                       />
                       <PastelKpiCard
                         tone="sky"
-                        label="Available Wallet"
+                        label={activeRoleMode === 'CLIENT' ? 'Escrow Settled' : 'Available Wallet'}
                         value={formatDisplayMoney(
-                          finance?.balances?.availableBalanceMinor || 0,
+                          activeRoleMode === 'CLIENT'
+                            ? clientSettledMinor
+                            : finance?.balances?.availableBalanceMinor || 0,
                           currency,
                         )}
-                        sublabel="Ready for payout"
+                        sublabel={
+                          activeRoleMode === 'CLIENT' ? 'Total client spend' : 'Ready for payout'
+                        }
                         icon={Wallet}
                         onClick={() => setSection('wallet')}
                       />
@@ -716,15 +735,24 @@ export function NorthstarUnifiedWorkflowHub() {
                         </p>
                       </div>
                       <Link
-                        href="/workspace/withdrawals"
+                        href={activeRoleMode === 'CLIENT' ? '/client/billing' : '/workspace/withdrawals'}
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1D2E] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-5 py-2 text-xs font-semibold text-white hover:bg-[#192D45] transition shadow-xs"
                       >
-                        Manage Payout Accounts &amp; Withdrawals →
+                        {activeRoleMode === 'CLIENT'
+                          ? 'Open Client Billing Console →'
+                          : 'Manage Payout Accounts & Withdrawals →'}
                       </Link>
                     </div>
                     <BillingAndInvoicesPanel
                       finance={finance}
-                      mode="UNIFIED"
+                      mode={
+                        activeRoleMode === 'CLIENT'
+                          ? 'CLIENT'
+                          : activeRoleMode === 'FREELANCER'
+                            ? 'FREELANCER'
+                            : 'UNIFIED'
+                      }
+                      currentUserId={user?.id}
                       escrowHeldMinor={escrowHeldMinor}
                       error={financeError}
                       onRefresh={() => loadSummary(true)}

@@ -736,10 +736,109 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText('Published jobs')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
 
+    expect(screen.getByRole('link', { name: /Back to Dashboard/i })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
+    expect(screen.getByRole('link', { name: /Help & Escrow Safety/i })).toHaveAttribute(
+      'href',
+      '/trust-and-safety',
+    );
+    expect(screen.getByRole('link', { name: /Workspace Settings/i })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+
     fireEvent.click(screen.getByRole('button', { name: /Client Overview/i }));
     expect(onRailClick).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /Freelancer/i }));
     expect(onSwitch).toHaveBeenCalledWith('FREELANCER');
+  });
+
+  it('isolates Client spend vs Freelancer earnings by currentUserId in BillingAndInvoicesPanel', () => {
+    const sharedFinance = {
+      balances: { currency: 'INR', availableBalanceMinor: 0, withdrawnTotalMinor: 0 },
+      summary: {
+        grossSettledMinor: 300000,
+        totalCommissionMinor: 30000,
+        netSettledMinor: 270000,
+        escrowCapturedMinor: 300000,
+        invoiceCount: 1,
+        paymentCount: 1,
+        payoutCount: 0,
+      },
+      payments: [
+        {
+          id: 'pay-role-1',
+          clientId: 'client-user-1',
+          provider: 'RAZORPAY_ROUTE' as const,
+          providerOrderId: 'order_rzp_client_only',
+          amountMinor: 300000,
+          currency: 'INR',
+          status: 'CAPTURED',
+          isSandbox: true,
+          createdAt: '2026-12-07T00:00:00.000Z',
+          milestone: {
+            id: 'ms-role-1',
+            title: 'Primary Delivery',
+            status: 'SETTLED' as const,
+            contractId: 'ctr-role-1',
+            contract: { id: 'ctr-role-1', title: 'Campus Fest Promo Reel', commissionBps: 1000 },
+          },
+        },
+      ],
+      payouts: [],
+      invoices: [
+        {
+          id: 'inv-role-1',
+          invoiceNumber: 'INV-2026-CLIENT1',
+          subtotalMinor: 300000,
+          platformFeeMinor: 30000,
+          taxMinor: 0,
+          totalMinor: 300000,
+          netPayoutMinor: 270000,
+          commissionBps: 1000,
+          currency: 'INR',
+          createdAt: '2026-12-07T00:00:00.000Z',
+          contract: {
+            id: 'ctr-role-1',
+            title: 'Campus Fest Promo Reel',
+            commissionBps: 1000,
+            clientId: 'client-user-1',
+            freelancerId: 'freelancer-user-2',
+            client: { id: 'client-user-1', fullName: 'Rohan Bhandari' },
+            freelancer: { id: 'freelancer-user-2', fullName: 'Alan Soul' },
+          },
+        },
+      ],
+      providerAccounts: [],
+    };
+
+    const { rerender } = render(
+      <BillingAndInvoicesPanel
+        finance={sharedFinance}
+        mode="FREELANCER"
+        currentUserId="client-user-1"
+      />,
+    );
+
+    // Client spend must NOT leak into Freelancer earnings/invoices for the client user
+    expect(screen.getByText(/GST Tax Invoices \(0\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escrow Payment Orders \(0\)/i)).toBeInTheDocument();
+    expect(screen.queryByText('INV-2026-CLIENT1')).not.toBeInTheDocument();
+
+    // Switching to CLIENT mode displays their client escrow spend & invoice
+    rerender(
+      <BillingAndInvoicesPanel
+        finance={sharedFinance}
+        mode="CLIENT"
+        currentUserId="client-user-1"
+      />,
+    );
+
+    expect(screen.getByText(/GST Tax Invoices \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escrow Payment Orders \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText('INV-2026-CLIENT1')).toBeInTheDocument();
   });
 });
