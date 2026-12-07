@@ -46,6 +46,7 @@ interface ServicesMarketplacePanelProps {
   currency: DisplayCurrency;
   scope: 'GLOBAL' | 'CAMPUS_ONLY';
   universityId?: string | null;
+  initialCategory?: string;
   onRefreshCounts?: () => void;
   onOpenContracts?: () => void;
 }
@@ -56,6 +57,7 @@ export function ServicesMarketplacePanel({
   currency,
   scope,
   universityId,
+  initialCategory = 'All',
   onRefreshCounts,
   onOpenContracts,
 }: ServicesMarketplacePanelProps) {
@@ -67,7 +69,7 @@ export function ServicesMarketplacePanel({
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState(initialCategory);
   const [search, setSearch] = useState('');
   const [showSavedOnly, setShowSavedOnly] = useState(false);
 

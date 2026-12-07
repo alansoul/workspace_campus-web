@@ -2,7 +2,11 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { WorkspaceModeSwitcher } from '../../src/features/freelance/ui/northstar/WorkspaceModeSwitcher';
+import {
+  WorkspaceModeSwitcher,
+  WORKSPACE_MODE_ROUTES,
+  isUserAdminCapable,
+} from '../../src/features/freelance/ui/northstar/WorkspaceModeSwitcher';
 import { formatMinorCurrency } from '../../src/features/freelance/services/northstar.service';
 import { PublicMarketplaceView } from '../../src/features/freelance/ui/northstar/PublicMarketplaceView';
 import { AppLauncher } from '../../src/components/layout/AppLauncher';
@@ -840,5 +844,31 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(screen.getByText(/GST Tax Invoices \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Escrow Payment Orders \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText('INV-2026-CLIENT1')).toBeInTheDocument();
+  });
+
+  it('enforces consolidated workspace routes, admin gating, and Marketplace entrypoints', () => {
+    expect(WORKSPACE_MODE_ROUTES).toEqual({
+      FREELANCER: '/workspace',
+      CLIENT: '/client/dashboard',
+      AGENCY: '/agency',
+      ADMIN: '/admin',
+    });
+
+    expect(isUserAdminCapable({ role: 'STUDENT' })).toBe(false);
+    expect(isUserAdminCapable({ role: 'CAMPUS_ADMIN' })).toBe(true);
+    expect(isUserAdminCapable({ role: 'FINANCE_OPERATOR' })).toBe(true);
+    expect(isUserAdminCapable({ role: 'STUDENT', capabilities: { isAdminCapable: true } })).toBe(
+      true,
+    );
+
+    render(<AppLauncher userRole="STUDENT" />);
+    fireEvent.click(screen.getByRole('button', { name: /Workspace App Switcher/i }));
+    expect(screen.getByRole('link', { name: /Marketplace/i })).toHaveAttribute('href', '/freelance');
+    expect(screen.getByRole('link', { name: /Freelancer/i })).toHaveAttribute('href', '/workspace');
+    expect(screen.getByRole('link', { name: /Client Hub/i })).toHaveAttribute(
+      'href',
+      '/client/dashboard',
+    );
+    expect(screen.getByRole('link', { name: /Agency/i })).toHaveAttribute('href', '/agency');
   });
 });

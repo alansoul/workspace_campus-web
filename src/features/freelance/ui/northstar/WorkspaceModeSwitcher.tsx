@@ -4,6 +4,29 @@ import React from 'react';
 import { Briefcase, Building2, ShieldCheck, UserCheck } from 'lucide-react';
 import type { WorkspaceMode } from '@/features/auth/types/auth.types';
 
+export const WORKSPACE_MODE_ROUTES: Record<WorkspaceMode, string> = {
+  FREELANCER: '/workspace',
+  CLIENT: '/client/dashboard',
+  AGENCY: '/agency',
+  ADMIN: '/admin',
+};
+
+const ADMIN_ROLES = new Set([
+  'ADMIN',
+  'CAMPUS_ADMIN',
+  'SUPER_ADMIN',
+  'FINANCE_OPERATOR',
+  'SUPPORT_OPERATOR',
+]);
+
+export function isUserAdminCapable(user?: {
+  role?: string;
+  capabilities?: { isAdminCapable?: boolean };
+} | null): boolean {
+  if (!user) return false;
+  return Boolean(user.capabilities?.isAdminCapable || (user.role && ADMIN_ROLES.has(user.role)));
+}
+
 interface WorkspaceModeSwitcherProps {
   activeMode?: WorkspaceMode;
   isAdminCapable?: boolean;
