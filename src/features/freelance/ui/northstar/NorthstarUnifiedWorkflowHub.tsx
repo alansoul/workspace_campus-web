@@ -27,7 +27,6 @@ import {
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
-import { DynamicScrollNotch } from '@/components/ui/DynamicScrollNotch';
 import {
   northstarService,
   getApiErrorMessage,
@@ -277,50 +276,6 @@ export function NorthstarUnifiedWorkflowHub() {
 
   return (
     <div className="min-h-[calc(100vh-56px)] bg-[#F6F7FA] dark:bg-[#090E1A] text-zinc-900 dark:text-slate-100 transition-colors">
-      <DynamicScrollNotch
-        accent="emerald"
-        title={`Northstar · ${activeRoleMode === 'CLIENT' ? 'Client' : activeRoleMode === 'AGENCY' ? 'Agency' : 'Freelancer'}`}
-        subtitle={`${roleContracts.length} contract${roleContracts.length === 1 ? '' : 's'}`}
-        metric={formatDisplayMoney(
-          activeRoleMode === 'CLIENT'
-            ? escrowHeldMinor
-            : finance?.balances?.availableBalanceMinor || 0,
-          currency,
-        )}
-        actions={[
-          {
-            id: 'services',
-            label: 'Services',
-            active: section === 'explore-services',
-            onClick: () => setSection('explore-services'),
-          },
-          {
-            id: 'contracts',
-            label: 'Contracts',
-            active: section === 'contracts',
-            onClick: () => setSection('contracts'),
-          },
-          {
-            id: 'orders',
-            label: 'Orders',
-            active: section === 'service-orders',
-            onClick: () => setSection('service-orders'),
-          },
-          {
-            id: 'offers',
-            label: 'Offers',
-            active: section === 'custom-offers',
-            onClick: () => setSection('custom-offers'),
-          },
-          {
-            id: 'wallet',
-            label: 'Wallet',
-            active: section === 'wallet',
-            onClick: () => setSection('wallet'),
-          },
-        ]}
-      />
-
       {/* Crisp Adaptive Light × Obsidian Dark Top Utility Header */}
       <div className="border-b border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0E1526]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
