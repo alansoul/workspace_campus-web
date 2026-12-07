@@ -1,0 +1,112 @@
+/* Northstar Orbit Design System — Centralized Freelance Tokens & Utilities */
+
+.northstar-orbit-root {
+  --orbit-ink: #14172b;
+  --orbit-indigo: #6558f5;
+  --orbit-indigo-bright: #8177ff;
+  --orbit-blue: #3d7bfa;
+  --orbit-violet: #a394ff;
+  --orbit-citrus: #d2f36b;
+  --orbit-coral: #ff8b75;
+
+  /* Semantic tokens */
+  --orbit-success: #238a69;
+  --orbit-warning: #bc7a22;
+  --orbit-error: #d84f63;
+  --orbit-info: #3f78d8;
+
+  /* Light theme surfaces & ink */
+  --orbit-bg: #f5f6fa;
+  --orbit-surface: #ffffff;
+  --orbit-surface-2: #eef0f6;
+  --orbit-elevated: #ffffff;
+  --orbit-text: #14172b;
+  --orbit-text-secondary: #74788b;
+  --orbit-text-muted: #9599ab;
+  --orbit-border: #e5e7ef;
+  --orbit-primary: #6558f5;
+  --orbit-primary-hover: #5346e3;
+  --orbit-primary-soft: rgba(101, 88, 245, 0.1);
+  --orbit-shadow-sm: 0 1px 2px rgba(20, 23, 43, 0.04);
+  --orbit-shadow-md: 0 8px 24px -6px rgba(20, 23, 43, 0.08);
+  --orbit-shadow-float: 0 18px 40px -12px rgba(20, 23, 43, 0.14);
+
+  background-color: var(--orbit-bg);
+  color: var(--orbit-text);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.dark .northstar-orbit-root,
+[data-theme="dark"] .northstar-orbit-root {
+  --orbit-bg: #0e1224;
+  --orbit-surface: #171c32;
+  --orbit-surface-2: #202743;
+  --orbit-elevated: #252c47;
+  --orbit-text: #f4f5fa;
+  --orbit-text-secondary: #a0a6be;
+  --orbit-text-muted: #78809c;
+  --orbit-border: #303752;
+  --orbit-primary: #8177ff;
+  --orbit-primary-hover: #968dff;
+  --orbit-primary-soft: rgba(129, 119, 255, 0.15);
+  --orbit-shadow-sm: 0 1px 2px rgba(5, 8, 20, 0.35);
+  --orbit-shadow-md: 0 10px 28px -8px rgba(5, 8, 20, 0.48);
+  --orbit-shadow-float: 0 22px 48px -12px rgba(4, 6, 16, 0.65);
+}
+
+.orbit-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.orbit-card {
+  background-color: var(--orbit-surface);
+  border: 1px solid var(--orbit-border);
+  box-shadow: var(--orbit-shadow-sm);
+}
+
+.orbit-card-elevated {
+  background-color: var(--orbit-elevated);
+  border: 1px solid var(--orbit-border);
+  box-shadow: var(--orbit-shadow-md);
+}
+
+.orbit-surface-subtle {
+  background-color: var(--orbit-surface-2);
+  border: 1px solid var(--orbit-border);
+}
+
+.orbit-focus-ring:focus-visible {
+  outline: 2px solid var(--orbit-primary);
+  outline-offset: 2px;
+}
+
+.orbit-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--orbit-border) transparent;
+}
+
+.orbit-scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.orbit-scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.orbit-scroll-thin::-webkit-scrollbar-thumb {
+  background-color: var(--orbit-border);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .northstar-orbit-root *,
+  .northstar-orbit-root *::before,
+  .northstar-orbit-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

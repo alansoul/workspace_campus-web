@@ -107,6 +107,15 @@ export default function SuiteLayout({ children }: { children: React.ReactNode })
   const universityTitle = user.universityName || 'Campus Workspace';
 
   const isChatWorkspace = pathname.startsWith('/chat');
+  const isFreelanceOrbitRoute =
+    pathname.startsWith('/freelance') ||
+    pathname.startsWith('/workspace') ||
+    pathname.startsWith('/client') ||
+    pathname.startsWith('/agency');
+
+  if (isFreelanceOrbitRoute) {
+    return <CallProvider>{children}</CallProvider>;
+  }
 
   return (
     <CallProvider>

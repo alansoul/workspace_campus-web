@@ -91,7 +91,11 @@ export function proxy(request: NextRequest) {
   // 2. Private routes: ONLY kick to /sign-in when NEITHER a valid access JWT NOR a refresh_token exists.
   //    If only `token` expired while `refresh_token` exists, let client Axios silently refresh instead of logging out.
   const isStrictlyPrivate =
-    pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/workspace') ||
+    pathname.startsWith('/client') ||
+    pathname.startsWith('/agency');
 
   if (isStrictlyPrivate && !hasValidToken && !canSilentlyRefresh) {
     const loginUrl = new URL('/sign-in', request.url);
@@ -115,7 +119,7 @@ export function proxy(request: NextRequest) {
   }
 
   // 4. Admin role gate: Only verified Admin & Operator roles can enter /admin
-  if (pathname.startsWith('/admin') && hasValidToken) {
+  if (pathname.startsWith('/admin') && (hasValidToken || canSilentlyRefresh)) {
     const allowedRoles = [
       'ADMIN',
       'CAMPUS_ADMIN',
@@ -144,6 +148,9 @@ export const config = {
     '/academics/:path*',
     '/freelance',
     '/freelance/:path*',
+    '/workspace/:path*',
+    '/client/:path*',
+    '/agency/:path*',
     '/chat',
     '/chat/:path*',
     '/login',

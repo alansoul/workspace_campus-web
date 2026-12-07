@@ -272,7 +272,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     );
 
     expect(
-      screen.getByText(/Revision requested — waiting for specialist to submit updated work/i),
+      screen.getByText(/Waiting for the specialist to upload updated work so you can approve and settle/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Verified 1–5★ review unlocks once at least one milestone is approved or settled/i),
@@ -316,7 +316,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     expect(publishBtn).not.toBeDisabled();
     expect(screen.getByText(/Settled & Completed/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Dispute/i })).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText(/Add project task/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Add deliverable task/i)).not.toBeInTheDocument();
   });
 
   it('renders BillingAndInvoicesPanel 10% commission split, GST invoices, and opens printable invoice modal', () => {
@@ -382,12 +382,12 @@ describe('Northstar Workflow Web UI & Formatters', () => {
     );
 
     expect(screen.getAllByText(/Platform Commission \(10%\)/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Transparent Escrow & 10% Commission Breakdown/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escrow Settlement & 10% Commission Split/i)).toBeInTheDocument();
     expect(screen.getByText('INV-2026-PROMO1')).toBeInTheDocument();
     expect(screen.getByText(/order_rzp_deeca6b94884/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /View Invoice/i }));
-    expect(screen.getByText(/Northstar Workspace GST Receipt/i)).toBeInTheDocument();
+    expect(screen.getByText(/Northstar Orbit GST Tax Receipt/i)).toBeInTheDocument();
     expect(screen.getByText(/Net Specialist Settlement/i)).toBeInTheDocument();
   });
 
@@ -413,7 +413,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       <BillingAndInvoicesPanel finance={null} mode="FREELANCER" view="transactions" />,
     );
     expect(screen.getByText(/GST Tax Invoices \(0\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Escrow Payment Orders \(0\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escrow Funding Orders \(0\)/i)).toBeInTheDocument();
     expect(screen.queryByText(/Bank & UPI Payout Withdrawals/i)).not.toBeInTheDocument();
 
     rerender(<BillingAndInvoicesPanel finance={null} mode="FREELANCER" view="payouts" />);
@@ -433,7 +433,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       />,
     );
 
-    const group = screen.getByRole('group', { name: /Workspace Role Switcher/i });
+    const group = screen.getByRole('group', { name: /Active workspace role/i });
     expect(group.className).toContain('grid-cols-2');
     expect(group.className).not.toContain('overflow-x-auto');
     expect(screen.getByRole('button', { name: /Agency/i })).toBeInTheDocument();
@@ -531,11 +531,11 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       '/chat?channel=chan-99',
     );
     expect(screen.getByText(/Clear milestones and fast escrow releases/i)).toBeInTheDocument();
-    expect(screen.getByText(/50% proposal win rate/i)).toBeInTheDocument();
+    expect(screen.getByText(/50% win rate/i)).toBeInTheDocument();
     expect(screen.getByText(/3\.0 hrs/i)).toBeInTheDocument();
-    expect(screen.getByText(/Monthly Earnings Growth/i)).toBeInTheDocument();
-    expect(screen.getByText(/Your Milestone Delivery Breakdown/i)).toBeInTheDocument();
-    expect(screen.getByText(/Proposal-to-Contract Funnel/i)).toBeInTheDocument();
+    expect(screen.getByText(/Monthly Earnings Trajectory/i)).toBeInTheDocument();
+    expect(screen.getByText(/Milestone Settlement Distribution/i)).toBeInTheDocument();
+    expect(screen.getByText(/Proposal-to-Contract Conversion Funnel/i)).toBeInTheDocument();
   });
 
   it('exposes non-software universal work categories in PublicMarketplaceView filter', async () => {
@@ -576,7 +576,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
       name: /Unsave NestJS \+ PostgreSQL Microservices API/i,
     });
     expect(savedBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(savedBtn.className).toContain('bg-[#EDF8EB]');
+    expect(savedBtn.className).toContain('bg-[var(--orbit-primary-soft)]');
 
     expect(await screen.findByText(/Proposal sent/i)).toBeInTheDocument();
   });

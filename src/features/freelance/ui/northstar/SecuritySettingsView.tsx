@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Laptop, Shield, Trash2 } from 'lucide-react';
@@ -45,7 +45,7 @@ export function SecuritySettingsView() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="space-y-1 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="space-y-1 border-b border-[var(--orbit-border)] pb-4">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
           <Shield className="w-6 h-6 text-blue-600" /> Security, Sessions & Access Controls
         </h1>
@@ -54,7 +54,7 @@ export function SecuritySettingsView() {
         </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2 text-sm">
+      <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-2 text-sm">
         <p>
           <strong>Account email:</strong> {user?.email}
         </p>
@@ -67,7 +67,7 @@ export function SecuritySettingsView() {
         </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+      <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">Active & Recent Device Sessions ({sessions.length})</h2>
           <button

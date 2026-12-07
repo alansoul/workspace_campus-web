@@ -17,6 +17,12 @@ import type {
   ReviewLedgerResponse,
   RoleAnalyticsResponse,
 } from '../../types/northstar.types';
+import {
+  OrbitBadge,
+  OrbitCard,
+  OrbitEmptyState,
+  OrbitSkeleton,
+} from '../orbit/OrbitPrimitives';
 
 export function ContractMessagesHub({
   contracts,
@@ -26,74 +32,77 @@ export function ContractMessagesHub({
   viewerRole: 'CLIENT' | 'FREELANCER';
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+    <OrbitCard className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-blue-600" />
+          <h2 className="text-[18px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-[var(--orbit-primary)]" />
             Contract Workroom Messages ({contracts.length})
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Jump straight into end-to-end Socket.IO contract threads linked with your active agreements.
+          <p className="text-[12.5px] text-[var(--orbit-text-secondary)]">
+            Jump directly into encrypted Socket.IO workroom threads tied to active agreements.
           </p>
         </div>
         <Link
           href="/chat"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="orbit-focus-ring inline-flex items-center gap-1.5 rounded-xl border border-[var(--orbit-border)] px-3.5 py-2 text-[12px] font-medium text-[var(--orbit-text)] hover:bg-[var(--orbit-surface-2)]"
         >
           Open All Chats <ExternalLink className="w-3.5 h-3.5" />
         </Link>
       </div>
 
       {contracts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
-          Private workroom chat channels open automatically as soon as a proposal is accepted into a contract.
-        </div>
+        <OrbitEmptyState
+          icon={MessageSquare}
+          title="No contract threads active yet"
+          description="Dedicated project messaging channels open automatically as soon as a proposal or service order initiates a contract."
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {contracts.map((ctr) => {
             const partner = viewerRole === 'CLIENT' ? ctr.freelancer : ctr.client;
-            const channelHref = ctr.chatChannelId ? `/chat?channel=${ctr.chatChannelId}` : '/chat';
+            const channelHref = ctr.chatChannelId
+              ? `/chat?channel=${ctr.chatChannelId}`
+              : '/chat';
             const nextMilestone =
-              ctr.milestones?.find((m) => m.status !== 'SETTLED') ?? ctr.milestones?.[0];
+              ctr.milestones?.find((m) => m.status !== 'SETTLED') ??
+              ctr.milestones?.[0];
 
             return (
               <div
                 key={ctr.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 flex flex-col justify-between gap-3"
+                className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 p-4 flex flex-col justify-between gap-3"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-[14px] font-semibold text-[var(--orbit-text)] truncate">
                       {ctr.title}
                     </h3>
-                    <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300 shrink-0">
-                      {ctr.status}
-                    </span>
+                    <OrbitBadge tone="indigo">{ctr.status}</OrbitBadge>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="text-[12px] text-[var(--orbit-text-secondary)]">
                     {viewerRole === 'CLIENT' ? 'Specialist' : 'Client'}:{' '}
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                    <span className="font-medium text-[var(--orbit-text)]">
                       {partner.fullName}
                     </span>{' '}
                     (@{partner.username})
                   </p>
                   {nextMilestone && (
-                    <p className="text-[11px] text-slate-500">
-                      Current milestone: {nextMilestone.title} ·{' '}
+                    <p className="orbit-tabular text-[11.5px] text-[var(--orbit-text-muted)]">
+                      Next milestone: {nextMilestone.title} ·{' '}
                       {formatMinorCurrency(nextMilestone.amountMinor, ctr.currency)} (
                       {nextMilestone.status})
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                <div className="flex items-center justify-between pt-2.5 border-t border-[var(--orbit-border)]">
+                  <span className="orbit-tabular text-[13px] font-semibold text-[var(--orbit-text)]">
                     {formatMinorCurrency(ctr.agreedPriceMinor, ctr.currency)}
                   </span>
                   <Link
                     href={channelHref}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-medium text-white transition-colors"
+                    className="orbit-focus-ring inline-flex items-center gap-1.5 rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-3.5 py-1.5 text-[12px] font-medium text-white transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" /> Open Room Chat
                   </Link>
@@ -103,7 +112,7 @@ export function ContractMessagesHub({
           })}
         </div>
       )}
-    </div>
+    </OrbitCard>
   );
 }
 
@@ -122,106 +131,106 @@ export function ReviewsLedgerPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 flex flex-wrap items-center justify-between gap-4">
+      <OrbitCard className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+          <h2 className="text-[18px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
             <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-            Verified {roleLabel} Reviews & Reputation
+            Verified {roleLabel} Reviews &amp; Trust Score
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Ratings submitted upon milestone completion directly update public marketplace rankings.
+          <p className="text-[12.5px] text-[var(--orbit-text-secondary)]">
+            Feedback recorded upon approved or settled milestones shapes your public standing.
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-              {avg.toFixed(2)} ★
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {reviews?.totalReceived ?? 0} received · {authored.length} given
-            </p>
-          </div>
+        <div className="text-right">
+          <p className="orbit-tabular text-[24px] font-bold text-[var(--orbit-text)]">
+            {avg.toFixed(2)} ★
+          </p>
+          <p className="orbit-tabular text-[12px] text-[var(--orbit-text-muted)]">
+            {reviews?.totalReceived ?? 0} received · {authored.length} given
+          </p>
         </div>
-      </div>
+      </OrbitCard>
 
       {isLoading ? (
-        <div className="h-32 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
+        <OrbitSkeleton rows={2} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <OrbitCard className="space-y-3">
+            <h3 className="text-[14px] font-semibold text-[var(--orbit-text)]">
               Feedback Received ({received.length})
             </h3>
             {received.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Complete a contract to receive your first verified client or specialist rating.
+              <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
+                Complete an active milestone contract to receive your first verified rating.
               </p>
             ) : (
               <div className="space-y-2.5">
                 {received.map((rev) => (
                   <div
                     key={rev.id}
-                    className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 space-y-1 text-xs"
+                    className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/40 p-3.5 space-y-1 text-[12.5px]"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-900 dark:text-white">
-                        {rev.author?.fullName || 'Verified User'}
+                      <span className="font-semibold text-[var(--orbit-text)]">
+                        {rev.author?.fullName || 'Verified Member'}
                       </span>
-                      <span className="font-semibold text-amber-600 tabular-nums">
+                      <span className="orbit-tabular font-semibold text-amber-500">
                         {'★'.repeat(Math.max(1, Math.min(5, Math.round(rev.rating))))} ({rev.rating}/5)
                       </span>
                     </div>
                     {rev.contract?.title && (
-                      <p className="text-[11px] text-blue-600 dark:text-blue-400">
+                      <p className="text-[11.5px] text-[var(--orbit-primary)]">
                         Contract: {rev.contract.title}
                       </p>
                     )}
                     {rev.comment && (
-                      <p className="text-slate-600 dark:text-slate-300">{rev.comment}</p>
+                      <p className="text-[var(--orbit-text-secondary)]">{rev.comment}</p>
                     )}
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[11px] text-[var(--orbit-text-muted)]">
                       {new Date(rev.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </OrbitCard>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <OrbitCard className="space-y-3">
+            <h3 className="text-[14px] font-semibold text-[var(--orbit-text)]">
               Reviews You Authored ({authored.length})
             </h3>
             {authored.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Submit a review inside any active or completed Contract Room to build peer trust.
+              <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
+                Publish a review inside any active or settled Contract Room to endorse collaborators.
               </p>
             ) : (
               <div className="space-y-2.5">
                 {authored.map((rev) => (
                   <div
                     key={rev.id}
-                    className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 space-y-1 text-xs"
+                    className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/40 p-3.5 space-y-1 text-[12.5px]"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-900 dark:text-white">
+                      <span className="font-semibold text-[var(--orbit-text)]">
                         For {rev.targetUser?.fullName || 'Collaborator'}
                       </span>
-                      <span className="font-semibold text-amber-600 tabular-nums">
+                      <span className="orbit-tabular font-semibold text-amber-500">
                         {rev.rating}/5 ★
                       </span>
                     </div>
                     {rev.contract?.title && (
-                      <p className="text-[11px] text-slate-500">{rev.contract.title}</p>
+                      <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
+                        {rev.contract.title}
+                      </p>
                     )}
                     {rev.comment && (
-                      <p className="text-slate-600 dark:text-slate-300">{rev.comment}</p>
+                      <p className="text-[var(--orbit-text-secondary)]">{rev.comment}</p>
                     )}
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </OrbitCard>
         </div>
       )}
     </div>
@@ -238,7 +247,7 @@ export function RoleAnalyticsPanel({
   isLoading?: boolean;
 }) {
   if (isLoading) {
-    return <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />;
+    return <OrbitSkeleton rows={3} />;
   }
 
   const monthly = analytics?.monthlySeries ?? [
@@ -264,9 +273,9 @@ export function RoleAnalyticsPanel({
     return (
       <InteractiveTrendGraph
         title={title}
-        subtitle="Hover or tap any month to inspect exact totals · Toggle Area / Bars"
+        subtitle="Inspect monthly trajectories · Switch Area & Bar modes"
         points={points}
-        accent="emerald"
+        accent="indigo"
         defaultMode="area"
       />
     );
@@ -277,12 +286,15 @@ export function RoleAnalyticsPanel({
     title: string,
   ) => {
     const counts = ms ?? { funded: 0, submitted: 0, settled: 0, pending: 0 };
-    const total = Math.max(1, counts.funded + counts.submitted + counts.settled + counts.pending);
+    const total = Math.max(
+      1,
+      counts.funded + counts.submitted + counts.settled + counts.pending,
+    );
     const items = [
-      { label: 'Settled', value: counts.settled, color: '#14A800' },
-      { label: 'In Review', value: counts.submitted, color: '#F59E0B' },
-      { label: 'Escrow Funded', value: counts.funded, color: '#0284C7' },
-      { label: 'Planned', value: counts.pending, color: '#94A3B8' },
+      { label: 'Settled', value: counts.settled, color: '#238A69' },
+      { label: 'In Review', value: counts.submitted, color: '#BC7A22' },
+      { label: 'Escrow Funded', value: counts.funded, color: '#6558F5' },
+      { label: 'Planned', value: counts.pending, color: '#9599AB' },
     ];
     const r = 40;
     const c = 2 * Math.PI * r;
@@ -295,10 +307,9 @@ export function RoleAnalyticsPanel({
       return acc;
     }, []);
     return (
-      <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111827] p-4 sm:p-5 space-y-3 shadow-2xs">
-        <p className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white">{title}</p>
-        {/* Phenomenon-style proportional segmented bar */}
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-slate-800">
+      <OrbitCard className="space-y-3.5">
+        <p className="text-[14px] font-semibold text-[var(--orbit-text)]">{title}</p>
+        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--orbit-surface-2)]">
           {items.map((item) =>
             item.value > 0 ? (
               <div
@@ -319,8 +330,7 @@ export function RoleAnalyticsPanel({
               cy="52"
               r={r}
               fill="none"
-              stroke="currentColor"
-              className="text-zinc-100 dark:text-slate-800"
+              stroke="var(--orbit-surface-2)"
               strokeWidth="14"
             />
             <g transform="rotate(-90 52 52)">
@@ -346,7 +356,7 @@ export function RoleAnalyticsPanel({
               textAnchor="middle"
               fontSize="14"
               fontWeight="700"
-              className="fill-zinc-900 dark:fill-white"
+              fill="var(--orbit-text)"
             >
               {counts.funded + counts.submitted + counts.settled + counts.pending}
             </text>
@@ -355,29 +365,29 @@ export function RoleAnalyticsPanel({
               y="63"
               textAnchor="middle"
               fontSize="9"
-              className="fill-zinc-500 dark:fill-slate-400"
+              fill="var(--orbit-text-muted)"
             >
               milestones
             </text>
           </svg>
-          <div className="flex-1 min-w-[140px] space-y-1.5 text-xs">
+          <div className="flex-1 min-w-[140px] space-y-1.5 text-[12.5px]">
             {items.map((item) => (
               <div key={item.label} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-zinc-600 dark:text-slate-300">
+                <span className="flex items-center gap-2 text-[var(--orbit-text-secondary)]">
                   <span
                     className="h-2.5 w-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: item.color }}
                   />
                   {item.label}
                 </span>
-                <span className="font-semibold tabular-nums text-zinc-900 dark:text-white">
+                <span className="orbit-tabular font-semibold text-[var(--orbit-text)]">
                   {item.value}
                 </span>
               </div>
             ))}
           </div>
         </div>
-      </div>
+      </OrbitCard>
     );
   };
 
@@ -389,105 +399,117 @@ export function RoleAnalyticsPanel({
     );
     const funnelMax = Math.max(1, c?.proposalsReceived ?? 0, c?.jobsPosted ?? 0);
     const funnelRows = [
-      { label: 'Jobs Published', value: c?.jobsPosted ?? 0, color: '#14A800' },
-      { label: 'Proposals Received', value: c?.proposalsReceived ?? 0, color: '#16A34A' },
-      { label: 'Shortlisted', value: c?.shortlistedApplicants ?? 0, color: '#0284C7' },
-      { label: 'Hired Contracts', value: c?.hiredContractsCount ?? 0, color: '#0F6E00' },
+      { label: 'Briefs Published', value: c?.jobsPosted ?? 0, color: '#6558F5' },
+      { label: 'Proposals Received', value: c?.proposalsReceived ?? 0, color: '#3D7BFA' },
+      { label: 'Shortlisted', value: c?.shortlistedApplicants ?? 0, color: '#A394FF' },
+      { label: 'Hired Contracts', value: c?.hiredContractsCount ?? 0, color: '#238A69' },
     ];
     return (
-      <div className="space-y-4">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#14A800]" />
-              Client Hiring Funnel &amp; Escrow Spend Analytics
-            </h2>
-            <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
-              {c?.conversionRatePct ?? 0}% hire rate
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-              <p className="text-[11px] text-zinc-500">Jobs / Open</p>
-              <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
-                {c?.jobsPosted ?? 0} / {c?.openJobs ?? 0}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-              <p className="text-[11px] text-zinc-500">Proposals / Shortlisted</p>
-              <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
-                {c?.proposalsReceived ?? 0} / {c?.shortlistedApplicants ?? 0}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-              <p className="text-[11px] text-zinc-500">Total Escrow Released</p>
-              <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
-                {formatMinorCurrency(c?.totalSpentMinor ?? 0)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-              <p className="text-[11px] text-zinc-500">Active Escrow Held</p>
-              <p className="text-lg font-semibold tabular-nums text-zinc-900 mt-0.5">
-                {formatMinorCurrency(c?.escrowHeldMinor ?? 0)}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {renderTrendChart('spentMinor', 'Monthly Escrow Spend Trend')}
-            {renderMilestoneDonut(c?.milestoneBreakdown, 'Escrow Milestone Status')}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
-              <p className="text-xs font-semibold text-zinc-800">Hiring Conversion Funnel</p>
-              {funnelRows.map((row) => (
-                <div key={row.label} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-zinc-600">{row.label}</span>
-                    <span className="font-semibold tabular-nums text-zinc-900">{row.value}</span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-zinc-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${Math.max(row.value > 0 ? 8 : 2, Math.round((row.value / funnelMax) * 100))}%`,
-                        backgroundColor: row.color,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
-              <p className="text-xs font-semibold text-zinc-800">Work Category Demand Breakdown</p>
-              {(c?.categoryBreakdown ?? []).length === 0 ? (
-                <p className="text-xs text-zinc-500">Publish projects across any field to see category graphs.</p>
-              ) : (
-                c!.categoryBreakdown.map((item) => {
-                  const pct = Math.max(6, Math.round((item.count / totalCat) * 100));
-                  return (
-                    <div key={item.category} className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="truncate">{item.category}</span>
-                        <span className="font-semibold tabular-nums">{item.count}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#14A800]"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+      <OrbitCard className="space-y-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[18px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-[var(--orbit-primary)]" />
+            Client Hiring Funnel &amp; Escrow Spend
+          </h2>
+          <OrbitBadge tone="indigo">
+            <span className="orbit-tabular">{c?.conversionRatePct ?? 0}% hire conversion</span>
+          </OrbitBadge>
         </div>
-      </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <OrbitCard subtle padding="p-3.5">
+            <p className="text-[11.5px] text-[var(--orbit-text-muted)]">Briefs / Open</p>
+            <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)] mt-0.5">
+              {c?.jobsPosted ?? 0} / {c?.openJobs ?? 0}
+            </p>
+          </OrbitCard>
+          <OrbitCard subtle padding="p-3.5">
+            <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
+              Bids / Shortlisted
+            </p>
+            <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)] mt-0.5">
+              {c?.proposalsReceived ?? 0} / {c?.shortlistedApplicants ?? 0}
+            </p>
+          </OrbitCard>
+          <OrbitCard subtle padding="p-3.5">
+            <p className="text-[11.5px] text-[var(--orbit-text-muted)]">Escrow Released</p>
+            <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-success)] mt-0.5">
+              {formatMinorCurrency(c?.totalSpentMinor ?? 0)}
+            </p>
+          </OrbitCard>
+          <OrbitCard subtle padding="p-3.5">
+            <p className="text-[11.5px] text-[var(--orbit-text-muted)]">Active Escrow Hold</p>
+            <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)] mt-0.5">
+              {formatMinorCurrency(c?.escrowHeldMinor ?? 0)}
+            </p>
+          </OrbitCard>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {renderTrendChart('spentMinor', 'Monthly Escrow Spend Trend')}
+          {renderMilestoneDonut(c?.milestoneBreakdown, 'Escrow Milestone Status')}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <OrbitCard subtle padding="p-4" className="space-y-3">
+            <p className="text-[13px] font-semibold text-[var(--orbit-text)]">
+              Hiring Conversion Pipeline
+            </p>
+            {funnelRows.map((row) => (
+              <div key={row.label} className="space-y-1">
+                <div className="flex justify-between text-[12px]">
+                  <span className="text-[var(--orbit-text-secondary)]">{row.label}</span>
+                  <span className="orbit-tabular font-semibold text-[var(--orbit-text)]">
+                    {row.value}
+                  </span>
+                </div>
+                <div className="h-2.5 rounded-full bg-[var(--orbit-surface)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.max(row.value > 0 ? 8 : 2, Math.round((row.value / funnelMax) * 100))}%`,
+                      backgroundColor: row.color,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </OrbitCard>
+
+          <OrbitCard subtle padding="p-4" className="space-y-2.5">
+            <p className="text-[13px] font-semibold text-[var(--orbit-text)]">
+              Work Category Distribution
+            </p>
+            {(c?.categoryBreakdown ?? []).length === 0 ? (
+              <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
+                Publish briefs across any work track to visualize category demand.
+              </p>
+            ) : (
+              c!.categoryBreakdown.map((item) => {
+                const pct = Math.max(6, Math.round((item.count / totalCat) * 100));
+                return (
+                  <div key={item.category} className="space-y-1">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="truncate text-[var(--orbit-text-secondary)]">
+                        {item.category}
+                      </span>
+                      <span className="orbit-tabular font-semibold text-[var(--orbit-text)]">
+                        {item.count}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[var(--orbit-surface)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--orbit-primary)]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </OrbitCard>
+        </div>
+      </OrbitCard>
     );
   }
 
@@ -495,65 +517,80 @@ export function RoleAnalyticsPanel({
   const loggedHours = ((f?.loggedMinutes ?? 0) / 60).toFixed(1);
   const fFunnelMax = Math.max(1, f?.proposalsSent ?? 0);
   const fFunnel = [
-    { label: 'Proposals Sent', value: f?.proposalsSent ?? 0, color: '#14A800' },
-    { label: 'Shortlisted', value: f?.shortlistedProposals ?? 0, color: '#0284C7' },
-    { label: 'Won / Contracts', value: f?.acceptedProposals ?? 0, color: '#0F6E00' },
-    { label: 'Completed Contracts', value: f?.completedContracts ?? 0, color: '#16A34A' },
+    { label: 'Proposals Sent', value: f?.proposalsSent ?? 0, color: '#6558F5' },
+    { label: 'Shortlisted', value: f?.shortlistedProposals ?? 0, color: '#3D7BFA' },
+    { label: 'Won Contracts', value: f?.acceptedProposals ?? 0, color: '#8177FF' },
+    { label: 'Completed Contracts', value: f?.completedContracts ?? 0, color: '#238A69' },
   ];
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-zinc-900 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[#14A800]" />
-          Specialist Performance &amp; Earnings Analytics
+    <OrbitCard className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[18px] font-semibold text-[var(--orbit-text)] flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-[var(--orbit-primary)]" />
+          Specialist Earnings &amp; Win-Rate Telemetry
         </h2>
-        <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-xs font-semibold text-[#0F6E00]">
-          {f?.winRatePct ?? 0}% proposal win rate
-        </span>
+        <OrbitBadge tone="indigo">
+          <span className="orbit-tabular">{f?.winRatePct ?? 0}% win rate</span>
+        </OrbitBadge>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-          <p className="text-[11px] text-zinc-500">Proposals Sent / Accepted</p>
-          <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">
+        <OrbitCard subtle padding="p-3.5">
+          <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
+            Proposals Sent / Won
+          </p>
+          <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)] mt-0.5">
             {f?.proposalsSent ?? 0} / {f?.acceptedProposals ?? 0}
           </p>
-        </div>
-        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-          <p className="text-[11px] text-zinc-500">Verified Lifetime Earned</p>
-          <p className="text-lg font-semibold tabular-nums text-[#14A800] mt-0.5">
+        </OrbitCard>
+        <OrbitCard subtle padding="p-3.5">
+          <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
+            Verified Lifetime Earned
+          </p>
+          <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-success)] mt-0.5">
             {formatMinorCurrency(f?.totalEarnedMinor ?? 0)}
           </p>
-        </div>
-        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-          <p className="text-[11px] text-zinc-500 flex items-center gap-1">
-            <Clock className="w-3 h-3" /> Tracked Contract Time
+        </OrbitCard>
+        <OrbitCard subtle padding="p-3.5">
+          <p className="text-[11.5px] text-[var(--orbit-text-muted)] flex items-center gap-1">
+            <Clock className="w-3 h-3" /> Tracked Time
           </p>
-          <p className="text-lg font-semibold tabular-nums mt-0.5 text-zinc-900">{loggedHours} hrs</p>
-        </div>
-        <div className="rounded-xl bg-[#F7F8FA] border border-zinc-100 p-3.5">
-          <p className="text-[11px] text-zinc-500">Rating ({f?.totalReviewsReceived ?? 0} reviews)</p>
-          <p className="text-lg font-semibold tabular-nums text-amber-600 mt-0.5">
+          <p className="orbit-tabular text-[19px] font-semibold text-[var(--orbit-text)] mt-0.5">
+            {loggedHours} hrs
+          </p>
+        </OrbitCard>
+        <OrbitCard subtle padding="p-3.5">
+          <p className="text-[11.5px] text-[var(--orbit-text-muted)]">
+            Rating ({f?.totalReviewsReceived ?? 0} reviews)
+          </p>
+          <p className="orbit-tabular text-[19px] font-semibold text-[#BC7A22] mt-0.5">
             {(f?.averageRating ?? 0).toFixed(2)} ★
           </p>
-        </div>
+        </OrbitCard>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {renderTrendChart('earnedMinor', 'Monthly Earnings Growth')}
-        {renderMilestoneDonut(f?.milestoneBreakdown, 'Your Milestone Delivery Breakdown')}
+        {renderTrendChart('earnedMinor', 'Monthly Earnings Trajectory')}
+        {renderMilestoneDonut(
+          f?.milestoneBreakdown,
+          'Milestone Settlement Distribution',
+        )}
       </div>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2.5">
-        <p className="text-xs font-semibold text-zinc-800">Proposal-to-Contract Funnel</p>
+      <OrbitCard subtle padding="p-4" className="space-y-3">
+        <p className="text-[13px] font-semibold text-[var(--orbit-text)]">
+          Proposal-to-Contract Conversion Funnel
+        </p>
         {fFunnel.map((row) => (
           <div key={row.label} className="space-y-1">
-            <div className="flex justify-between text-xs">
-              <span className="text-zinc-600">{row.label}</span>
-              <span className="font-semibold tabular-nums text-zinc-900">{row.value}</span>
+            <div className="flex justify-between text-[12px]">
+              <span className="text-[var(--orbit-text-secondary)]">{row.label}</span>
+              <span className="orbit-tabular font-semibold text-[var(--orbit-text)]">
+                {row.value}
+              </span>
             </div>
-            <div className="h-2.5 rounded-full bg-zinc-100 overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[var(--orbit-surface)] overflow-hidden">
               <div
                 className="h-full rounded-full"
                 style={{
@@ -564,7 +601,7 @@ export function RoleAnalyticsPanel({
             </div>
           </div>
         ))}
-      </div>
-    </div>
+      </OrbitCard>
+    </OrbitCard>
   );
 }

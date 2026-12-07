@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -37,7 +37,6 @@ import type {
   ReviewLedgerResponse,
   RoleAnalyticsResponse,
 } from '../../types/northstar.types';
-import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
 import { ContractRoomPanel } from './ContractRoomPanel';
 import {
@@ -47,6 +46,14 @@ import {
 } from './RoleInsightsPanels';
 import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import {
+  Building2 as RailBuilding,
+  Home as RailHome,
+  Settings as RailSettings,
+} from 'lucide-react';
+import { OrbitWorkspaceShell } from '../orbit/OrbitWorkspaceShell';
+import { useSyncWorkspaceMode } from '../orbit/useSyncWorkspaceMode';
+import { OrbitStatTile } from '../orbit/OrbitPrimitives';
 
 export type FreelancerSection =
   | 'overview'
@@ -114,6 +121,12 @@ export function FreelancerWorkspaceShell({
 }) {
   const router = useRouter();
   const { user, switchWorkspaceMode } = useAuthSession();
+  useSyncWorkspaceMode({
+    expectedMode: 'FREELANCER',
+    currentMode: user?.activeWorkspaceMode,
+    isAuthenticated: Boolean(user?.id),
+    switchWorkspaceMode,
+  });
   const [contracts, setContracts] = useState<MarketplaceContract[]>([]);
   const [proposals, setProposals] = useState<MarketplaceProposal[]>([]);
   const [savedJobs, setSavedJobs] = useState<Array<{ id: string; job: MarketplaceJob }>>([]);
@@ -392,110 +405,212 @@ export function FreelancerWorkspaceShell({
   );
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
-      <div className="border-b border-zinc-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-zinc-900">
-                Freelancer Proposals &amp; Ledger
-              </h1>
-              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
-                Payouts &amp; Portfolio
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Track submitted proposals, link beneficiary bank/UPI payout accounts, withdraw balance &amp; edit talent profile
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/freelance"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] hover:text-[#0F6E00]"
-            >
-              ← Northstar Workflow (Jobs + Services)
-            </Link>
-            <Link
-              href="/client"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-            >
-              Client Console
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-start gap-6">
-        {/* Navigation Sidebar */}
-        <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
-            <p className="text-xs font-medium text-zinc-500 px-2">
-              Active mode
-            </p>
-            <WorkspaceModeSwitcher
-              layout="grid"
-              activeMode={pendingMode ?? 'FREELANCER'}
-              isAdminCapable={isAdminCapable}
-              isAgencyCapable
-              onSwitch={handleModeSwitch}
-            />
-          </div>
-
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.section;
-              return (
-                <Link
-                  key={item.section}
-                  href={item.href}
-                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#14A800] text-white font-semibold'
-                      : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 space-y-6">
-        {/* Live KPI Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Available balance</p>
-            <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatMinorCurrency(availableMinor, finance?.balances?.currency)}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Withdrawn total</p>
-            <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatMinorCurrency(withdrawnMinor, finance?.balances?.currency)}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Active contracts</p>
-            <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-              {freelancerContracts.filter((c) => c.status === 'ACTIVE').length}
-            </p>
-            {freelancerContracts.length > 0 && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                {freelancerContracts.filter((c) => c.status === 'COMPLETED').length} completed · {freelancerContracts.length} total
-              </p>
+    <OrbitWorkspaceShell
+      title="Freelancer Ledger & Bids"
+      subtitle="Proposals & Payouts"
+      userRole={user?.role || 'STUDENT'}
+      activeMode={pendingMode ?? 'FREELANCER'}
+      isAdminCapable={isAdminCapable}
+      isAgencyCapable
+      onSwitchMode={(mode) => void handleModeSwitch(mode)}
+      primaryRail={[
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: RailHome,
+          active: section === 'overview' || section === 'analytics',
+          onSelect: () => router.push('/workspace'),
+        },
+        {
+          id: 'discover',
+          label: 'Discover',
+          icon: Compass,
+          active:
+            section === 'find-work' ||
+            section === 'search' ||
+            section === 'saved-jobs' ||
+            section === 'proposals' ||
+            section === 'invitations',
+          onSelect: () => router.push('/workspace/find-work'),
+        },
+        {
+          id: 'contracts',
+          label: 'Contracts',
+          icon: Briefcase,
+          active:
+            section === 'contracts' ||
+            section === 'milestones' ||
+            section === 'time-tracker' ||
+            section === 'reviews',
+          badgeCount: freelancerContracts.filter((c) => c.status === 'ACTIVE').length,
+          onSelect: () => router.push('/workspace/contracts'),
+        },
+        {
+          id: 'messages',
+          label: 'Messages',
+          icon: MessageSquare,
+          active: section === 'messages',
+          onSelect: () => router.push('/workspace/messages'),
+        },
+        {
+          id: 'teams',
+          label: 'Agency',
+          icon: RailBuilding,
+          active: false,
+          onSelect: () => router.push('/agency'),
+        },
+        {
+          id: 'finance',
+          label: 'Finance',
+          icon: Wallet,
+          active:
+            section === 'earnings' ||
+            section === 'transactions' ||
+            section === 'withdrawals',
+          onSelect: () => router.push('/workspace/withdrawals'),
+        },
+        {
+          id: 'profile',
+          label: 'Profile',
+          icon: User,
+          active: section === 'portfolio' || section === 'profile',
+          onSelect: () => router.push('/workspace/profile'),
+        },
+        {
+          id: 'hub',
+          label: 'Hub',
+          icon: Layers,
+          active: false,
+          onSelect: () => router.push('/freelance'),
+        },
+        {
+          id: 'settings',
+          label: 'Security',
+          icon: RailSettings,
+          active: false,
+          onSelect: () => router.push('/settings/security'),
+        },
+      ]}
+      secondaryGroups={[
+        {
+          label: 'Specialist Workspace',
+          items: NAV_ITEMS.map((item) => ({
+            id: item.section,
+            label: item.label,
+            href: item.href,
+            icon: item.icon,
+            active: section === item.section,
+          })),
+        },
+        {
+          label: 'Connected Views',
+          items: [
+            {
+              id: 'ws-to-hub',
+              label: 'Unified Workflow Hub',
+              href: '/freelance',
+              icon: Layers,
+              active: false,
+            },
+            {
+              id: 'ws-to-client',
+              label: 'Client Hiring Console',
+              href: '/client/dashboard',
+              icon: Briefcase,
+              active: false,
+            },
+          ],
+        },
+      ]}
+      mobileDock={[
+        {
+          id: 'fd-home',
+          label: 'Overview',
+          icon: RailHome,
+          active: section === 'overview',
+          onSelect: () => router.push('/workspace'),
+        },
+        {
+          id: 'fd-work',
+          label: 'Find Briefs',
+          icon: Compass,
+          active: section === 'find-work' || section === 'proposals',
+          onSelect: () => router.push('/workspace/find-work'),
+        },
+        {
+          id: 'fd-contracts',
+          label: 'Contracts',
+          icon: Briefcase,
+          active: section === 'contracts' || section === 'milestones',
+          onSelect: () => router.push('/workspace/contracts'),
+        },
+        {
+          id: 'fd-withdraw',
+          label: 'Payouts',
+          icon: Wallet,
+          active: section === 'withdrawals' || section === 'earnings',
+          onSelect: () => router.push('/workspace/withdrawals'),
+        },
+        {
+          id: 'fd-profile',
+          label: 'Profile',
+          icon: User,
+          active: section === 'profile' || section === 'portfolio',
+          onSelect: () => router.push('/workspace/profile'),
+        },
+      ]}
+      commandItems={NAV_ITEMS.map((item) => ({
+        id: `cmd-ws-${item.section}`,
+        group: 'Navigate',
+        label: item.label,
+        description: `Specialist route ${item.href}`,
+        icon: item.icon,
+        onSelect: () => router.push(item.href),
+      }))}
+    >
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <OrbitStatTile
+            label="Settled Balance"
+            value={formatMinorCurrency(
+              availableMinor,
+              finance?.balances?.currency,
             )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Proposals sent</p>
-            <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">
-              {proposals.length}
-            </p>
-          </div>
+            icon={Wallet}
+            tone="success"
+            onClick={() => router.push('/workspace/withdrawals')}
+          />
+          <OrbitStatTile
+            label="Withdrawn Total"
+            value={formatMinorCurrency(
+              withdrawnMinor,
+              finance?.balances?.currency,
+            )}
+            icon={DollarSign}
+            tone="blue"
+            onClick={() => router.push('/workspace/transactions')}
+          />
+          <OrbitStatTile
+            label="Active Contracts"
+            value={String(
+              freelancerContracts.filter((c) => c.status === 'ACTIVE').length,
+            )}
+            hint={
+              freelancerContracts.length > 0
+                ? `${freelancerContracts.filter((c) => c.status === 'COMPLETED').length} settled · ${freelancerContracts.length} total`
+                : 'Ready to deliver'
+            }
+            icon={Briefcase}
+            tone="indigo"
+            onClick={() => router.push('/workspace/contracts')}
+          />
+          <OrbitStatTile
+            label="Submitted Bids"
+            value={String(proposals.length)}
+            icon={FileText}
+            tone="warning"
+            onClick={() => router.push('/workspace/proposals')}
+          />
         </div>
 
         {section === 'find-work' && (
@@ -504,7 +619,7 @@ export function FreelancerWorkspaceShell({
 
         {section === 'search' && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                   Advanced Opportunity Search &amp; Filters
@@ -515,7 +630,7 @@ export function FreelancerWorkspaceShell({
               </div>
               <Link
                 href="/workspace/saved-jobs"
-                className="rounded-full border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                className="rounded-full border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--orbit-primary)]"
               >
                 Saved briefs ({savedJobs.length})
               </Link>
@@ -536,7 +651,7 @@ export function FreelancerWorkspaceShell({
                 {savedJobs.map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex items-center justify-between gap-3"
+                    className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 flex items-center justify-between gap-3"
                   >
                     <div>
                       <p className="font-medium text-sm text-slate-900 dark:text-white">
@@ -577,7 +692,7 @@ export function FreelancerWorkspaceShell({
               </h2>
               <Link
                 href="/workspace/find-work"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
+                className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline"
               >
                 Find more work →
               </Link>
@@ -589,7 +704,7 @@ export function FreelancerWorkspaceShell({
                 {proposals.map((p) => (
                   <div
                     key={p.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-wrap items-center justify-between gap-3"
+                    className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -658,7 +773,7 @@ export function FreelancerWorkspaceShell({
                   {shortlisted.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-white dark:bg-[#0E1525] p-4 flex flex-wrap items-center justify-between gap-3"
+                      className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -680,7 +795,7 @@ export function FreelancerWorkspaceShell({
                         {p.status === 'ACCEPTED' && (
                           <Link
                             href="/workspace/contracts"
-                            className="rounded-full bg-[#14A800] px-3 py-1 text-xs font-semibold text-white hover:bg-[#108A00]"
+                            className="rounded-full bg-[var(--orbit-primary)] px-3 py-1 text-xs font-semibold text-white hover:bg-[var(--orbit-primary-hover)]"
                           >
                             Open contract →
                           </Link>
@@ -696,7 +811,7 @@ export function FreelancerWorkspaceShell({
 
         {section === 'overview' && (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   Freelancer Workspace Overview
@@ -708,19 +823,19 @@ export function FreelancerWorkspaceShell({
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/workspace/find-work"
-                  className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-1.5 text-xs font-semibold text-white"
                 >
                   Find Work
                 </Link>
                 <Link
                   href="/workspace/contracts"
-                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--orbit-primary)]"
                 >
                   Contracts ({freelancerContracts.length})
                 </Link>
                 <Link
                   href="/workspace/withdrawals"
-                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--orbit-primary)]"
                 >
                   Withdraw ({formatMinorCurrency(availableMinor, finance?.balances?.currency)})
                 </Link>
@@ -728,12 +843,12 @@ export function FreelancerWorkspaceShell({
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+              <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Recent Contracts ({freelancerContracts.length})
                   </h3>
-                  <Link href="/workspace/contracts" className="text-xs font-semibold text-[#14A800] hover:underline">
+                  <Link href="/workspace/contracts" className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline">
                     View all →
                   </Link>
                 </div>
@@ -745,7 +860,7 @@ export function FreelancerWorkspaceShell({
                       <Link
                         key={ctr.id}
                         href="/workspace/contracts"
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3 hover:border-[#14A800]/40 transition-colors"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 p-3 hover:border-[var(--orbit-primary)]/40 transition-colors"
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
@@ -767,12 +882,12 @@ export function FreelancerWorkspaceShell({
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3">
+              <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Milestone Schedule Snapshot
                   </h3>
-                  <Link href="/workspace/milestones" className="text-xs font-semibold text-[#14A800] hover:underline">
+                  <Link href="/workspace/milestones" className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline">
                     Track milestones →
                   </Link>
                 </div>
@@ -794,7 +909,7 @@ export function FreelancerWorkspaceShell({
                           </div>
                           <div className="text-right shrink-0">
                             <p className="font-bold tabular-nums">{formatMinorCurrency(m.amountMinor, m.currency)}</p>
-                            <span className="text-[10px] font-semibold text-[#0F6E00]">{m.status}</span>
+                            <span className="text-[10px] font-semibold text-[var(--orbit-primary)]">{m.status}</span>
                           </div>
                         </div>
                       ))}
@@ -828,7 +943,7 @@ export function FreelancerWorkspaceShell({
                       onClick={() => setContractFilter(tab)}
                       className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
                         contractFilter === tab
-                          ? 'bg-[#14A800] text-white'
+                          ? 'bg-[var(--orbit-primary)] text-white'
                           : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -885,7 +1000,7 @@ export function FreelancerWorkspaceShell({
                 </div>
                 <Link
                   href="/workspace/contracts"
-                  className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#14A800]"
+                  className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--orbit-primary)]"
                 >
                   Open full contract rooms →
                 </Link>
@@ -899,7 +1014,7 @@ export function FreelancerWorkspaceShell({
                     onClick={() => setMilestoneFilter(st)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                       milestoneFilter === st
-                        ? 'bg-[#14A800] text-white'
+                        ? 'bg-[var(--orbit-primary)] text-white'
                         : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -923,12 +1038,12 @@ export function FreelancerWorkspaceShell({
                     return (
                       <div
                         key={milestone.id}
-                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+                        className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
+                              <span className="rounded-full bg-[var(--orbit-primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--orbit-primary)]">
                                 {milestone.status.replace(/_/g, ' ')}
                               </span>
                               <span className="text-xs text-slate-500 truncate">
@@ -946,7 +1061,7 @@ export function FreelancerWorkspaceShell({
                             <p className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
                               {formatMinorCurrency(milestone.amountMinor, milestone.currency)}
                             </p>
-                            <p className="text-[11px] text-[#14A800] font-medium tabular-nums">
+                            <p className="text-[11px] text-[var(--orbit-primary)] font-medium tabular-nums">
                               Net 90%: {formatMinorCurrency(Math.round(milestone.amountMinor * 0.9), milestone.currency)}
                             </p>
                           </div>
@@ -958,7 +1073,7 @@ export function FreelancerWorkspaceShell({
                               className={`h-full rounded-full transition-all ${
                                 milestone.status === 'REVISION_REQUESTED'
                                   ? 'bg-amber-500'
-                                  : 'bg-[#14A800]'
+                                  : 'bg-[var(--orbit-primary)]'
                               }`}
                               style={{ width: `${pct}%` }}
                             />
@@ -979,7 +1094,7 @@ export function FreelancerWorkspaceShell({
                           </span>
                           <Link
                             href="/workspace/contracts"
-                            className="font-semibold text-[#14A800] hover:underline"
+                            className="font-semibold text-[var(--orbit-primary)] hover:underline"
                           >
                             Manage in Contract Room →
                           </Link>
@@ -1005,7 +1120,7 @@ export function FreelancerWorkspaceShell({
           <div className="space-y-4">
             <form
               onSubmit={handleQuickLogTime}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+              className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3"
             >
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                 Billable Contract Time Tracker
@@ -1039,7 +1154,7 @@ export function FreelancerWorkspaceShell({
                   />
                   <button
                     type="submit"
-                    className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                    className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                   >
                     Log work session
                   </button>
@@ -1056,7 +1171,7 @@ export function FreelancerWorkspaceShell({
               )}
             </form>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-2.5">
+            <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-2.5">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Recorded Time Entries (
                 {freelancerContracts.reduce((sum, c) => sum + (c.timeEntries?.length ?? 0), 0)})
@@ -1080,7 +1195,7 @@ export function FreelancerWorkspaceShell({
                           {new Date(entry.startedAt).toLocaleString()}
                         </p>
                       </div>
-                      <span className="font-semibold tabular-nums text-[#0F6E00]">
+                      <span className="font-semibold tabular-nums text-[var(--orbit-primary)]">
                         {entry.durationMinutes} min {entry.isBillable ? '· Billable' : ''}
                       </span>
                     </div>
@@ -1104,7 +1219,7 @@ export function FreelancerWorkspaceShell({
               </div>
               <Link
                 href="/workspace/transactions"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
+                className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline"
               >
                 View GST Invoices &amp; Ledger →
               </Link>
@@ -1132,7 +1247,7 @@ export function FreelancerWorkspaceShell({
               </div>
               <Link
                 href="/workspace/withdrawals"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
+                className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline"
               >
                 Manage Bank / UPI Withdrawals →
               </Link>
@@ -1161,7 +1276,7 @@ export function FreelancerWorkspaceShell({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <form
                 onSubmit={handleRegisterPayoutAccount}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+                className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3"
               >
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Beneficiary payout account ({finance?.providerAccounts.length ?? 0} linked)
@@ -1192,7 +1307,7 @@ export function FreelancerWorkspaceShell({
                 />
                 <button
                   type="submit"
-                  className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                  className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
                   Link beneficiary account
                 </button>
@@ -1200,7 +1315,7 @@ export function FreelancerWorkspaceShell({
 
               <form
                 onSubmit={handleWithdraw}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+                className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3"
               >
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Request withdrawal (INR)
@@ -1231,7 +1346,7 @@ export function FreelancerWorkspaceShell({
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                  className="rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-xs font-medium text-white cursor-pointer"
                 >
                   Withdraw funds
                 </button>
@@ -1255,7 +1370,7 @@ export function FreelancerWorkspaceShell({
         {section === 'profile' && (
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4"
+            className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1268,7 +1383,7 @@ export function FreelancerWorkspaceShell({
               </div>
               <Link
                 href="/workspace/portfolio"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
+                className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline"
               >
                 Manage Portfolio Case Studies ({portfolioItems.length}) →
               </Link>
@@ -1358,7 +1473,7 @@ export function FreelancerWorkspaceShell({
               />
             </label>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
+            <div className="rounded-xl border border-[var(--orbit-border)] p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Portfolio Case Studies ({portfolioItems.length})
               </h3>
@@ -1396,7 +1511,7 @@ export function FreelancerWorkspaceShell({
                     setNewPortfolioUrl('');
                     setNewPortfolioSummary('');
                   }}
-                  className="rounded-full border border-[#14A800] px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-[#EDF8EB] cursor-pointer"
+                  className="rounded-full border border-[var(--orbit-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-soft)] cursor-pointer"
                 >
                   + Add case study
                 </button>
@@ -1436,7 +1551,7 @@ export function FreelancerWorkspaceShell({
 
             <button
               type="submit"
-              className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Save freelancer profile
             </button>
@@ -1446,7 +1561,7 @@ export function FreelancerWorkspaceShell({
         {section === 'portfolio' && (
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-4"
+            className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1459,13 +1574,13 @@ export function FreelancerWorkspaceShell({
               </div>
               <Link
                 href="/workspace/profile"
-                className="text-xs font-semibold text-[#14A800] hover:underline"
+                className="text-xs font-semibold text-[var(--orbit-primary)] hover:underline"
               >
                 Edit Headline &amp; Rate →
               </Link>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
+            <div className="rounded-xl border border-[var(--orbit-border)] p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/40">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
@@ -1500,7 +1615,7 @@ export function FreelancerWorkspaceShell({
                     setNewPortfolioUrl('');
                     setNewPortfolioSummary('');
                   }}
-                  className="rounded-full border border-[#14A800] px-3.5 py-1.5 text-xs font-semibold text-[#0F6E00] hover:bg-[#EDF8EB] cursor-pointer"
+                  className="rounded-full border border-[var(--orbit-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-soft)] cursor-pointer"
                 >
                   + Add case study
                 </button>
@@ -1533,7 +1648,7 @@ export function FreelancerWorkspaceShell({
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[#14A800] hover:underline truncate block"
+                          className="text-[var(--orbit-primary)] hover:underline truncate block"
                         >
                           {item.url}
                         </a>
@@ -1555,14 +1670,13 @@ export function FreelancerWorkspaceShell({
 
             <button
               type="submit"
-              className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Save portfolio showcase
             </button>
           </form>
         )}
       </div>
-    </div>
-    </div>
+    </OrbitWorkspaceShell>
   );
 }
