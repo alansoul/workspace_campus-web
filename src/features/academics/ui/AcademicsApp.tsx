@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import { DynamicScrollNotch } from '@/components/ui/DynamicScrollNotch';
 import { useAcademicsWorkspace, type BranchCode } from '../hooks/useAcademicsWorkspace';
 import type { AcademicTab } from '../types/academics.types';
 import { AcademicsSidebar } from './AcademicsSidebar';
@@ -230,57 +229,8 @@ export function AcademicsApp() {
     assignments.length +
     notices.length;
 
-  const overallAttendancePct = (() => {
-    const totals = attendance.reduce(
-      (acc, row) => ({
-        attended: acc.attended + (row.attended || 0),
-        total: acc.total + (row.totalClasses || 0),
-      }),
-      { attended: 0, total: 0 },
-    );
-    return totals.total > 0 ? Math.round((totals.attended / totals.total) * 100) : 100;
-  })();
-
   return (
     <div className="flex min-h-screen bg-[#F6F7FA] dark:bg-[#090E1A] text-slate-800 dark:text-slate-100 antialiased font-sans">
-      <DynamicScrollNotch
-        accent="indigo"
-        title={`${selectedBranch} · Sem ${selectedSemester}`}
-        subtitle={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
-        metric={`${overallAttendancePct}% Att.`}
-        actions={[
-          {
-            id: 'ai',
-            label: 'Atlas AI',
-            icon: <Sparkles className="h-3 w-3" />,
-            onClick: () => setIsAiDrawerOpen(true),
-          },
-          {
-            id: 'timetable',
-            label: 'Timetable',
-            active: activeTab === 'timetable',
-            onClick: () => setActiveTab('timetable'),
-          },
-          {
-            id: 'attendance',
-            label: 'Attendance',
-            active: activeTab === 'attendance',
-            onClick: () => setActiveTab('attendance'),
-          },
-          {
-            id: 'drive',
-            label: 'Drive',
-            active: activeTab === 'drive',
-            onClick: () => setActiveTab('drive'),
-          },
-          {
-            id: 'sync',
-            label: isSyncing ? 'Syncing' : 'Sync Mail',
-            icon: <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />,
-            onClick: onManualSync,
-          },
-        ]}
-      />
       {/* 1. Floating Animated Campus AI Drawer (Right Edge) */}
       <CampusAiDrawer
         isOpen={isAiDrawerOpen}
