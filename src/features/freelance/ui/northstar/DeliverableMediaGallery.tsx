@@ -58,6 +58,10 @@ const ARCHIVE_RE = /\.(?:zip|rar|7z|tar|gz|tgz|bz2|xz)(?:[?#].*)?$/i;
 const DOC_RE = /\.(?:docx?|xlsx?|pptx?|odt|ods|odp|csv|tsv|rtf|txt|md|pages|numbers|key|epub)(?:[?#].*)?$/i;
 const CODE_RE = /\.(?:json|xml|ya?ml|sql|ipynb|html|css|scss|jsx?|tsx?|py|java|kt|swift|dart|go|rs|cpp?|h|php|rb|srt|vtt|ass|psd|ai|fig|sketch|xd|prproj|aep|blend|glb|gltf|obj|stl|apk|ipa)(?:[?#].*)?$/i;
 
+function matchesHost(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
 export function detectLinkProvider(url: string): {
   label: string;
   isFolderLink?: boolean;
@@ -66,29 +70,33 @@ export function detectLinkProvider(url: string): {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase();
     const path = parsed.pathname.toLowerCase();
-    if (host.includes('drive.google.com')) {
+    if (matchesHost(host, 'drive.google.com')) {
       return {
         label: path.includes('/folders/') ? 'Google Drive Folder' : 'Google Drive',
         isFolderLink: path.includes('/folders/'),
       };
     }
-    if (host.includes('docs.google.com')) {
+    if (matchesHost(host, 'docs.google.com')) {
       if (path.includes('/spreadsheets/')) return { label: 'Google Sheets' };
       if (path.includes('/presentation/')) return { label: 'Google Slides' };
       return { label: 'Google Docs' };
     }
-    if (host.includes('figma.com')) return { label: 'Figma' };
-    if (host.includes('github.com')) return { label: 'GitHub' };
-    if (host.includes('youtube.com') || host.includes('youtu.be')) return { label: 'YouTube' };
-    if (host.includes('loom.com')) return { label: 'Loom Video' };
-    if (host.includes('vimeo.com')) return { label: 'Vimeo' };
-    if (host.includes('dropbox.com')) return { label: 'Dropbox' };
-    if (host.includes('onedrive.live.com') || host.includes('1drv.ms') || host.includes('sharepoint.com')) {
+    if (matchesHost(host, 'figma.com')) return { label: 'Figma' };
+    if (matchesHost(host, 'github.com')) return { label: 'GitHub' };
+    if (matchesHost(host, 'youtube.com') || matchesHost(host, 'youtu.be')) return { label: 'YouTube' };
+    if (matchesHost(host, 'loom.com')) return { label: 'Loom Video' };
+    if (matchesHost(host, 'vimeo.com')) return { label: 'Vimeo' };
+    if (matchesHost(host, 'dropbox.com')) return { label: 'Dropbox' };
+    if (
+      matchesHost(host, 'onedrive.live.com') ||
+      matchesHost(host, '1drv.ms') ||
+      matchesHost(host, 'sharepoint.com')
+    ) {
       return { label: 'OneDrive' };
     }
-    if (host.includes('notion.so') || host.includes('notion.site')) return { label: 'Notion' };
-    if (host.includes('canva.com')) return { label: 'Canva' };
-    if (host.includes('res.cloudinary.com') || host.includes('/api/chat/files/')) {
+    if (matchesHost(host, 'notion.so') || matchesHost(host, 'notion.site')) return { label: 'Notion' };
+    if (matchesHost(host, 'canva.com')) return { label: 'Canva' };
+    if (matchesHost(host, 'res.cloudinary.com') || path.includes('/api/chat/files/')) {
       return { label: 'Uploaded File' };
     }
     return { label: host.replace(/^www\./, '') };
