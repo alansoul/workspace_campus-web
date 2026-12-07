@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -35,7 +35,6 @@ import type {
   RoleAnalyticsResponse,
   SavedTalentEntry,
 } from '../../types/northstar.types';
-import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
 import { ContractRoomPanel } from './ContractRoomPanel';
 import {
@@ -46,6 +45,17 @@ import {
 import { BillingAndInvoicesPanel } from './BillingAndInvoicesPanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { CLIENT_INDUSTRIES, UNIVERSAL_WORK_CATEGORIES } from '../../constants/workCategories';
+import {
+  Briefcase as RailBriefcase,
+  Building2 as RailBuilding,
+  Compass as RailCompass,
+  Home as RailHome,
+  Settings as RailSettings,
+  Wallet as RailWallet,
+} from 'lucide-react';
+import { OrbitWorkspaceShell } from '../orbit/OrbitWorkspaceShell';
+import { useSyncWorkspaceMode } from '../orbit/useSyncWorkspaceMode';
+import { OrbitStatTile } from '../orbit/OrbitPrimitives';
 
 const CLIENT_CACHE_TTL_MS = 30_000;
 const clientShellCache = new Map<
@@ -101,6 +111,12 @@ const CLIENT_NAV: Array<{
 export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: ClientSection }) {
   const router = useRouter();
   const { user, switchWorkspaceMode } = useAuthSession();
+  useSyncWorkspaceMode({
+    expectedMode: 'CLIENT',
+    currentMode: user?.activeWorkspaceMode,
+    isAuthenticated: Boolean(user?.id),
+    switchWorkspaceMode,
+  });
   const [myJobs, setMyJobs] = useState<MarketplaceJob[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [jobProposals, setJobProposals] = useState<MarketplaceProposal[]>([]);
@@ -368,111 +384,208 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     }
   };
 
+  const isAdminCapable = Boolean(
+    user?.capabilities?.isAdminCapable ||
+      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
+        user?.role || '',
+      ),
+  );
+
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F7F8FA] text-zinc-900">
-      <div className="border-b border-zinc-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-zinc-900">
-                Client Hiring Console
-              </h1>
-              <span className="rounded-full bg-[#EDF8EB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6E00]">
-                Jobs & Escrow
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Publish project briefs, shortlist applicants, and manage milestones & invoices
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/freelance"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#14A800] hover:text-[#0F6E00]"
-            >
-              ← Northstar Workflow (Jobs + Services)
-            </Link>
-            <Link
-              href="/workspace"
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-            >
-              Freelancer Ledger
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row items-start gap-6">
-        <aside className="w-full lg:w-60 shrink-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 space-y-2">
-            <p className="text-xs font-medium text-zinc-500 px-2">Active mode</p>
-            <WorkspaceModeSwitcher
-              layout="grid"
-              activeMode={pendingMode ?? 'CLIENT'}
-              isAdminCapable={Boolean(
-                user?.capabilities?.isAdminCapable ||
-                  ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
-                    user?.role || '',
-                  ),
-              )}
-              isAgencyCapable
-              onSwitch={handleModeSwitch}
-            />
-          </div>
-
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
-            {CLIENT_NAV.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.section;
-              return (
-                <Link
-                  key={item.section}
-                  href={item.href}
-                  className={`inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#14A800] text-white font-semibold'
-                      : 'text-zinc-700 hover:bg-white hover:text-zinc-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-      <div className="flex-1 min-w-0 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Published jobs</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">{myJobs.length}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Active contracts</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">
-              {clientContracts.filter((c) => c.status === 'ACTIVE').length}
-            </p>
-            {clientContracts.length > 0 && (
-              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                {clientContracts.filter((c) => c.status === 'COMPLETED').length} completed · {clientContracts.length} total
-              </p>
+    <OrbitWorkspaceShell
+      title="Client Hiring Console"
+      subtitle="Briefs & Escrow"
+      userRole={user?.role || 'STUDENT'}
+      activeMode={pendingMode ?? 'CLIENT'}
+      isAdminCapable={isAdminCapable}
+      isAgencyCapable
+      onSwitchMode={(mode) => void handleModeSwitch(mode)}
+      primaryRail={[
+        {
+          id: 'home',
+          label: 'Overview',
+          icon: RailHome,
+          active: section === 'dashboard' || section === 'analytics',
+          onSelect: () => router.push('/client/dashboard'),
+        },
+        {
+          id: 'hire',
+          label: 'Briefs',
+          icon: RailCompass,
+          active:
+            section === 'post-job' ||
+            section === 'jobs' ||
+            section === 'proposals' ||
+            section === 'talent' ||
+            section === 'saved-talent',
+          onSelect: () => router.push('/client/jobs'),
+        },
+        {
+          id: 'contracts',
+          label: 'Contracts',
+          icon: RailBriefcase,
+          active:
+            section === 'contracts' ||
+            section === 'projects' ||
+            section === 'milestones' ||
+            section === 'reviews',
+          badgeCount: clientContracts.filter((c) => c.status === 'ACTIVE').length,
+          onSelect: () => router.push('/client/contracts'),
+        },
+        {
+          id: 'messages',
+          label: 'Messages',
+          icon: MessageSquare,
+          active: section === 'messages',
+          onSelect: () => router.push('/client/messages'),
+        },
+        {
+          id: 'teams',
+          label: 'Agency',
+          icon: RailBuilding,
+          active: false,
+          onSelect: () => router.push('/agency'),
+        },
+        {
+          id: 'finance',
+          label: 'Billing',
+          icon: RailWallet,
+          active: section === 'billing',
+          onSelect: () => router.push('/client/billing'),
+        },
+        {
+          id: 'hub',
+          label: 'Hub',
+          icon: Layers,
+          active: false,
+          onSelect: () => router.push('/freelance'),
+        },
+        {
+          id: 'settings',
+          label: 'Security',
+          icon: RailSettings,
+          active: false,
+          onSelect: () => router.push('/settings/security'),
+        },
+      ]}
+      secondaryGroups={[
+        {
+          label: 'Hiring Console',
+          items: CLIENT_NAV.map((item) => ({
+            id: item.section,
+            label: item.label,
+            href: item.href,
+            icon: item.icon,
+            active: section === item.section,
+          })),
+        },
+        {
+          label: 'Connected Views',
+          items: [
+            {
+              id: 'to-hub',
+              label: 'Unified Workflow Hub',
+              href: '/freelance',
+              icon: Layers,
+              active: false,
+            },
+            {
+              id: 'to-freelancer',
+              label: 'Freelancer Ledger',
+              href: '/workspace',
+              icon: RailBriefcase,
+              active: false,
+            },
+          ],
+        },
+      ]}
+      mobileDock={[
+        {
+          id: 'cd-home',
+          label: 'Overview',
+          icon: RailHome,
+          active: section === 'dashboard',
+          onSelect: () => router.push('/client/dashboard'),
+        },
+        {
+          id: 'cd-post',
+          label: 'Post Brief',
+          icon: PlusCircle,
+          active: section === 'post-job',
+          onSelect: () => router.push('/client/post-job'),
+        },
+        {
+          id: 'cd-jobs',
+          label: 'Briefs',
+          icon: Briefcase,
+          active: section === 'jobs' || section === 'proposals',
+          onSelect: () => router.push('/client/jobs'),
+        },
+        {
+          id: 'cd-contracts',
+          label: 'Contracts',
+          icon: CheckCircle2,
+          active: section === 'contracts' || section === 'milestones',
+          onSelect: () => router.push('/client/contracts'),
+        },
+        {
+          id: 'cd-billing',
+          label: 'Billing',
+          icon: CreditCard,
+          active: section === 'billing',
+          onSelect: () => router.push('/client/billing'),
+        },
+      ]}
+      commandItems={CLIENT_NAV.map((item) => ({
+        id: `cmd-client-${item.section}`,
+        group: 'Navigate',
+        label: item.label,
+        description: `Client route ${item.href}`,
+        icon: item.icon,
+        onSelect: () => router.push(item.href),
+      }))}
+    >
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <OrbitStatTile
+            label="Published Briefs"
+            value={String(myJobs.length)}
+            icon={Briefcase}
+            tone="indigo"
+            onClick={() => router.push('/client/jobs')}
+          />
+          <OrbitStatTile
+            label="Active Contracts"
+            value={String(
+              clientContracts.filter((c) => c.status === 'ACTIVE').length,
             )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Applicants loaded</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">{jobProposals.length}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4">
-            <p className="text-xs text-slate-500">Payments & Invoices</p>
-            <p className="text-xl font-semibold mt-1 tabular-nums">
-              {(finance?.payments.length ?? 0)} / {(finance?.invoices.length ?? 0)}
-            </p>
-          </div>
+            hint={
+              clientContracts.length > 0
+                ? `${clientContracts.filter((c) => c.status === 'COMPLETED').length} settled · ${clientContracts.length} total`
+                : 'Ready to hire'
+            }
+            icon={CheckCircle2}
+            tone="success"
+            onClick={() => router.push('/client/contracts')}
+          />
+          <OrbitStatTile
+            label="Applicants Loaded"
+            value={String(jobProposals.length)}
+            icon={FileText}
+            tone="blue"
+            onClick={() => router.push('/client/proposals')}
+          />
+          <OrbitStatTile
+            label="Orders / Invoices"
+            value={`${finance?.payments.length ?? 0} / ${finance?.invoices.length ?? 0}`}
+            icon={CreditCard}
+            tone="warning"
+            onClick={() => router.push('/client/billing')}
+          />
         </div>
 
         {section === 'post-job' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-6 space-y-5">
+          <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
@@ -490,7 +603,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     onClick={() => setWizardStep(step)}
                     className={`h-7 w-7 rounded-full text-xs font-medium cursor-pointer ${
                       wizardStep === step
-                        ? 'bg-[#14A800] text-white'
+                        ? 'bg-[var(--orbit-primary)] text-white'
                         : 'bg-zinc-100 text-zinc-600'
                     }`}
                   >
@@ -682,7 +795,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
             )}
 
             {wizardStep === 4 && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4 space-y-2 text-sm">
+              <div className="rounded-xl border border-[var(--orbit-border)] bg-slate-50 dark:bg-slate-900/60 p-4 space-y-2 text-sm">
                 <p>
                   <strong>Title:</strong> {title || 'Untitled brief'}
                 </p>
@@ -712,7 +825,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 <button
                   type="button"
                   onClick={() => setWizardStep((s) => Math.min(4, s + 1))}
-                  className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
+                  className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
                   Continue
                 </button>
@@ -730,7 +843,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     type="button"
                     disabled={isPublishing}
                     onClick={() => handlePublishJob('OPEN')}
-                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-medium text-white cursor-pointer"
+                    className="rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-5 py-2 text-xs font-medium text-white cursor-pointer"
                   >
                     {isPublishing ? 'Publishing...' : 'Publish project'}
                   </button>
@@ -743,7 +856,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         {section === 'dashboard' && (
           <form
             onSubmit={handleSaveClientProfile}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-3"
+            className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -757,7 +870,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               <button
                 type="submit"
                 disabled={isSavingProfile}
-                className="rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                className="rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
               >
                 {isSavingProfile ? 'Saving...' : 'Save profile'}
               </button>
@@ -822,7 +935,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               </div>
               <Link
                 href="/client/post-job"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-xs font-semibold text-white"
               >
                 <PlusCircle className="w-3.5 h-3.5" /> New project
               </Link>
@@ -835,7 +948,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     key={job.id}
                     className={`rounded-2xl border p-4 transition-colors space-y-2 ${
                       selectedJobId === job.id
-                        ? 'border-[#14A800] bg-[#EDF8EB]/60'
+                        ? 'border-[var(--orbit-primary)] bg-[var(--orbit-primary-soft)]'
                         : 'border-zinc-200 bg-white'
                     }`}
                   >
@@ -872,7 +985,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                           <button
                             type="button"
                             onClick={() => handleUpdateJobStatus(job.id, 'OPEN')}
-                            className="rounded-lg border border-[#14A800]/30 bg-[#EDF8EB] px-2.5 py-1 text-[11px] font-semibold text-[#0F6E00] cursor-pointer"
+                            className="rounded-lg border border-[var(--orbit-primary)]/30 bg-[var(--orbit-primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--orbit-primary)] cursor-pointer"
                           >
                             Reopen Hiring
                           </button>
@@ -914,7 +1027,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   return (
                     <div
                       key={prop.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-2 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -952,7 +1065,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                                 </div>
                                 <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                   <div
-                                    className="h-full rounded-full bg-emerald-500"
+                                    className="h-full rounded-full bg-[var(--orbit-primary)]"
                                     style={{ width: `${Math.max(0, Math.min(100, Number(val)))}%` }}
                                   />
                                 </div>
@@ -1024,7 +1137,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                             <button
                               type="button"
                               onClick={() => handleHireProposal(prop.id)}
-                              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer"
+                              className="rounded-xl bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-3.5 py-1.5 text-xs font-medium text-white cursor-pointer"
                             >
                               Hire & open contract
                             </button>
@@ -1060,7 +1173,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
               </div>
               <Link
                 href="/client/talent"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] hover:bg-[#108A00] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--orbit-primary)] hover:bg-[var(--orbit-primary-hover)] px-4 py-2 text-xs font-semibold text-white"
               >
                 <Search className="w-3.5 h-3.5" /> Discover specialists
               </Link>
@@ -1075,7 +1188,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                 {savedTalent.map((person) => (
                   <div
                     key={person.savedId}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-4 space-y-3"
+                    className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-4 space-y-3"
                   >
                     <div className="flex items-center gap-2.5">
                       <CircleAvatar
@@ -1157,7 +1270,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'projects' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+          <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               Deliverables & Task Execution Board
             </h2>
@@ -1198,7 +1311,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
         )}
 
         {section === 'milestones' && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1525] p-5 space-y-4">
+          <div className="rounded-2xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] text-[var(--orbit-text)] p-5 space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               All Milestone Escrow Schedules
             </h2>
@@ -1251,7 +1364,6 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <RoleAnalyticsPanel analytics={analytics} mode="CLIENT" isLoading={isLoading} />
         )}
       </div>
-    </div>
-    </div>
+    </OrbitWorkspaceShell>
   );
 }

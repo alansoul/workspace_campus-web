@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   FileDiff,
   FolderGit2,
@@ -39,6 +40,17 @@ import {
 } from '../../services/workflowV2.service';
 import type { MarketplaceContract } from '../../types/northstar.types';
 import { getApiErrorMessage } from '../../services/northstar.service';
+import {
+  OrbitBadge,
+  OrbitButton,
+  OrbitCard,
+  OrbitEmptyState,
+  OrbitFilterChip,
+  OrbitSectionHeader,
+  OrbitSkeleton,
+  OrbitStatTile,
+  orbitInputClass,
+} from '../orbit/OrbitPrimitives';
 
 interface PortfolioGrowthPanelProps {
   mode:
@@ -62,7 +74,6 @@ export function PortfolioGrowthPanel({
 }: PortfolioGrowthPanelProps) {
   const [loading, setLoading] = useState(false);
 
-  // Portfolio
   const [portfolio, setPortfolio] = useState<PortfolioProjectItem[]>([]);
   const [pfTitle, setPfTitle] = useState('');
   const [pfDesc, setPfDesc] = useState('');
@@ -70,7 +81,6 @@ export function PortfolioGrowthPanel({
   const [pfDemo, setPfDemo] = useState('');
   const [pfStack, setPfStack] = useState('React, TypeScript, PostgreSQL');
 
-  // Tracker & Change Orders
   const [selectedContractId, setSelectedContractId] = useState(contracts[0]?.id || '');
   const [sessions, setSessions] = useState<WorkSessionItem[]>([]);
   const [totalMins, setTotalMins] = useState(0);
@@ -84,7 +94,6 @@ export function PortfolioGrowthPanel({
   const [coReq, setCoReq] = useState('');
   const [coPrice, setCoPrice] = useState('1500');
 
-  // Consultations & Subscriptions
   const [consultations, setConsultations] = useState<ConsultationOfferingItem[]>([]);
   const [bookings, setBookings] = useState<ConsultationBookingItem[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionContractItem[]>([]);
@@ -93,21 +102,21 @@ export function PortfolioGrowthPanel({
   const [cPrice, setCPrice] = useState('499');
   const [cDuration, setCDuration] = useState<'30' | '60'>('30');
 
-  // Reputation
   const [reputation, setReputation] = useState<ReputationSummary | null>(null);
 
-  // Invitations & Saved Searches
   const [invitations, setInvitations] = useState<TalentInvitationItem[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
   const [searchLabel, setSearchLabel] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Notifications
   const [notifications, setNotifications] = useState<FreelanceNotificationItem[]>([]);
 
-  // AI Copilot
   const [aiMode, setAiMode] = useState<
-    'JOB_DESCRIPTION' | 'PROPOSAL_DRAFT' | 'MILESTONE_PLAN' | 'SERVICE_COPY' | 'PORTFOLIO_POLISH'
+    | 'JOB_DESCRIPTION'
+    | 'PROPOSAL_DRAFT'
+    | 'MILESTONE_PLAN'
+    | 'SERVICE_COPY'
+    | 'PORTFOLIO_POLISH'
   >('JOB_DESCRIPTION');
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBudget, setAiBudget] = useState('5000');
@@ -181,150 +190,154 @@ export function PortfolioGrowthPanel({
   if (mode === 'portfolio') {
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold text-zinc-900">Portfolio & Verified Credentials</h2>
-            <p className="text-sm text-zinc-500">
-              Showcase live demos, GitHub repositories, and verified university badges to clients worldwide.
-            </p>
-          </div>
-          {reputation && (
-            <div className="flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF8EB] px-3 py-1 text-xs font-semibold text-[#0F6E00]">
-                <Award className="h-3.5 w-3.5" /> {reputation.levelLabel}
-              </span>
-              {reputation.badges.map((b) => (
-                <span
-                  key={b.id}
-                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" /> {b.label}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <OrbitSectionHeader
+          eyebrow="Case Studies"
+          title="Portfolio & Verified Credentials"
+          description="Highlight shipped engineering work, Figma systems, live demos, and earned trust credentials."
+          actions={
+            reputation ? (
+              <div className="flex flex-wrap gap-1.5">
+                <OrbitBadge tone="indigo">
+                  <Award className="h-3.5 w-3.5" /> {reputation.levelLabel}
+                </OrbitBadge>
+                {reputation.badges.map((b) => (
+                  <OrbitBadge key={b.id} tone="success">
+                    <ShieldCheck className="h-3.5 w-3.5" /> {b.label}
+                  </OrbitBadge>
+                ))}
+              </div>
+            ) : undefined
+          }
+        />
 
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await workflowV2Service.createPortfolio({
-                title: pfTitle,
-                description: pfDesc,
-                githubUrl: pfGithub || undefined,
-                liveDemoUrl: pfDemo || undefined,
-                techStack: pfStack.split(',').map((s) => s.trim()).filter(Boolean),
-                isPinned: true,
-              });
-              toast.success('Portfolio project added!');
-              setPfTitle('');
-              setPfDesc('');
-              setPfGithub('');
-              setPfDemo('');
-              await loadData();
-            } catch (err) {
-              toast.error(getApiErrorMessage(err, 'Could not add portfolio project.'));
-            }
-          }}
-          className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3"
-        >
-          <h3 className="text-sm font-semibold text-zinc-900">Add Featured Portfolio Project</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              required
-              value={pfTitle}
-              onChange={(e) => setPfTitle(e.target.value)}
-              placeholder="Project title (e.g. Realtime Campus Escrow Platform)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
-            />
-            <input
-              value={pfStack}
-              onChange={(e) => setPfStack(e.target.value)}
-              placeholder="Tech stack (comma separated)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
-            />
-            <input
-              value={pfGithub}
-              onChange={(e) => setPfGithub(e.target.value)}
-              placeholder="GitHub repository URL (optional)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
-            />
-            <input
-              value={pfDemo}
-              onChange={(e) => setPfDemo(e.target.value)}
-              placeholder="Live demo URL (optional)"
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
-            />
-          </div>
-          <textarea
-            required
-            rows={2}
-            value={pfDesc}
-            onChange={(e) => setPfDesc(e.target.value)}
-            placeholder="Describe the problem solved, your role, and measurable outcome..."
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#14A800]"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
+        <OrbitCard>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await workflowV2Service.createPortfolio({
+                  title: pfTitle,
+                  description: pfDesc,
+                  githubUrl: pfGithub || undefined,
+                  liveDemoUrl: pfDemo || undefined,
+                  techStack: pfStack
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                  isPinned: true,
+                });
+                toast.success('Portfolio case study added.');
+                setPfTitle('');
+                setPfDesc('');
+                setPfGithub('');
+                setPfDemo('');
+                await loadData();
+              } catch (err) {
+                toast.error(
+                  getApiErrorMessage(err, 'Could not add portfolio project.'),
+                );
+              }
+            }}
+            className="space-y-4"
           >
-            <Plus className="h-3.5 w-3.5" /> Add to Portfolio
-          </button>
-        </form>
+            <h3 className="text-[15px] font-semibold text-[var(--orbit-text)]">
+              Publish New Case Study
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                required
+                value={pfTitle}
+                onChange={(e) => setPfTitle(e.target.value)}
+                placeholder="Project title (e.g., Campus Logistics Platform)"
+                className={orbitInputClass}
+              />
+              <input
+                value={pfStack}
+                onChange={(e) => setPfStack(e.target.value)}
+                placeholder="Capabilities / stack (comma separated)"
+                className={orbitInputClass}
+              />
+              <input
+                value={pfGithub}
+                onChange={(e) => setPfGithub(e.target.value)}
+                placeholder="Source repository URL (optional)"
+                className={orbitInputClass}
+              />
+              <input
+                value={pfDemo}
+                onChange={(e) => setPfDemo(e.target.value)}
+                placeholder="Live deployment or Figma URL (optional)"
+                className={orbitInputClass}
+              />
+            </div>
+            <textarea
+              required
+              rows={2}
+              value={pfDesc}
+              onChange={(e) => setPfDesc(e.target.value)}
+              placeholder="Summarize client goal, deliverables, and measurable outcome..."
+              className={`${orbitInputClass} py-2.5`}
+            />
+            <OrbitButton type="submit" size="sm">
+              <Plus className="h-3.5 w-3.5" /> Add Case Study
+            </OrbitButton>
+          </form>
+        </OrbitCard>
 
         {loading ? (
-          <div className="py-10 text-center text-sm text-zinc-500">Loading portfolio...</div>
+          <OrbitSkeleton rows={3} />
         ) : portfolio.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-            Add your best GitHub repos & live demos above to stand out to global clients.
-          </div>
+          <OrbitEmptyState
+            icon={FolderGit2}
+            title="No portfolio case studies published yet"
+            description="Publish shipped builds, repositories, and demos above to build instant buyer confidence."
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {portfolio.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3"
-              >
+              <OrbitCard key={item.id} className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
-                      {item.category}
-                    </span>
-                    <h3 className="mt-1.5 text-base font-semibold text-zinc-900">{item.title}</h3>
+                    <OrbitBadge tone="neutral">{item.category}</OrbitBadge>
+                    <h3 className="mt-2 text-[16px] font-semibold text-[var(--orbit-text)]">
+                      {item.title}
+                    </h3>
                   </div>
                   <button
                     type="button"
+                    aria-label={`Delete ${item.title}`}
                     onClick={async () => {
                       await workflowV2Service.deletePortfolio(item.id);
-                      toast.success('Removed project.');
+                      toast.success('Case study removed.');
                       await loadData();
                     }}
-                    className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    className="orbit-focus-ring rounded-lg p-1.5 text-[var(--orbit-text-muted)] hover:bg-[#D84F63]/10 hover:text-[var(--orbit-error)] cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="text-xs text-zinc-600 leading-relaxed">{item.description}</p>
+
+                <p className="text-[13px] text-[var(--orbit-text-secondary)] leading-relaxed">
+                  {item.description}
+                </p>
+
                 <div className="flex flex-wrap gap-1.5">
                   {item.techStack.map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-md bg-[#EDF8EB] px-2 py-0.5 text-[11px] font-medium text-[#0F6E00]"
-                    >
+                    <OrbitBadge key={t} tone="indigo">
                       {t}
-                    </span>
+                    </OrbitBadge>
                   ))}
                 </div>
-                <div className="flex flex-wrap gap-3 pt-1 text-xs font-medium">
+
+                <div className="flex flex-wrap gap-4 pt-2 border-t border-[var(--orbit-border)] text-[12.5px] font-medium">
                   {item.githubUrl && (
                     <a
                       href={item.githubUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-zinc-700 hover:text-[#14A800]"
+                      className="inline-flex items-center gap-1 text-[var(--orbit-text-secondary)] hover:text-[var(--orbit-primary)]"
                     >
-                      <FolderGit2 className="h-3.5 w-3.5" /> GitHub Repo
+                      <FolderGit2 className="h-3.5 w-3.5" /> Source Repo
                     </a>
                   )}
                   {item.liveDemoUrl && (
@@ -332,13 +345,13 @@ export function PortfolioGrowthPanel({
                       href={item.liveDemoUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[#14A800] hover:underline"
+                      className="inline-flex items-center gap-1 text-[var(--orbit-primary)] hover:underline"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" /> Live Demo
+                      <ExternalLink className="h-3.5 w-3.5" /> Live Showcase
                     </a>
                   )}
                 </div>
-              </article>
+              </OrbitCard>
             ))}
           </div>
         )}
@@ -347,148 +360,170 @@ export function PortfolioGrowthPanel({
   }
 
   // -------------------------------------------------------------------------
-  // PRIVACY-FIRST HOURLY WORK TRACKER & FORMAL CHANGE ORDERS
+  // HOURLY TRACKER & FORMAL CHANGE ORDERS
   // -------------------------------------------------------------------------
   if (mode === 'tracker') {
     const activeContract = contracts.find((c) => c.id === effectiveContractId);
     const isClient = activeContract?.client?.id === currentUserId;
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold text-zinc-900">
-              Hourly Work Tracker & Contract Change Orders
-            </h2>
-            <p className="text-sm text-zinc-500">
-              Privacy-first session timer (zero keystroke surveillance) and dual-approval scope change orders.
-            </p>
-          </div>
-          {contracts.length > 0 && (
-            <select
-              value={effectiveContractId}
-              onChange={(e) => setSelectedContractId(e.target.value)}
-              className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 outline-none focus:border-[#14A800]"
-            >
-              {contracts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <OrbitSectionHeader
+          eyebrow="Time & Scope Ledger"
+          title="Work Timer & Change Orders"
+          description="Privacy-first session timer (manual log with zero screenshot/keystroke tracking) plus structured contract scope add-ons."
+          actions={
+            contracts.length > 0 ? (
+              <select
+                aria-label="Select contract for tracker"
+                value={effectiveContractId}
+                onChange={(e) => setSelectedContractId(e.target.value)}
+                className={`${orbitInputClass} max-w-xs`}
+              >
+                {contracts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            ) : undefined
+          }
+        />
 
         {!effectiveContractId ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-            Open or accept a contract first to track hourly work sessions and manage change orders.
-          </div>
+          <OrbitEmptyState
+            icon={Clock}
+            title="No active contracts for time tracking"
+            description="Accept or launch an active contract to track manual work sessions and submit formal scope change orders."
+          />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Hourly Work Diary */}
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
-              <div className="flex items-center justify-between">
+            {/* Work Diary */}
+            <OrbitCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[#14A800]" />
-                  <h3 className="text-sm font-semibold text-zinc-900">Work Diary & Timer</h3>
+                  <Clock className="h-4 w-4 text-[var(--orbit-primary)]" />
+                  <h3 className="text-[15px] font-semibold text-[var(--orbit-text)]">
+                    Session Timer &amp; Timesheet
+                  </h3>
                 </div>
-                <span className="text-xs font-medium text-zinc-500 tabular-nums">
+                <span className="orbit-tabular text-[12px] font-medium text-[var(--orbit-text-secondary)]">
                   {totalMins}m logged · {approvedMins}m approved
                 </span>
               </div>
 
               {!isClient && (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <OrbitCard subtle padding="p-4" className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       value={trackerActivity}
                       onChange={(e) => setTrackerActivity(e.target.value)}
-                      placeholder="Activity label (Development, Design)"
-                      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none"
+                      placeholder="Track (Engineering, UI Design)"
+                      className={orbitInputClass}
                     />
                     <input
                       value={trackerMemo}
                       onChange={(e) => setTrackerMemo(e.target.value)}
-                      placeholder="Work memo (what you're shipping)"
-                      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none"
+                      placeholder="Session focus summary"
+                      className={orbitInputClass}
                     />
                   </div>
                   {activeSessionId ? (
-                    <button
-                      type="button"
+                    <OrbitButton
+                      variant="danger"
+                      size="sm"
                       onClick={async () => {
-                        await workflowV2Service.stopWorkSession(activeSessionId, trackerMemo);
-                        toast.success('Work session stopped & added to weekly timesheet.');
+                        await workflowV2Service.stopWorkSession(
+                          activeSessionId,
+                          trackerMemo,
+                        );
+                        toast.success('Work session logged to timesheet.');
                         setTrackerMemo('');
                         await loadData();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
                     >
-                      <Square className="h-3.5 w-3.5" /> Stop & Submit Session
-                    </button>
+                      <Square className="h-3.5 w-3.5" /> Stop &amp; Submit Session
+                    </OrbitButton>
                   ) : (
-                    <button
-                      type="button"
+                    <OrbitButton
+                      size="sm"
                       onClick={async () => {
-                        await workflowV2Service.startWorkSession(effectiveContractId, {
-                          activityLabel: trackerActivity,
-                          memo: trackerMemo,
-                        });
-                        toast.success('Work timer started.');
+                        await workflowV2Service.startWorkSession(
+                          effectiveContractId,
+                          {
+                            activityLabel: trackerActivity,
+                            memo: trackerMemo,
+                          },
+                        );
+                        toast.success('Work session timer running.');
                         await loadData();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
                     >
-                      <Play className="h-3.5 w-3.5" /> Start Work Timer
-                    </button>
+                      <Play className="h-3.5 w-3.5" /> Start Session Timer
+                    </OrbitButton>
                   )}
-                </div>
+                </OrbitCard>
               )}
 
               <div className="space-y-2">
                 {sessions.length === 0 ? (
-                  <p className="text-xs text-zinc-500">No work sessions recorded yet.</p>
+                  <p className="text-[13px] text-[var(--orbit-text-muted)] py-4 text-center">
+                    No recorded work sessions on this contract yet.
+                  </p>
                 ) : (
                   sessions.map((s) => (
                     <div
                       key={s.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-100 bg-zinc-50/70 p-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 p-3 text-[12.5px]"
                     >
                       <div>
-                        <p className="font-semibold text-zinc-800">
-                          {s.activityLabel} · {s.durationMinutes} min
+                        <p className="font-semibold text-[var(--orbit-text)]">
+                          {s.activityLabel} ·{' '}
+                          <span className="orbit-tabular">{s.durationMinutes} min</span>
                         </p>
-                        {s.memo && <p className="text-zinc-500">{s.memo}</p>}
+                        {s.memo && (
+                          <p className="text-[var(--orbit-text-secondary)]">{s.memo}</p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-700 border border-zinc-200">
+                      <div className="flex items-center gap-2">
+                        <OrbitBadge
+                          tone={
+                            s.status === 'APPROVED'
+                              ? 'success'
+                              : s.status === 'ACTIVE'
+                                ? 'citrus'
+                                : 'neutral'
+                          }
+                        >
                           {s.status}
-                        </span>
+                        </OrbitBadge>
                         {isClient && s.status === 'SUBMITTED' && (
-                          <button
-                            type="button"
+                          <OrbitButton
+                            size="sm"
                             onClick={async () => {
-                              await workflowV2Service.reviewWorkSession(s.id, 'APPROVED');
-                              toast.success('Time entry approved.');
+                              await workflowV2Service.reviewWorkSession(
+                                s.id,
+                                'APPROVED',
+                              );
+                              toast.success('Work session approved.');
                               await loadData();
                             }}
-                            className="rounded-full bg-[#14A800] px-2.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
                           >
                             Approve
-                          </button>
+                          </OrbitButton>
                         )}
                       </div>
                     </div>
                   ))
                 )}
               </div>
-            </section>
+            </OrbitCard>
 
-            {/* Formal Change Orders */}
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
+            {/* Change Orders */}
+            <OrbitCard className="space-y-4">
               <div className="flex items-center gap-2">
-                <FileDiff className="h-4 w-4 text-[#14A800]" />
-                <h3 className="text-sm font-semibold text-zinc-900">
-                  Change Orders (Scope & Budget Add-ons)
+                <FileDiff className="h-4 w-4 text-[var(--orbit-primary)]" />
+                <h3 className="text-[15px] font-semibold text-[var(--orbit-text)]">
+                  Scope Change Orders
                 </h3>
               </div>
 
@@ -498,92 +533,102 @@ export function PortfolioGrowthPanel({
                   try {
                     await workflowV2Service.createChangeOrder(effectiveContractId, {
                       title: coTitle,
-                      originalScope: coOrig || activeContract?.title || 'Original scope',
+                      originalScope:
+                        coOrig || activeContract?.title || 'Original scope',
                       requestedScope: coReq,
-                      additionalPriceMinor: Math.max(0, Number(coPrice) || 0) * 100,
+                      additionalPriceMinor:
+                        Math.max(0, Number(coPrice) || 0) * 100,
                     });
-                    toast.success('Change order proposed — awaiting counterparty approval.');
+                    toast.success('Change order proposed — awaiting partner sign-off.');
                     setCoTitle('');
                     setCoOrig('');
                     setCoReq('');
                     await loadData();
                   } catch (err) {
-                    toast.error(getApiErrorMessage(err, 'Could not create change order.'));
+                    toast.error(
+                      getApiErrorMessage(err, 'Could not propose change order.'),
+                    );
                   }
                 }}
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2"
+                className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 p-4 space-y-2.5"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     required
                     value={coTitle}
                     onChange={(e) => setCoTitle(e.target.value)}
-                    placeholder="Change title (e.g. Add Admin Export)"
-                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none"
+                    placeholder="Change title (e.g., Export Module)"
+                    className={orbitInputClass}
                   />
                   <input
                     required
                     type="number"
                     value={coPrice}
                     onChange={(e) => setCoPrice(e.target.value)}
-                    placeholder="Additional budget (₹)"
-                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none"
+                    placeholder="Add-on fee (INR)"
+                    className={`${orbitInputClass} orbit-tabular`}
                   />
                 </div>
                 <input
                   required
                   value={coReq}
                   onChange={(e) => setCoReq(e.target.value)}
-                  placeholder="Describe the added deliverables & timeline..."
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none"
+                  placeholder="Describe expanded scope & delivery impact..."
+                  className={orbitInputClass}
                 />
-                <button
-                  type="submit"
-                  className="rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer"
-                >
+                <OrbitButton type="submit" size="sm" variant="secondary">
                   Propose Change Order
-                </button>
+                </OrbitButton>
               </form>
 
               <div className="space-y-2">
                 {changeOrders.length === 0 ? (
-                  <p className="text-xs text-zinc-500">No scope change orders on this contract.</p>
+                  <p className="text-[13px] text-[var(--orbit-text-muted)] py-4 text-center">
+                    No change orders proposed on this contract.
+                  </p>
                 ) : (
                   changeOrders.map((co) => (
                     <div
                       key={co.id}
-                      className="rounded-xl border border-zinc-200 p-3 text-xs space-y-1.5"
+                      className="rounded-xl border border-[var(--orbit-border)] p-3.5 text-[12.5px] space-y-1.5"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-zinc-900">{co.title}</span>
-                        <span className="font-semibold text-[#14A800] tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--orbit-text)]">
+                          {co.title}
+                        </span>
+                        <span className="orbit-tabular font-semibold text-[var(--orbit-primary)]">
                           +{formatDisplayMoney(co.additionalPriceMinor, currency)}
                         </span>
                       </div>
-                      <p className="text-zinc-600">{co.requestedScope}</p>
+                      <p className="text-[var(--orbit-text-secondary)]">
+                        {co.requestedScope}
+                      </p>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-zinc-500">
-                          Status: <strong>{co.status}</strong> (Client: {co.clientApproved ? 'Yes' : 'Pending'} · Specialist: {co.freelancerApproved ? 'Yes' : 'Pending'})
+                        <span className="text-[11.5px] text-[var(--orbit-text-muted)]">
+                          {co.status} · Client: {co.clientApproved ? 'Approved' : 'Pending'} · Specialist:{' '}
+                          {co.freelancerApproved ? 'Approved' : 'Pending'}
                         </span>
                         {co.status === 'PENDING' && (
-                          <button
-                            type="button"
+                          <OrbitButton
+                            size="sm"
                             onClick={async () => {
-                              await workflowV2Service.respondChangeOrder(co.id, 'APPROVE');
-                              toast.success('Change order approved! New milestone added.');
+                              await workflowV2Service.respondChangeOrder(
+                                co.id,
+                                'APPROVE',
+                              );
+                              toast.success('Change order approved! Milestone added.');
                               await loadData();
                             }}
-                            className="rounded-full bg-[#14A800] px-3 py-1 text-[10px] font-semibold text-white cursor-pointer"
                           >
                             Approve Change
-                          </button>
+                          </OrbitButton>
                         )}
                       </div>
                     </div>
                   ))
                 )}
               </div>
-            </section>
+            </OrbitCard>
           </div>
         )}
       </div>
@@ -591,25 +636,24 @@ export function PortfolioGrowthPanel({
   }
 
   // -------------------------------------------------------------------------
-  // PAID LIVEKIT CONSULTATIONS & RECURRING SUBSCRIPTIONS
+  // CONSULTATIONS & RETAINERS
   // -------------------------------------------------------------------------
   if (mode === 'consultations') {
     return (
       <div className="space-y-6">
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900">
-            Paid 1:1 Consultations & Recurring Subscriptions
-          </h2>
-          <p className="text-sm text-zinc-500">
-            Book 30 or 60-minute LiveKit expert sessions or set up monthly retainers with specialists.
-          </p>
-        </div>
+        <OrbitSectionHeader
+          eyebrow="Advisory & Retainers"
+          title="1:1 Consultations & Recurring Retainers"
+          description="Schedule 30 or 60-minute LiveKit consultation rooms and manage active weekly/monthly retainers."
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
+          <OrbitCard className="space-y-4">
             <div className="flex items-center gap-2">
-              <Video className="h-4 w-4 text-[#14A800]" />
-              <h3 className="text-sm font-semibold text-zinc-900">Offer a Paid Consultation</h3>
+              <Video className="h-4 w-4 text-[var(--orbit-primary)]" />
+              <h3 className="text-[15px] font-semibold text-[var(--orbit-text)]">
+                Offer Consultation Session
+              </h3>
             </div>
             <form
               onSubmit={async (e) => {
@@ -620,33 +664,33 @@ export function PortfolioGrowthPanel({
                   durationMinutes: Number(cDuration),
                   priceMinor: Math.max(100, Number(cPrice) || 499) * 100,
                 });
-                toast.success('Consultation offering published!');
+                toast.success('Consultation slot published.');
                 setCTitle('');
                 setCDesc('');
                 await loadData();
               }}
-              className="space-y-2.5"
+              className="space-y-3"
             >
               <input
                 required
                 value={cTitle}
                 onChange={(e) => setCTitle(e.target.value)}
-                placeholder="e.g. 30-Min Full-Stack Architecture & Code Review"
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                placeholder="e.g., 30-Min Architecture & Code Audit"
+                className={orbitInputClass}
               />
               <textarea
                 required
                 rows={2}
                 value={cDesc}
                 onChange={(e) => setCDesc(e.target.value)}
-                placeholder="What will clients walk away with?"
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
+                placeholder="Key outcomes, technical critique, or roadmap review..."
+                className={`${orbitInputClass} py-2`}
               />
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <select
                   value={cDuration}
                   onChange={(e) => setCDuration(e.target.value as '30' | '60')}
-                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                  className={`${orbitInputClass} w-auto`}
                 >
                   <option value="30">30 minutes</option>
                   <option value="60">60 minutes</option>
@@ -655,175 +699,202 @@ export function PortfolioGrowthPanel({
                   type="number"
                   value={cPrice}
                   onChange={(e) => setCPrice(e.target.value)}
-                  placeholder="Fee (₹)"
-                  className="w-28 rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                  placeholder="Fee (INR)"
+                  className={`${orbitInputClass} w-28 orbit-tabular`}
                 />
-                <button
-                  type="submit"
-                  className="rounded-full bg-[#14A800] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108A00] cursor-pointer"
-                >
-                  Publish
-                </button>
+                <OrbitButton type="submit" size="sm">
+                  Publish Slot
+                </OrbitButton>
               </div>
             </form>
 
-            <div className="space-y-2.5 pt-2 border-t border-zinc-100">
-              <p className="text-xs font-semibold text-zinc-700">Available Experts ({consultations.length})</p>
+            <div className="space-y-2.5 pt-3 border-t border-[var(--orbit-border)]">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--orbit-text-muted)]">
+                Available Specialists ({consultations.length})
+              </p>
               {consultations.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--orbit-border)] p-3"
                 >
                   <div>
-                    <p className="text-xs font-semibold text-zinc-900">{c.title}</p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-[13px] font-semibold text-[var(--orbit-text)]">
+                      {c.title}
+                    </p>
+                    <p className="orbit-tabular text-[12px] text-[var(--orbit-text-secondary)]">
                       {c.expert?.fullName || 'Expert'} · {c.durationMinutes} min ·{' '}
                       {formatDisplayMoney(c.priceMinor, currency)}
                     </p>
                   </div>
                   {c.expertId !== currentUserId && (
-                    <button
-                      type="button"
+                    <OrbitButton
+                      size="sm"
                       onClick={async () => {
                         const tomorrow = new Date(Date.now() + 86400 * 1000).toISOString();
                         await workflowV2Service.bookConsultation(c.id, {
                           scheduledAt: tomorrow,
-                          clientNotes: 'Booked via Northstar Workflow',
+                          clientNotes: 'Booked via Northstar Orbit',
                         });
-                        toast.success('Consultation booked with LiveKit video room!');
+                        toast.success('Consultation reserved with LiveKit room code.');
                         await loadData();
                       }}
-                      className="rounded-full bg-[#14A800] px-3.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
                     >
                       Book Session
-                    </button>
+                    </OrbitButton>
                   )}
                 </div>
               ))}
             </div>
-          </section>
+          </OrbitCard>
 
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
+          <OrbitCard className="space-y-4">
             <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[#14A800]" />
-              <h3 className="text-sm font-semibold text-zinc-900">
-                Booked LiveKit Calls ({bookings.length}) & Retainers ({subscriptions.length})
+              <Calendar className="h-4 w-4 text-[var(--orbit-primary)]" />
+              <h3 className="text-[15px] font-semibold text-[var(--orbit-text)]">
+                Booked LiveKit Calls ({bookings.length}) &amp; Retainers ({subscriptions.length})
               </h3>
             </div>
-            {bookings.map((b) => (
-              <div
-                key={b.id}
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-1"
-              >
-                <p className="font-semibold text-zinc-900">
-                  {b.offering?.title || '1:1 Consultation'} ({b.durationMinutes}m)
-                </p>
-                <p className="text-zinc-500">
-                  Scheduled: {new Date(b.scheduledAt).toLocaleString()} · Room: <code>{b.livekitRoomName}</code>
-                </p>
-              </div>
-            ))}
-            <div className="pt-2 border-t border-zinc-100 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
-                <Repeat className="h-3.5 w-3.5 text-[#14A800]" /> Active Recurring Subscriptions
+
+            {bookings.length === 0 ? (
+              <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
+                No scheduled consultation calls yet.
+              </p>
+            ) : (
+              bookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/60 p-3 text-[12.5px] space-y-1"
+                >
+                  <p className="font-semibold text-[var(--orbit-text)]">
+                    {b.offering?.title || '1:1 Consultation'} ({b.durationMinutes}m)
+                  </p>
+                  <p className="text-[var(--orbit-text-secondary)]">
+                    Scheduled: {new Date(b.scheduledAt).toLocaleString()} · LiveKit room:{' '}
+                    <code className="font-mono text-[var(--orbit-primary)]">
+                      {b.livekitRoomName}
+                    </code>
+                  </p>
+                </div>
+              ))
+            )}
+
+            <div className="pt-3 border-t border-[var(--orbit-border)] space-y-2.5">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--orbit-text)]">
+                <Repeat className="h-3.5 w-3.5 text-[var(--orbit-primary)]" /> Active Retainers
               </div>
               {subscriptions.length === 0 ? (
-                <p className="text-xs text-zinc-500">No recurring monthly/weekly retainers active yet.</p>
+                <p className="text-[12.5px] text-[var(--orbit-text-muted)]">
+                  No recurring weekly or monthly retainers active yet.
+                </p>
               ) : (
                 subscriptions.map((sub) => (
                   <div
                     key={sub.id}
-                    className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-[var(--orbit-border)] p-3 text-[12.5px]"
                   >
                     <div>
-                      <p className="font-semibold text-zinc-900">{sub.title}</p>
-                      <p className="text-zinc-500">
-                        {sub.billingCycle} · {formatDisplayMoney(sub.priceMinor, currency)} · {sub.status}
+                      <p className="font-semibold text-[var(--orbit-text)]">
+                        {sub.title}
+                      </p>
+                      <p className="orbit-tabular text-[var(--orbit-text-secondary)]">
+                        {sub.billingCycle} ·{' '}
+                        {formatDisplayMoney(sub.priceMinor, currency)} · {sub.status}
                       </p>
                     </div>
                     {sub.status === 'ACTIVE' && (
-                      <button
-                        type="button"
+                      <OrbitButton
+                        size="sm"
+                        variant="secondary"
                         onClick={async () => {
-                          await workflowV2Service.updateSubscription(sub.id, 'PAUSED');
-                          toast.success('Subscription paused.');
+                          await workflowV2Service.updateSubscription(
+                            sub.id,
+                            'PAUSED',
+                          );
+                          toast.success('Retainer paused.');
                           await loadData();
                         }}
-                        className="rounded-full border border-zinc-300 px-3 py-1 text-[11px] font-medium cursor-pointer"
                       >
                         Pause
-                      </button>
+                      </OrbitButton>
                     )}
                   </div>
                 ))
               )}
             </div>
-          </section>
+          </OrbitCard>
         </div>
       </div>
     );
   }
 
   // -------------------------------------------------------------------------
-  // TRANSPARENT REPUTATION LEVELS
+  // REPUTATION STANDING
   // -------------------------------------------------------------------------
   if (mode === 'reputation') {
-    const tiers = ['Newcomer', 'Rising Talent', 'Established Professional', 'Expert Professional', 'Top Professional', 'Northstar Verified Pro'];
+    const tiers = [
+      'Newcomer',
+      'Rising Talent',
+      'Established Professional',
+      'Expert Professional',
+      'Top Professional',
+      'Northstar Verified Pro',
+    ];
     return (
       <div className="space-y-5">
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900">Reputation & Professional Levels</h2>
-          <p className="text-sm text-zinc-500">
-            Transparent, earned performance tiers — never pay-to-win badges.
-          </p>
-        </div>
+        <OrbitSectionHeader
+          eyebrow="Verified Trust"
+          title="Reputation & Standing"
+          description="Transparent merit progression driven by settled milestones, on-time delivery, and verified client ratings."
+        />
         {loading || !reputation ? (
-          <div className="py-10 text-center text-sm text-zinc-500">Calculating reputation...</div>
+          <OrbitSkeleton rows={2} />
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                <p className="text-xs text-zinc-500">Current Level</p>
-                <p className="mt-1 text-lg font-bold text-[#14A800]">{reputation.levelLabel}</p>
-              </div>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                <p className="text-xs text-zinc-500">Reliability Score</p>
-                <p className="mt-1 text-lg font-bold text-zinc-900 tabular-nums">
-                  {reputation.reliabilityScore}%
-                </p>
-              </div>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                <p className="text-xs text-zinc-500">Completed Projects</p>
-                <p className="mt-1 text-lg font-bold text-zinc-900 tabular-nums">
-                  {reputation.completedProjects}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                <p className="text-xs text-zinc-500">Client Rating</p>
-                <p className="mt-1 text-lg font-bold text-zinc-900 tabular-nums">
-                  {reputation.averageRating.toFixed(1)} ★ ({reputation.reviewCount})
-                </p>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <OrbitStatTile
+                label="Current Tier"
+                value={reputation.levelLabel}
+                tone="indigo"
+                icon={Award}
+              />
+              <OrbitStatTile
+                label="Reliability Score"
+                value={`${reputation.reliabilityScore}%`}
+                tone="success"
+                icon={ShieldCheck}
+              />
+              <OrbitStatTile
+                label="Completed Projects"
+                value={String(reputation.completedProjects)}
+                tone="blue"
+                icon={CheckCircle2}
+              />
+              <OrbitStatTile
+                label="Average Rating"
+                value={`${reputation.averageRating.toFixed(1)} ★ (${reputation.reviewCount})`}
+                tone="warning"
+                icon={Sparkles}
+              />
             </div>
 
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
-              <p className="text-sm font-semibold text-zinc-900">Progression Ladder</p>
+            <OrbitCard className="space-y-3">
+              <p className="text-[14px] font-semibold text-[var(--orbit-text)]">
+                Milestone Progression Ladder
+              </p>
               <div className="flex flex-wrap gap-2">
                 {tiers.map((tier) => (
-                  <span
+                  <OrbitFilterChip
                     key={tier}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                      reputation.levelLabel === tier
-                        ? 'bg-[#14A800] text-white'
-                        : 'border border-zinc-200 bg-zinc-50 text-zinc-600'
-                    }`}
-                  >
-                    {tier}
-                  </span>
+                    label={tier}
+                    active={reputation.levelLabel === tier}
+                    onClick={() => undefined}
+                  />
                 ))}
               </div>
-              <p className="text-xs text-zinc-500">{reputation.criteriaExplanation}</p>
-            </div>
+              <p className="text-[13px] text-[var(--orbit-text-secondary)] leading-relaxed">
+                {reputation.criteriaExplanation}
+              </p>
+            </OrbitCard>
           </div>
         )}
       </div>
@@ -836,52 +907,64 @@ export function PortfolioGrowthPanel({
   if (mode === 'invitations') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
-          <h3 className="text-base font-semibold text-zinc-900">Direct Talent Invitations</h3>
+        <OrbitCard className="space-y-4">
+          <h3 className="text-[16px] font-semibold text-[var(--orbit-text)]">
+            Direct Project Invitations
+          </h3>
           {invitations.length === 0 ? (
-            <p className="text-xs text-zinc-500">No invitations yet.</p>
+            <p className="text-[13px] text-[var(--orbit-text-muted)]">
+              No direct client invitations right now.
+            </p>
           ) : (
             invitations.map((inv) => (
-              <div key={inv.id} className="rounded-xl border border-zinc-200 p-3 text-xs space-y-1.5">
-                <p className="font-semibold text-zinc-900">{inv.job?.title || 'Project Invitation'}</p>
-                <p className="text-zinc-600">{inv.message}</p>
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-zinc-500">{inv.status}</span>
-                  {inv.freelancerId === currentUserId && inv.status === 'PENDING' && (
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await workflowV2Service.respondInvitation(inv.id, 'ACCEPTED');
-                          toast.success('Invitation accepted!');
-                          await loadData();
-                        }}
-                        className="rounded-full bg-[#14A800] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await workflowV2Service.respondInvitation(inv.id, 'DECLINED');
-                          await loadData();
-                        }}
-                        className="rounded-full border border-zinc-300 px-3 py-1 text-[11px] cursor-pointer"
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  )}
+              <div
+                key={inv.id}
+                className="rounded-xl border border-[var(--orbit-border)] p-3.5 text-[12.5px] space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-[var(--orbit-text)]">
+                    {inv.job?.title || 'Project Invitation'}
+                  </p>
+                  <OrbitBadge tone={inv.status === 'ACCEPTED' ? 'success' : 'neutral'}>
+                    {inv.status}
+                  </OrbitBadge>
                 </div>
+                <p className="text-[var(--orbit-text-secondary)]">{inv.message}</p>
+                {inv.freelancerId === currentUserId && inv.status === 'PENDING' && (
+                  <div className="flex gap-2 pt-1">
+                    <OrbitButton
+                      size="sm"
+                      onClick={async () => {
+                        await workflowV2Service.respondInvitation(inv.id, 'ACCEPTED');
+                        toast.success('Invitation accepted.');
+                        await loadData();
+                      }}
+                    >
+                      Accept Invite
+                    </OrbitButton>
+                    <OrbitButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await workflowV2Service.respondInvitation(inv.id, 'DECLINED');
+                        await loadData();
+                      }}
+                    >
+                      Decline
+                    </OrbitButton>
+                  </div>
+                )}
               </div>
             ))
           )}
-        </section>
+        </OrbitCard>
 
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+        <OrbitCard className="space-y-4">
           <div className="flex items-center gap-2">
-            <BookmarkCheck className="h-4 w-4 text-[#14A800]" />
-            <h3 className="text-base font-semibold text-zinc-900">Saved Searches & Job Alerts</h3>
+            <BookmarkCheck className="h-4 w-4 text-[var(--orbit-primary)]" />
+            <h3 className="text-[16px] font-semibold text-[var(--orbit-text)]">
+              Saved Brief Searches &amp; Alerts
+            </h3>
           </div>
           <form
             onSubmit={async (e) => {
@@ -891,7 +974,7 @@ export function PortfolioGrowthPanel({
                 label: searchLabel,
                 query: searchQuery,
               });
-              toast.success('Saved search alert enabled!');
+              toast.success('Search alert enabled.');
               setSearchLabel('');
               setSearchQuery('');
               await loadData();
@@ -902,47 +985,48 @@ export function PortfolioGrowthPanel({
               required
               value={searchLabel}
               onChange={(e) => setSearchLabel(e.target.value)}
-              placeholder="Alert label (e.g. React + Next.js)"
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#14A800]"
+              placeholder="Alert label (e.g., Next.js + Prisma)"
+              className={`${orbitInputClass} flex-1 min-w-[140px]`}
             />
             <input
               required
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Keywords"
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#14A800]"
+              className={`${orbitInputClass} flex-1 min-w-[120px]`}
             />
-            <button
-              type="submit"
-              className="rounded-full bg-[#14A800] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
-            >
+            <OrbitButton type="submit" size="sm">
               Save Alert
-            </button>
+            </OrbitButton>
           </form>
+
           <div className="space-y-2">
             {savedSearches.map((ss) => (
               <div
                 key={ss.id}
-                className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface-2)]/50 px-3.5 py-2.5 text-[12.5px]"
               >
                 <div>
-                  <p className="font-semibold text-zinc-900">{ss.label}</p>
-                  <p className="text-zinc-500">Query: &ldquo;{ss.query}&rdquo;</p>
+                  <p className="font-semibold text-[var(--orbit-text)]">{ss.label}</p>
+                  <p className="text-[var(--orbit-text-secondary)]">
+                    Query: &ldquo;{ss.query}&rdquo;
+                  </p>
                 </div>
                 <button
                   type="button"
+                  aria-label={`Delete saved alert ${ss.label}`}
                   onClick={async () => {
                     await workflowV2Service.deleteSavedSearch(ss.id);
                     await loadData();
                   }}
-                  className="text-zinc-400 hover:text-rose-600 cursor-pointer"
+                  className="text-[var(--orbit-text-muted)] hover:text-[var(--orbit-error)] cursor-pointer p-1"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
           </div>
-        </section>
+        </OrbitCard>
       </div>
     );
   }
@@ -952,42 +1036,52 @@ export function PortfolioGrowthPanel({
   // -------------------------------------------------------------------------
   if (mode === 'notifications') {
     return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-[#14A800]" />
-            <h2 className="text-xl font-semibold text-zinc-900">Marketplace Notifications</h2>
-          </div>
-          <button
-            type="button"
-            onClick={async () => {
-              await workflowV2Service.markAllNotificationsRead();
-              toast.success('All notifications marked read.');
-              await loadData();
-            }}
-            className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
-          >
-            Mark all read
-          </button>
-        </div>
+      <div className="space-y-5">
+        <OrbitSectionHeader
+          eyebrow="Inbox"
+          title="Workflow Notifications"
+          description="Real-time order events, milestone escrow transitions, review alerts, and team invites."
+          actions={
+            <OrbitButton
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                await workflowV2Service.markAllNotificationsRead();
+                toast.success('All notifications marked read.');
+                await loadData();
+              }}
+            >
+              Mark all read
+            </OrbitButton>
+          }
+        />
         {notifications.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-            All caught up! Orders, invitations, deliveries, and milestone alerts appear here.
-          </div>
+          <OrbitEmptyState
+            icon={Bell}
+            title="All caught up"
+            description="Orders, milestone updates, invitations, and dispute alerts will appear here."
+          />
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {notifications.map((n) => (
               <div
                 key={n.id}
-                className={`rounded-2xl border p-4 ${
+                className={`rounded-2xl border p-4 transition-colors ${
                   n.isRead
-                    ? 'border-zinc-200 bg-white'
-                    : 'border-[#14A800]/30 bg-[#EDF8EB]/40'
+                    ? 'border-[var(--orbit-border)] bg-[var(--orbit-surface)]'
+                    : 'border-[var(--orbit-primary)]/40 bg-[var(--orbit-primary-soft)]'
                 }`}
               >
-                <p className="text-sm font-semibold text-zinc-900">{n.title}</p>
-                <p className="mt-0.5 text-xs text-zinc-600">{n.body}</p>
-                <p className="mt-1 text-[11px] text-zinc-400">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[14px] font-semibold text-[var(--orbit-text)]">
+                    {n.title}
+                  </p>
+                  {!n.isRead && <OrbitBadge tone="indigo">Unread</OrbitBadge>}
+                </div>
+                <p className="mt-1 text-[13px] text-[var(--orbit-text-secondary)]">
+                  {n.body}
+                </p>
+                <p className="mt-1.5 text-[11.5px] text-[var(--orbit-text-muted)]">
                   {new Date(n.createdAt).toLocaleString()}
                 </p>
               </div>
@@ -999,125 +1093,127 @@ export function PortfolioGrowthPanel({
   }
 
   // -------------------------------------------------------------------------
-  // CONTEXT-AWARE WORKFLOW AI ASSISTANT (Uma-inspired)
+  // WORKFLOW AI COPILOT (Split Workspace)
   // -------------------------------------------------------------------------
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-semibold text-zinc-900 flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-[#14A800]" /> Northstar Workflow AI Assistant
-        </h2>
-        <p className="text-sm text-zinc-500">
-          Generate crisp job briefs, milestone plans, winning proposals, and 3-tier service listings in seconds.
-        </p>
-      </div>
+      <OrbitSectionHeader
+        eyebrow="Copilot Studio"
+        title="Workflow AI Assistant"
+        description="Draft structured client project briefs, tailored proposal pitches, milestone schedules, and 3-tier service listings."
+      />
 
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setAiRunning(true);
-          try {
-            const res = await workflowV2Service.runAiAssist({
-              mode: aiMode,
-              prompt: aiPrompt,
-              budgetRupees: Number(aiBudget) || 5000,
-              skills: aiSkills.split(',').map((s) => s.trim()).filter(Boolean),
-            });
-            setAiOutput(res.output);
-          } catch (err) {
-            toast.error(getApiErrorMessage(err, 'AI generation failed.'));
-          } finally {
-            setAiRunning(false);
-          }
-        }}
-        className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4"
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ['JOB_DESCRIPTION', 'Job Brief'],
-              ['PROPOSAL_DRAFT', 'Proposal Draft'],
-              ['MILESTONE_PLAN', 'Milestone Plan'],
-              ['SERVICE_COPY', '3-Tier Service Copy'],
-              ['PORTFOLIO_POLISH', 'Portfolio Polish'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setAiMode(id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                aiMode === id
-                  ? 'bg-[#14A800] text-white'
-                  : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-5 items-start">
+        <OrbitCard>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setAiRunning(true);
+              try {
+                const res = await workflowV2Service.runAiAssist({
+                  mode: aiMode,
+                  prompt: aiPrompt,
+                  budgetRupees: Number(aiBudget) || 5000,
+                  skills: aiSkills
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                });
+                setAiOutput(res.output);
+              } catch (err) {
+                toast.error(getApiErrorMessage(err, 'AI generation failed.'));
+              } finally {
+                setAiRunning(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['JOB_DESCRIPTION', 'Project Brief'],
+                  ['PROPOSAL_DRAFT', 'Proposal Pitch'],
+                  ['MILESTONE_PLAN', 'Milestone Schedule'],
+                  ['SERVICE_COPY', 'Service Tiers'],
+                  ['PORTFOLIO_POLISH', 'Case Study Polish'],
+                ] as const
+              ).map(([id, label]) => (
+                <OrbitFilterChip
+                  key={id}
+                  label={label}
+                  active={aiMode === id}
+                  onClick={() => setAiMode(id)}
+                />
+              ))}
+            </div>
 
-        <textarea
-          required
-          rows={3}
-          value={aiPrompt}
-          onChange={(e) => setAiPrompt(e.target.value)}
-          placeholder="Describe your project, job brief, or service idea..."
-          className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#14A800]"
-        />
+            <textarea
+              required
+              rows={4}
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="Describe scope, target deliverables, or client constraints..."
+              className={`${orbitInputClass} py-2.5`}
+            />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input
-            type="number"
-            value={aiBudget}
-            onChange={(e) => setAiBudget(e.target.value)}
-            placeholder="Target budget (₹)"
-            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
-          />
-          <input
-            value={aiSkills}
-            onChange={(e) => setAiSkills(e.target.value)}
-            placeholder="Skills (comma separated)"
-            className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#14A800]"
-          />
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="number"
+                value={aiBudget}
+                onChange={(e) => setAiBudget(e.target.value)}
+                placeholder="Target budget (INR)"
+                className={`${orbitInputClass} orbit-tabular`}
+              />
+              <input
+                value={aiSkills}
+                onChange={(e) => setAiSkills(e.target.value)}
+                placeholder="Core stack / skills"
+                className={orbitInputClass}
+              />
+            </div>
 
-        <button
-          type="submit"
-          disabled={aiRunning}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#14A800] px-5 py-2 text-xs font-semibold text-white hover:bg-[#108A00] disabled:opacity-50 cursor-pointer"
-        >
-          {aiRunning ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5" />
-          )}
-          <span>{aiRunning ? 'Generating...' : 'Generate with Workflow AI'}</span>
-        </button>
+            <OrbitButton type="submit" disabled={aiRunning}>
+              {aiRunning ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              <span>{aiRunning ? 'Synthesizing...' : 'Generate Structured Draft'}</span>
+            </OrbitButton>
+          </form>
+        </OrbitCard>
 
-        {aiOutput && (
-          <div className="rounded-xl border border-[#14A800]/30 bg-[#EDF8EB]/40 p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F6E00]">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Generated Draft
-              </span>
-              <button
-                type="button"
+        <OrbitCard subtle className="space-y-3 min-h-[260px] flex flex-col">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--orbit-primary)]">
+              <CheckCircle2 className="h-4 w-4" /> Structured Draft Preview
+            </span>
+            {aiOutput && (
+              <OrbitButton
+                size="sm"
+                variant="secondary"
                 onClick={() => {
                   void navigator.clipboard?.writeText(aiOutput);
-                  toast.success('Copied to clipboard!');
+                  toast.success('Draft copied to clipboard.');
                 }}
-                className="text-xs font-semibold text-[#14A800] hover:underline cursor-pointer"
               >
-                Copy
-              </button>
-            </div>
-            <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-800">
+                <Copy className="w-3.5 h-3.5" /> Copy
+              </OrbitButton>
+            )}
+          </div>
+
+          {aiOutput ? (
+            <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-[var(--orbit-text)] rounded-xl border border-[var(--orbit-border)] bg-[var(--orbit-surface)] p-4 flex-1">
               {aiOutput}
             </pre>
-          </div>
-        )}
-      </form>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-[13px] text-[var(--orbit-text-muted)]">
+              <Sparkles className="w-6 h-6 mb-2 text-[var(--orbit-primary)] opacity-70" />
+              Select a drafting preset on the left and enter your context to synthesize a ready-to-use deliverable.
+            </div>
+          )}
+        </OrbitCard>
+      </div>
     </div>
   );
 }
