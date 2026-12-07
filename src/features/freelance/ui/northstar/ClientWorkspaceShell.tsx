@@ -5,17 +5,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BarChart3,
+  Bell,
   Briefcase,
   CheckCircle2,
   CreditCard,
   FileText,
   FolderKanban,
+  Handshake,
   Layers,
   MessageSquare,
   PlusCircle,
   Search,
+  ShoppingBag,
+  Sparkles,
   Star,
   Users,
+  Video,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
@@ -35,8 +40,14 @@ import type {
   RoleAnalyticsResponse,
   SavedTalentEntry,
 } from '../../types/northstar.types';
-import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
+import {
+  WorkspaceModeSwitcher,
+  WORKSPACE_MODE_ROUTES,
+  isUserAdminCapable,
+} from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
+import { ServicesMarketplacePanel } from './ServicesMarketplacePanel';
+import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
 import { ContractRoomPanel } from './ContractRoomPanel';
 import {
   ContractMessagesHub,
@@ -70,6 +81,11 @@ const clientShellCache = new Map<
 
 export type ClientSection =
   | 'dashboard'
+  | 'notifications'
+  | 'services'
+  | 'orders'
+  | 'offers'
+  | 'consultations'
   | 'post-job'
   | 'jobs'
   | 'proposals'
@@ -81,28 +97,77 @@ export type ClientSection =
   | 'messages'
   | 'billing'
   | 'reviews'
-  | 'analytics';
+  | 'analytics'
+  | 'ai';
 
-const CLIENT_NAV: Array<{
-  section: ClientSection;
-  href: string;
+interface ClientNavGroup {
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { section: 'dashboard', href: '/client/dashboard', label: 'Hiring overview', icon: Layers },
-  { section: 'post-job', href: '/client/post-job', label: 'Post a project', icon: PlusCircle },
-  { section: 'jobs', href: '/client/jobs', label: 'My job posts', icon: Briefcase },
-  { section: 'proposals', href: '/client/proposals', label: 'Applicants', icon: FileText },
-  { section: 'talent', href: '/client/talent', label: 'Find talent', icon: Search },
-  { section: 'saved-talent', href: '/client/saved-talent', label: 'Saved talent', icon: Users },
-  { section: 'contracts', href: '/client/contracts', label: 'Contracts', icon: CheckCircle2 },
-  { section: 'projects', href: '/client/projects', label: 'Projects', icon: FolderKanban },
-  { section: 'milestones', href: '/client/milestones', label: 'Milestones & Escrow', icon: CreditCard },
-  { section: 'messages', href: '/client/messages', label: 'Messages', icon: MessageSquare },
-  { section: 'billing', href: '/client/billing', label: 'Billing & Invoices', icon: CreditCard },
-  { section: 'reviews', href: '/client/reviews', label: 'Reviews', icon: Star },
-  { section: 'analytics', href: '/client/analytics', label: 'Analytics', icon: BarChart3 },
+  items: Array<{
+    section: ClientSection;
+    href: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
+}
+
+const CLIENT_NAV_GROUPS: ClientNavGroup[] = [
+  {
+    label: 'Overview',
+    items: [
+      { section: 'dashboard', href: '/client/dashboard', label: 'Dashboard', icon: Layers },
+      { section: 'notifications', href: '/client/notifications', label: 'Activity & Alerts', icon: Bell },
+    ],
+  },
+  {
+    label: 'Hire Talent',
+    items: [
+      { section: 'services', href: '/client/services', label: 'Browse Services', icon: ShoppingBag },
+      { section: 'talent', href: '/client/talent', label: 'Find Freelancers', icon: Search },
+      { section: 'saved-talent', href: '/client/saved-talent', label: 'Saved Talent', icon: Users },
+    ],
+  },
+  {
+    label: 'Project Management',
+    items: [
+      { section: 'post-job', href: '/client/post-job', label: 'Post a Project', icon: PlusCircle },
+      { section: 'jobs', href: '/client/jobs', label: 'My Job Posts', icon: Briefcase },
+      { section: 'proposals', href: '/client/proposals', label: 'Applicants', icon: FileText },
+    ],
+  },
+  {
+    label: 'Purchases',
+    items: [
+      { section: 'orders', href: '/client/orders', label: 'Service Orders', icon: ShoppingBag },
+      { section: 'offers', href: '/client/offers', label: 'Custom Offers', icon: Handshake },
+      { section: 'consultations', href: '/client/consultations', label: 'Consultations & Retainers', icon: Video },
+    ],
+  },
+  {
+    label: 'Contract Management',
+    items: [
+      { section: 'contracts', href: '/client/contracts', label: 'Active Contracts', icon: CheckCircle2 },
+      { section: 'projects', href: '/client/projects', label: 'Projects & Tasks', icon: FolderKanban },
+      { section: 'milestones', href: '/client/milestones', label: 'Milestones & Escrow', icon: CreditCard },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { section: 'messages', href: '/client/messages', label: 'Messages', icon: MessageSquare },
+    ],
+  },
+  {
+    label: 'Finance & Tools',
+    items: [
+      { section: 'billing', href: '/client/billing', label: 'Billing & Invoices', icon: CreditCard },
+      { section: 'reviews', href: '/client/reviews', label: 'Reviews', icon: Star },
+      { section: 'ai', href: '/client/ai', label: 'Workflow AI Copilot', icon: Sparkles },
+      { section: 'analytics', href: '/client/analytics', label: 'Analytics', icon: BarChart3 },
+    ],
+  },
 ];
+
+const CLIENT_NAV = CLIENT_NAV_GROUPS.flatMap((g) => g.items);
 
 export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: ClientSection }) {
   const router = useRouter();
@@ -267,10 +332,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     setPendingMode(mode);
     try {
       await switchWorkspaceMode(mode);
-      if (mode === 'FREELANCER') router.push('/workspace');
-      else if (mode === 'AGENCY') router.push('/agency');
-      else if (mode === 'ADMIN') router.push('/admin');
-      else router.push('/client/dashboard');
+      router.push(WORKSPACE_MODE_ROUTES[mode]);
     } catch {
       setPendingMode(null);
       toast.error(mode === 'AGENCY' ? 'Create an Agency workspace first.' : 'Could not switch mode.');
@@ -404,6 +466,13 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
       href: '/client/proposals',
     },
     {
+      id: 'services',
+      label: 'Browse Services',
+      icon: ShoppingBag,
+      active: section === 'services' || section === 'orders' || section === 'offers',
+      href: '/client/services',
+    },
+    {
       id: 'talent',
       label: 'Find Talent',
       icon: Search,
@@ -433,12 +502,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
     },
   ];
 
-  const isAdminCapable = Boolean(
-    user?.capabilities?.isAdminCapable ||
-      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(
-        user?.role || '',
-      ),
-  );
+  const isAdminCapable = isUserAdminCapable(user);
 
   const pipelineAndApplicants = (
     <div className="space-y-5">
@@ -700,8 +764,8 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             <PastelEditorialHero
               title="Client Hiring Console"
-              badge="Jobs & Escrow"
-              subtitle="Publish project briefs, shortlist applicants, and manage milestones & invoices."
+              badge="Hiring & Purchases"
+              subtitle="Post project briefs, buy 3-tier services, shortlist applicants, and settle escrow invoices."
               actions={
                 <>
                   <Link
@@ -714,13 +778,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                     href="/freelance"
                     className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 hover:text-[#0F9D68] transition shadow-2xs"
                   >
-                    ← Northstar Workflow (Jobs + Services)
-                  </Link>
-                  <Link
-                    href="/workspace"
-                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs"
-                  >
-                    Freelancer Ledger
+                    Explore Marketplace →
                   </Link>
                 </>
               }
@@ -747,7 +805,7 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                   />
                 </div>
 
-                <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+                <nav className="flex lg:hidden gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {CLIENT_NAV.map((item) => {
                     const Icon = item.icon;
                     const active = section === item.section;
@@ -755,10 +813,10 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                       <Link
                         key={item.section}
                         href={item.href}
-                        className={`inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all ${
+                        className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-all ${
                           active
-                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
-                            : 'text-[#475569] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-xs'
+                            : 'border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-[#111827] text-[#475569] dark:text-slate-300'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -766,6 +824,36 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
                       </Link>
                     );
                   })}
+                </nav>
+
+                <nav className="hidden lg:flex flex-col gap-4">
+                  {CLIENT_NAV_GROUPS.map((group) => (
+                    <div key={group.label} className="space-y-1">
+                      <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#8A94A6] dark:text-slate-500">
+                        {group.label}
+                      </p>
+                      <div className="flex flex-col gap-0.5">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = section === item.section;
+                          return (
+                            <Link
+                              key={item.section}
+                              href={item.href}
+                              className={`inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all ${
+                                active
+                                  ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
+                                  : 'text-[#475569] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </nav>
               </aside>
 
@@ -1362,6 +1450,27 @@ export function ClientWorkspaceShell({ section = 'dashboard' }: { section?: Clie
 
         {section === 'analytics' && (
           <RoleAnalyticsPanel analytics={analytics} mode="CLIENT" isLoading={isLoading} />
+        )}
+
+        {(section === 'services' || section === 'orders' || section === 'offers') && (
+          <ServicesMarketplacePanel
+            mode={section === 'services' ? 'explore' : section === 'orders' ? 'orders' : 'offers'}
+            currentUserId={user?.id || ''}
+            currency="INR"
+            scope="GLOBAL"
+            universityId={user?.universityId}
+            onRefreshCounts={() => loadClientData(true)}
+            onOpenContracts={() => router.push('/client/contracts')}
+          />
+        )}
+
+        {(section === 'notifications' || section === 'consultations' || section === 'ai') && (
+          <PortfolioGrowthPanel
+            mode={section}
+            currentUserId={user?.id || ''}
+            currency="INR"
+            contracts={clientContracts}
+          />
         )}
               </div>
             </div>

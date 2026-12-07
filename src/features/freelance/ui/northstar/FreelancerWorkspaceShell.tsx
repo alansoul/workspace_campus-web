@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Award,
   BarChart3,
+  Bell,
   Bookmark,
   Briefcase,
   CheckCircle2,
@@ -13,12 +15,17 @@ import {
   DollarSign,
   FileText,
   FolderKanban,
+  Handshake,
   Layers,
   Mail,
   MessageSquare,
+  Package,
   Search,
+  ShoppingBag,
+  Sparkles,
   Star,
   User,
+  Video,
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -37,8 +44,14 @@ import type {
   ReviewLedgerResponse,
   RoleAnalyticsResponse,
 } from '../../types/northstar.types';
-import { WorkspaceModeSwitcher } from './WorkspaceModeSwitcher';
+import {
+  WorkspaceModeSwitcher,
+  WORKSPACE_MODE_ROUTES,
+  isUserAdminCapable,
+} from './WorkspaceModeSwitcher';
 import { PublicMarketplaceView } from './PublicMarketplaceView';
+import { ServicesMarketplacePanel } from './ServicesMarketplacePanel';
+import { PortfolioGrowthPanel } from './PortfolioGrowthPanel';
 import { ContractRoomPanel } from './ContractRoomPanel';
 import {
   ContractMessagesHub,
@@ -56,11 +69,16 @@ import {
 
 export type FreelancerSection =
   | 'overview'
+  | 'notifications'
   | 'find-work'
   | 'search'
   | 'saved-jobs'
   | 'proposals'
   | 'invitations'
+  | 'my-services'
+  | 'service-orders'
+  | 'custom-offers'
+  | 'consultations'
   | 'contracts'
   | 'milestones'
   | 'time-tracker'
@@ -71,32 +89,83 @@ export type FreelancerSection =
   | 'analytics'
   | 'portfolio'
   | 'profile'
-  | 'reviews';
+  | 'reviews'
+  | 'reputation'
+  | 'ai';
 
-const NAV_ITEMS: Array<{
-  section: FreelancerSection;
-  href: string;
+interface FreelancerNavGroup {
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { section: 'overview', href: '/workspace', label: 'Overview', icon: Layers },
-  { section: 'find-work', href: '/workspace/find-work', label: 'Find work', icon: Compass },
-  { section: 'search', href: '/workspace/search', label: 'Advanced search', icon: Search },
-  { section: 'saved-jobs', href: '/workspace/saved-jobs', label: 'Saved jobs', icon: Bookmark },
-  { section: 'proposals', href: '/workspace/proposals', label: 'Proposals', icon: FileText },
-  { section: 'invitations', href: '/workspace/invitations', label: 'Invitations', icon: Mail },
-  { section: 'contracts', href: '/workspace/contracts', label: 'Contracts', icon: Briefcase },
-  { section: 'milestones', href: '/workspace/milestones', label: 'Milestones', icon: CheckCircle2 },
-  { section: 'time-tracker', href: '/workspace/time-tracker', label: 'Time tracker', icon: Clock },
-  { section: 'messages', href: '/workspace/messages', label: 'Messages', icon: MessageSquare },
-  { section: 'earnings', href: '/workspace/earnings', label: 'Earnings', icon: DollarSign },
-  { section: 'transactions', href: '/workspace/transactions', label: 'Transactions', icon: Wallet },
-  { section: 'withdrawals', href: '/workspace/withdrawals', label: 'Withdrawals', icon: Wallet },
-  { section: 'analytics', href: '/workspace/analytics', label: 'Analytics', icon: BarChart3 },
-  { section: 'portfolio', href: '/workspace/portfolio', label: 'Portfolio', icon: FolderKanban },
-  { section: 'profile', href: '/workspace/profile', label: 'Public profile', icon: User },
-  { section: 'reviews', href: '/workspace/reviews', label: 'Reviews', icon: Star },
+  items: Array<{
+    section: FreelancerSection;
+    href: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
+}
+
+const FREELANCER_NAV_GROUPS: FreelancerNavGroup[] = [
+  {
+    label: 'Overview',
+    items: [
+      { section: 'overview', href: '/workspace', label: 'Dashboard', icon: Layers },
+      { section: 'notifications', href: '/workspace/notifications', label: 'Activity & Alerts', icon: Bell },
+    ],
+  },
+  {
+    label: 'Find Work',
+    items: [
+      { section: 'find-work', href: '/workspace/find-work', label: 'Browse Jobs', icon: Compass },
+      { section: 'search', href: '/workspace/search', label: 'Advanced Search', icon: Search },
+      { section: 'saved-jobs', href: '/workspace/saved-jobs', label: 'Saved Jobs', icon: Bookmark },
+      { section: 'proposals', href: '/workspace/proposals', label: 'My Proposals', icon: FileText },
+      { section: 'invitations', href: '/workspace/invitations', label: 'Invitations', icon: Mail },
+    ],
+  },
+  {
+    label: 'Seller Studio',
+    items: [
+      { section: 'my-services', href: '/workspace/my-services', label: 'My Services', icon: Package },
+      { section: 'service-orders', href: '/workspace/service-orders', label: 'Service Orders', icon: ShoppingBag },
+      { section: 'custom-offers', href: '/workspace/custom-offers', label: 'Custom Offers', icon: Handshake },
+      { section: 'consultations', href: '/workspace/consultations', label: 'Consultations & Retainers', icon: Video },
+    ],
+  },
+  {
+    label: 'Project Management',
+    items: [
+      { section: 'contracts', href: '/workspace/contracts', label: 'Active Contracts', icon: Briefcase },
+      { section: 'milestones', href: '/workspace/milestones', label: 'Milestones & Escrow', icon: CheckCircle2 },
+      { section: 'time-tracker', href: '/workspace/time-tracker', label: 'Tasks & Time Tracker', icon: Clock },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { section: 'messages', href: '/workspace/messages', label: 'Messages', icon: MessageSquare },
+    ],
+  },
+  {
+    label: 'Financial Centre',
+    items: [
+      { section: 'earnings', href: '/workspace/earnings', label: 'Earnings Overview', icon: DollarSign },
+      { section: 'transactions', href: '/workspace/transactions', label: 'Transactions & Invoices', icon: Wallet },
+      { section: 'withdrawals', href: '/workspace/withdrawals', label: 'Withdrawals & Bank/UPI', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Profile & Tools',
+    items: [
+      { section: 'profile', href: '/workspace/profile', label: 'My Profile & Skills', icon: User },
+      { section: 'portfolio', href: '/workspace/portfolio', label: 'Portfolio Showcase', icon: FolderKanban },
+      { section: 'reviews', href: '/workspace/reviews', label: 'Reviews & Reputation', icon: Star },
+      { section: 'reputation', href: '/workspace/reputation', label: 'Reputation Levels', icon: Award },
+      { section: 'ai', href: '/workspace/ai', label: 'Workflow AI Copilot', icon: Sparkles },
+      { section: 'analytics', href: '/workspace/analytics', label: 'Performance Analytics', icon: BarChart3 },
+    ],
+  },
 ];
+
+const NAV_ITEMS = FREELANCER_NAV_GROUPS.flatMap((g) => g.items);
 
 const WORKSPACE_CACHE_TTL_MS = 30_000;
 const workspaceShellCache = new Map<
@@ -292,10 +361,7 @@ export function FreelancerWorkspaceShell({
     setPendingMode(mode);
     try {
       await switchWorkspaceMode(mode);
-      if (mode === 'CLIENT') router.push('/client/dashboard');
-      else if (mode === 'AGENCY') router.push('/agency');
-      else if (mode === 'ADMIN') router.push('/admin');
-      else router.push('/workspace');
+      router.push(WORKSPACE_MODE_ROUTES[mode]);
     } catch {
       setPendingMode(null);
       toast.error(
@@ -392,36 +458,40 @@ export function FreelancerWorkspaceShell({
 
   const availableMinor = finance?.balances?.availableBalanceMinor ?? 0;
   const withdrawnMinor = finance?.balances?.withdrawnTotalMinor ?? 0;
-  const isAdminCapable = Boolean(
-    user?.capabilities?.isAdminCapable ||
-      ['ADMIN', 'SUPER_ADMIN', 'FINANCE_OPERATOR', 'SUPPORT_OPERATOR'].includes(user?.role || ''),
-  );
+  const isAdminCapable = isUserAdminCapable(user);
 
   const railItems = [
     {
       id: 'overview',
-      label: 'Overview',
+      label: 'Dashboard',
       icon: Layers,
       active: section === 'overview',
       href: '/workspace',
     },
     {
       id: 'find-work',
-      label: 'Find Work',
+      label: 'Browse Jobs',
       icon: Compass,
-      active: section === 'find-work',
+      active: section === 'find-work' || section === 'search',
       href: '/workspace/find-work',
     },
     {
-      id: 'search',
-      label: 'Advanced Search',
-      icon: Search,
-      active: section === 'search',
-      href: '/workspace/search',
+      id: 'my-services',
+      label: 'My Services',
+      icon: Package,
+      active: section === 'my-services',
+      href: '/workspace/my-services',
+    },
+    {
+      id: 'service-orders',
+      label: 'Service Orders',
+      icon: ShoppingBag,
+      active: section === 'service-orders' || section === 'custom-offers',
+      href: '/workspace/service-orders',
     },
     {
       id: 'proposals',
-      label: 'Proposals',
+      label: 'My Proposals',
       icon: FileText,
       active: section === 'proposals' || section === 'invitations',
       href: '/workspace/proposals',
@@ -442,10 +512,10 @@ export function FreelancerWorkspaceShell({
     },
     {
       id: 'withdrawals',
-      label: 'Withdrawals & Wallet',
+      label: 'Earnings & Withdrawals',
       icon: Wallet,
       active: section === 'withdrawals' || section === 'earnings' || section === 'transactions',
-      href: '/workspace/withdrawals',
+      href: '/workspace/earnings',
     },
   ];
 
@@ -457,9 +527,9 @@ export function FreelancerWorkspaceShell({
         <div className="min-w-0 flex-1">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             <PastelEditorialHero
-              title="Freelancer Proposals & Ledger"
-              badge="Payouts & Portfolio"
-              subtitle="Track submitted proposals, link beneficiary bank/UPI payout accounts, withdraw balance & edit talent profile."
+              title="Freelancer Workspace"
+              badge="Seller Studio & Payouts"
+              subtitle="Find work, publish 3-tier services, deliver milestone orders, and withdraw GST-verified earnings."
               actions={
                 <>
                   <Link
@@ -472,13 +542,7 @@ export function FreelancerWorkspaceShell({
                     href="/freelance"
                     className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]/50 hover:text-[#0F9D68] transition shadow-2xs"
                   >
-                    ← Northstar Workflow (Jobs + Services)
-                  </Link>
-                  <Link
-                    href="/client/dashboard"
-                    className="rounded-full border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-slate-900/90 px-3.5 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition shadow-2xs"
-                  >
-                    Client Console
+                    Explore Marketplace →
                   </Link>
                 </>
               }
@@ -506,7 +570,8 @@ export function FreelancerWorkspaceShell({
                   />
                 </div>
 
-                <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+                {/* Mobile horizontal tabs */}
+                <nav className="flex lg:hidden gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {NAV_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const active = section === item.section;
@@ -514,30 +579,61 @@ export function FreelancerWorkspaceShell({
                       <Link
                         key={item.section}
                         href={item.href}
-                        className={`inline-flex items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all ${
+                        className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-all ${
                           active
-                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
-                            : 'text-[#475569] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                            ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-xs'
+                            : 'border border-[#DDE5F0] dark:border-white/10 bg-white/85 dark:bg-[#111827] text-[#475569] dark:text-slate-300'
                         }`}
                       >
-                        <span className="flex items-center gap-2.5">
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{item.label}</span>
-                        </span>
-                        {item.section === 'proposals' && proposals.length > 0 && (
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                              active
-                                ? 'bg-white/25 text-white'
-                                : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            {proposals.length}
-                          </span>
-                        )}
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{item.label}</span>
                       </Link>
                     );
                   })}
+                </nav>
+
+                {/* Desktop grouped sidebar */}
+                <nav className="hidden lg:flex flex-col gap-4">
+                  {FREELANCER_NAV_GROUPS.map((group) => (
+                    <div key={group.label} className="space-y-1">
+                      <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#8A94A6] dark:text-slate-500">
+                        {group.label}
+                      </p>
+                      <div className="flex flex-col gap-0.5">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = section === item.section;
+                          return (
+                            <Link
+                              key={item.section}
+                              href={item.href}
+                              className={`inline-flex items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all ${
+                                active
+                                  ? 'bg-gradient-to-r from-[#0F9D68] to-[#0D9488] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(15,157,104,0.45)]'
+                                  : 'text-[#475569] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#111827] hover:text-[#0F1D2E] dark:hover:text-white'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 truncate">
+                                <Icon className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{item.label}</span>
+                              </span>
+                              {item.section === 'proposals' && proposals.length > 0 && (
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                                    active
+                                      ? 'bg-white/25 text-white'
+                                      : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {proposals.length}
+                                </span>
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </nav>
               </aside>
 
@@ -797,6 +893,18 @@ export function FreelancerWorkspaceShell({
                   className="rounded-full bg-[#0F1D2E] hover:bg-[#192D45] dark:bg-gradient-to-r dark:from-[#0F9D68] dark:to-[#0D9488] px-4 py-1.5 text-xs font-semibold text-white shadow-xs"
                 >
                   Find Work
+                </Link>
+                <Link
+                  href="/workspace/my-services"
+                  className="rounded-full border border-[#DDE5F0] dark:border-slate-700 bg-white/85 dark:bg-slate-900 px-4 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]"
+                >
+                  My Services
+                </Link>
+                <Link
+                  href="/workspace/service-orders"
+                  className="rounded-full border border-[#DDE5F0] dark:border-slate-700 bg-white/85 dark:bg-slate-900 px-4 py-1.5 text-xs font-semibold text-[#334155] dark:text-slate-200 hover:border-[#0F9D68]"
+                >
+                  Service Orders
                 </Link>
                 <Link
                   href="/workspace/contracts"
@@ -1084,7 +1192,15 @@ export function FreelancerWorkspaceShell({
         )}
 
         {section === 'reviews' && (
-          <ReviewsLedgerPanel reviews={reviews} isLoading={isLoading} roleLabel="Specialist" />
+          <div className="space-y-6">
+            <ReviewsLedgerPanel reviews={reviews} isLoading={isLoading} roleLabel="Specialist" />
+            <PortfolioGrowthPanel
+              mode="reputation"
+              currentUserId={user?.id || ''}
+              currency="INR"
+              contracts={freelancerContracts}
+            />
+          </div>
         )}
 
         {section === 'time-tracker' && (
@@ -1174,6 +1290,13 @@ export function FreelancerWorkspaceShell({
                 )
               )}
             </div>
+
+            <PortfolioGrowthPanel
+              mode="tracker"
+              currentUserId={user?.id || ''}
+              currency="INR"
+              contracts={freelancerContracts}
+            />
           </div>
         )}
 
@@ -1649,6 +1772,36 @@ export function FreelancerWorkspaceShell({
               Save portfolio showcase
             </button>
           </form>
+        )}
+
+        {(section === 'my-services' || section === 'service-orders' || section === 'custom-offers') && (
+          <ServicesMarketplacePanel
+            mode={
+              section === 'my-services'
+                ? 'my-services'
+                : section === 'service-orders'
+                  ? 'orders'
+                  : 'offers'
+            }
+            currentUserId={user?.id || ''}
+            currency="INR"
+            scope="GLOBAL"
+            universityId={user?.universityId}
+            onRefreshCounts={() => loadWorkspace(true)}
+            onOpenContracts={() => router.push('/workspace/contracts')}
+          />
+        )}
+
+        {(section === 'notifications' ||
+          section === 'consultations' ||
+          section === 'reputation' ||
+          section === 'ai') && (
+          <PortfolioGrowthPanel
+            mode={section}
+            currentUserId={user?.id || ''}
+            currency="INR"
+            contracts={freelancerContracts}
+          />
         )}
               </div>
             </div>

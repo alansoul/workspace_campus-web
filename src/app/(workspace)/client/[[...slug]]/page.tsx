@@ -10,6 +10,11 @@ import {
 
 const ALLOWED_CLIENT_SECTIONS = new Set<ClientSection>([
   'dashboard',
+  'notifications',
+  'services',
+  'orders',
+  'offers',
+  'consultations',
   'post-job',
   'jobs',
   'proposals',
@@ -22,7 +27,14 @@ const ALLOWED_CLIENT_SECTIONS = new Set<ClientSection>([
   'billing',
   'reviews',
   'analytics',
+  'ai',
 ]);
+
+const CLIENT_SECTION_ALIASES: Record<string, ClientSection> = {
+  'browse-services': 'services',
+  'service-orders': 'orders',
+  'custom-offers': 'offers',
+};
 
 export default function ClientWorkspaceRoute({
   params,
@@ -31,9 +43,12 @@ export default function ClientWorkspaceRoute({
 }) {
   const { isAuthenticated, isLoading } = useAuthSession();
   const resolved = use(params);
-  const raw = resolved.slug?.[0] as ClientSection | undefined;
+  const rawSlug = resolved.slug?.[0];
+  const normalized = rawSlug ? CLIENT_SECTION_ALIASES[rawSlug] ?? rawSlug : undefined;
   const section: ClientSection =
-    raw && ALLOWED_CLIENT_SECTIONS.has(raw) ? raw : 'dashboard';
+    normalized && ALLOWED_CLIENT_SECTIONS.has(normalized as ClientSection)
+      ? (normalized as ClientSection)
+      : 'dashboard';
 
   if (isLoading) return null;
   if (!isAuthenticated) {
@@ -41,7 +56,7 @@ export default function ClientWorkspaceRoute({
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
         <h1 className="text-xl font-semibold">Sign in to open your Northstar Client Workspace</h1>
         <Link
-          href={`/sign-in?redirect=/client/${raw || 'dashboard'}`}
+          href={`/sign-in?redirect=/client/${rawSlug || 'dashboard'}`}
           className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white"
         >
           Sign in
