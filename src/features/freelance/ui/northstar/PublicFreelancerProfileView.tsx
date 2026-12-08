@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,8 +8,6 @@ import {
   Award,
   Bookmark,
   Briefcase,
-  CheckCircle2,
-  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -22,7 +20,6 @@ import {
   MessageSquare,
   PenTool,
   ShieldCheck,
-  Sparkles,
   Star,
   Video,
   X,
@@ -63,22 +60,27 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
   const [startingChat, setStartingChat] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const data = await northstarService.getPublicPortfolioProfile(slug);
-      setProfile(data);
-    } catch (err) {
-      setErrorMsg(getApiErrorMessage(err, 'Portfolio profile could not be loaded.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [slug]);
-
   useEffect(() => {
-    void loadProfile();
-  }, [loadProfile]);
+    let cancelled = false;
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const data = await northstarService.getPublicPortfolioProfile(slug);
+        if (!cancelled) setProfile(data);
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(getApiErrorMessage(err, 'Portfolio profile could not be loaded.'));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   const handleStartChat = async () => {
     if (!profile) return;

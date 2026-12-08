@@ -9,7 +9,6 @@ import {
   Copy,
   ExternalLink,
   Eye,
-  EyeOff,
   FileText,
   FolderGit2,
   Globe,
@@ -23,7 +22,6 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
-  Star,
   Trash2,
   Upload,
   User,
@@ -51,6 +49,7 @@ import type {
   FreelancerSkillItem,
   FreelancerSocialLink,
   FreelancerWorkHistoryItem,
+  PublicTalentDetail,
 } from '../../types/northstar.types';
 
 type EditorTabId =
@@ -240,7 +239,6 @@ export function FreelancerProfileEditor({
   });
 
   const hydrate = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await northstarService.getMyProfiles();
       setUserId(data.id);
@@ -251,7 +249,7 @@ export function FreelancerProfileEditor({
       setIsEmailVerified(Boolean(data.isEmailVerified));
       setCompleteness(data.completeness || null);
 
-      const fp = (data.freelancerProfile || {}) as Record<string, any>;
+      const fp = (data.freelancerProfile || {}) as Partial<PublicTalentDetail>;
       setDisplayName(fp.displayName || data.fullName || '');
       setProfileSlug(fp.profileSlug || data.username || '');
       setBannerUrl(fp.bannerUrl || '');
@@ -290,13 +288,13 @@ export function FreelancerProfileEditor({
       setCertifications(Array.isArray(fp.certificationsJson) ? (fp.certificationsJson as FreelancerCertificationItem[]) : []);
       setSocialLinks(Array.isArray(fp.socialLinksJson) ? (fp.socialLinksJson as FreelancerSocialLink[]) : []);
 
-      setAvailability(fp.availability || 'AVAILABLE');
-      setExperienceLevel(fp.experienceLevel || 'INTERMEDIATE');
+      setAvailability((fp.availability as typeof availability) || 'AVAILABLE');
+      setExperienceLevel((fp.experienceLevel as typeof experienceLevel) || 'INTERMEDIATE');
       setCurrency(fp.currency === 'USD' ? 'USD' : 'INR');
       setHourlyRateMajor(String(Math.round((fp.hourlyRateMinor || 120000) / 100)));
       setMinBudgetMajor(String(Math.round((fp.minBudgetMinor || 0) / 100)));
-      setWorkPreference(fp.workPreference || 'REMOTE');
-      setEmploymentPref(fp.employmentPref || 'FREELANCE');
+      setWorkPreference((fp.workPreference as typeof workPreference) || 'REMOTE');
+      setEmploymentPref((fp.employmentPref as typeof employmentPref) || 'FREELANCE');
       setWeeklyHours(String(fp.weeklyHours ?? 25));
       setEarliestStartDate(fp.earliestStartDate || 'Immediately');
       setPreferredDuration(fp.preferredDuration || '1–3 months');
@@ -326,7 +324,15 @@ export function FreelancerProfileEditor({
   }, []);
 
   useEffect(() => {
-    void hydrate();
+    let cancelled = false;
+    void Promise.resolve().then(async () => {
+      if (!cancelled) {
+        await hydrate();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [hydrate]);
 
   const publicProfilePath = useMemo(() => {
@@ -852,7 +858,7 @@ export function FreelancerProfileEditor({
                   <span>Experience level</span>
                   <select
                     value={experienceLevel}
-                    onChange={(e) => setExperienceLevel(e.target.value as any)}
+                    onChange={(e) => setExperienceLevel(e.target.value as 'ENTRY' | 'INTERMEDIATE' | 'EXPERT')}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="ENTRY">Entry / Student Builder</option>
@@ -1089,7 +1095,7 @@ export function FreelancerProfileEditor({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <select
                     value={newSkillLevel}
-                    onChange={(e) => setNewSkillLevel(e.target.value as any)}
+                    onChange={(e) => setNewSkillLevel(e.target.value as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT')}
                     className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     {SKILL_PROFICIENCY_OPTIONS.map((p) => (
@@ -1493,7 +1499,7 @@ export function FreelancerProfileEditor({
                   </select>
                   <select
                     value={expWorkMode}
-                    onChange={(e) => setExpWorkMode(e.target.value as any)}
+                    onChange={(e) => setExpWorkMode(e.target.value as 'Remote' | 'Hybrid' | 'On-site')}
                     className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="Remote">Remote</option>
@@ -2046,7 +2052,7 @@ export function FreelancerProfileEditor({
                   <span>Currency</span>
                   <select
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value as any)}
+                    onChange={(e) => setCurrency(e.target.value as 'INR' | 'USD')}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="INR">INR (₹)</option>
@@ -2079,7 +2085,7 @@ export function FreelancerProfileEditor({
                   <span>Availability</span>
                   <select
                     value={availability}
-                    onChange={(e) => setAvailability(e.target.value as any)}
+                    onChange={(e) => setAvailability(e.target.value as 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE')}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="AVAILABLE">Available now</option>
@@ -2092,7 +2098,7 @@ export function FreelancerProfileEditor({
                   <span>Work preference</span>
                   <select
                     value={workPreference}
-                    onChange={(e) => setWorkPreference(e.target.value as any)}
+                    onChange={(e) => setWorkPreference(e.target.value as 'REMOTE' | 'HYBRID' | 'ONSITE' | 'ANY')}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="REMOTE">Remote</option>
@@ -2105,7 +2111,7 @@ export function FreelancerProfileEditor({
                   <span>Engagement preference</span>
                   <select
                     value={employmentPref}
-                    onChange={(e) => setEmploymentPref(e.target.value as any)}
+                    onChange={(e) => setEmploymentPref(e.target.value as 'FREELANCE' | 'PART_TIME' | 'FULL_TIME' | 'INTERNSHIP' | 'CONTRACT')}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                   >
                     <option value="FREELANCE">Freelance Projects</option>

@@ -268,7 +268,7 @@ function AdaptiveCallStage({
     fps: null,
     resolution: null,
     candidateType: null,
-    updatedAt: Date.now(),
+    updatedAt: 0,
   });
   const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
   const [activeAudioOutputId, setActiveAudioOutputId] = useState<string>('');
@@ -366,7 +366,21 @@ function AdaptiveCallStage({
         let candidateType: string | null = null;
         let totalBytes = 0;
 
-        statsReport.forEach((stat: any) => {
+        statsReport.forEach((rawStat: unknown) => {
+          const stat = rawStat as {
+            type?: string;
+            state?: string;
+            currentRoundTripTime?: number;
+            roundTripTime?: number;
+            jitter?: number;
+            fractionLost?: number;
+            bytesSent?: number;
+            kind?: string;
+            framesPerSecond?: number;
+            frameWidth?: number;
+            frameHeight?: number;
+            candidateType?: string;
+          };
           if (stat.type === 'candidate-pair' && stat.state === 'succeeded') {
             if (typeof stat.currentRoundTripTime === 'number') {
               rttMs = Math.round(stat.currentRoundTripTime * 1000);
