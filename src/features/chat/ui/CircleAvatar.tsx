@@ -2,7 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { axiosInstance } from '@/lib/api';
-import { resolveChatAssetUrl, toAxiosAssetPath } from '../utils/messageFormat';
+import {
+  isProtectedChatAssetUrl,
+  resolveChatAssetUrl,
+  toAxiosAssetPath,
+} from '../utils/messageFormat';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -70,6 +74,7 @@ export async function compressImageToAvatarDataUrl(
 }
 
 async function fetchAuthenticatedAvatarBlob(resolvedUrl: string): Promise<string | null> {
+  if (!isProtectedChatAssetUrl(resolvedUrl)) return null;
   const cached = avatarBlobCache.get(resolvedUrl);
   if (cached) return cached;
 

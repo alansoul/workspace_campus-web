@@ -39,6 +39,12 @@ export function isAudioAttachment(fileType?: string | null, fileName?: string | 
   return /\.(webm|ogg|mp3|wav|m4a)$/i.test(fileName);
 }
 
+export function isProtectedChatAssetUrl(rawUrl?: string | null): boolean {
+  const clean = (rawUrl || '').trim();
+  if (!clean) return false;
+  return /(?:^|https?:\/\/[^/]+)(\/api)?\/chat\/files\/[^?#]+(?:\?[^#]*)?$/i.test(clean);
+}
+
 /**
  * Normalizes chat upload URLs so protected `/api/chat/files/<name>` assets always
  * route through the same-origin Next.js `/api` rewrite (carrying the HttpOnly
