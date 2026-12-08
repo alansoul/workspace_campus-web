@@ -48,32 +48,32 @@ interface CampusAiDrawerProps {
 
 const GEMINI_MODELS: GeminiModelConfig[] = [
   {
-    id: '3.5-flash-lite',
-    name: '3.5 Flash-Lite',
-    badge: 'Flash-Lite',
-    description: 'Fastest answers',
-    apiModel: 'gemini-3.5-flash-lite',
-  },
-  {
-    id: '3.8-flash',
-    name: '3.8 Flash',
+    id: '2.5-flash',
+    name: 'Gemini 2.5 Flash',
     badge: 'Flash',
-    description: 'All-around help',
-    apiModel: 'gemini-3.8-flash',
+    description: 'Fast & accurate campus help',
+    apiModel: 'gemini-2.5-flash',
   },
   {
-    id: '3.1-pro',
-    name: '3.1 Pro',
+    id: '2.5-flash-lite',
+    name: 'Gemini 2.5 Flash-Lite',
+    badge: 'Lite',
+    description: 'Fastest everyday answers',
+    apiModel: 'gemini-2.5-flash-lite',
+  },
+  {
+    id: '2.0-flash',
+    name: 'Gemini 2.0 Flash',
+    badge: 'Stable',
+    description: 'Reliable structured fallback',
+    apiModel: 'gemini-2.0-flash',
+  },
+  {
+    id: '2.5-pro',
+    name: 'Gemini 2.5 Pro',
     badge: 'Pro',
-    description: 'Advanced reasoning',
-    apiModel: 'gemini-3.1-pro-preview',
-  },
-  {
-    id: '4-argon',
-    name: '4 Argon',
-    badge: 'Argon',
-    description: 'Complex tasks',
-    apiModel: 'gemini-4-argon',
+    description: 'Deep reasoning & analysis',
+    apiModel: 'gemini-2.5-pro',
   },
 ];
 
@@ -100,7 +100,7 @@ export function CampusAiDrawer({
   initialPrompt,
   onClearInitialPrompt,
 }: CampusAiDrawerProps) {
-  const [selectedModelId, setSelectedModelId] = useState<GeminiModelId>('3.5-flash-lite');
+  const [selectedModelId, setSelectedModelId] = useState<GeminiModelId>('2.5-flash');
   const [thinkingLevel, setThinkingLevel] = useState<GeminiThinkingLevel>('low');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isThinkingFlyoutOpen, setIsThinkingFlyoutOpen] = useState(false);
@@ -261,6 +261,17 @@ Screen Tab: PROFILE
     const scrubEmails = (text: string) =>
       text.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi, '[PROTECTED_EMAIL]');
 
+    const liveNowStr = new Intl.DateTimeFormat('en-IN', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date());
+
     // 1. Timetable: Today & Weekly
     const todaySchedule = timetable.find((d) => d.isToday) || timetable[0];
     const todaySlotsSummary = todaySchedule?.slots?.length
@@ -361,6 +372,10 @@ Date: ${liveDateStr}
 === ACTIVE SCREEN CONTEXT ===
 Active Tab: ${activeTab.toUpperCase()}
 Student: ${profile.name} (${profile.branch}, Sem ${profile.semester})
+=== TODAY'S LIVE DATE & SCREEN ===
+Current Time (IST): ${liveNowStr}
+Active Section on Screen: ${activeTab}
+Student Branch & Semester: ${profile.branch} · Semester ${profile.semester}
 Institution: ${profile.collegeName}
 
 === TODAY'S TIMETABLE ===

@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import type { ExamItem } from '../../types/academics.types';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
 import {
+  cleanAcademicText,
   fileToBase64,
   openOrDownloadAcademicFile,
 } from '../../utils/academic-file.utils';
@@ -412,7 +413,7 @@ export function ExamsView() {
 
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
-                      {ex.title}
+                      {cleanAcademicText(ex.title)}
                     </h3>
                   </div>
 
@@ -455,7 +456,7 @@ export function ExamsView() {
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
                         Syllabus &amp; Instructions:{' '}
                       </span>
-                      {ex.syllabus}
+                      <span className="whitespace-pre-line">{cleanAcademicText(ex.syllabus)}</span>
                     </div>
                   )}
                 </div>

@@ -379,11 +379,12 @@ export const academicsService = {
     }
   },
 
-  // 9. Timetable Sync
+  // 9. Timetable Sync (supports Branch + Batch)
   async getTimetable(
     branch: string,
     semester: number,
     universityId?: string | null,
+    batch?: string | null,
   ): Promise<TimetableSyncResponse | null> {
     try {
       const params = new URLSearchParams({
@@ -393,6 +394,9 @@ export const academicsService = {
 
       if (universityId) {
         params.set('universityId', String(universityId));
+      }
+      if (batch && batch !== 'All') {
+        params.set('batch', String(batch));
       }
 
       return await apiFetch<TimetableSyncResponse>(
@@ -407,6 +411,7 @@ export const academicsService = {
   async saveTimetable(payload: {
     branch: string;
     semester: number;
+    batch?: string;
     schedule: DayTimetable[];
     roomNo?: string;
     effectiveDate?: string;
@@ -416,6 +421,26 @@ export const academicsService = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  async uploadBinaryFile(file: File): Promise<{
+    fileUrl: string;
+    fileName: string;
+    fileType: string;
+    fileSize: number;
+  }> {
+    const { axiosInstance } = await import('@/lib/api');
+    const formData = new FormData();
+    formData.append('file', file);
+    const { data } = await axiosInstance.post<{
+      fileUrl: string;
+      fileName: string;
+      fileType: string;
+      fileSize: number;
+    }>('/chat/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
   },
 
   // 10. Personal Student Tasks

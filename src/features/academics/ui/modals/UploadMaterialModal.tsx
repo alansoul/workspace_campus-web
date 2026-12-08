@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import type { SubjectItem, DriveFile } from '../../types/academics.types';
+import { academicsService } from '../../services/academics.service';
 
 interface UploadMaterialModalProps {
   isOpen: boolean;
@@ -28,42 +30,61 @@ export function UploadMaterialModal({
   const [fileUrl, setFileUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [fileSize, setFileSize] = useState('2.1 MB');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   if (!isOpen) return null;
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 50 * 1024 * 1024) {
+        toast.error('File exceeds the 50MB limit.');
+        return;
+      }
+      setSelectedFile(file);
       setFileName(file.name);
       setTitle(file.name.replace(/\.[^/.]+$/, ''));
-      setFileSize(`${(file.size / (1024 * 1024)).toFixed(1)} MB`);
-
-      // Converts to a permanent Base64 Data URL that survives page refreshes
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setFileUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      setFileSize(
+        file.size >= 1024 * 1024
+          ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+          : `${Math.max(1, Math.round(file.size / 1024))} KB`,
+      );
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || uploading) return;
+
+    let finalUrl = fileUrl.trim();
+    if (selectedFile) {
+      setUploading(true);
+      try {
+        const uploaded = await academicsService.uploadBinaryFile(selectedFile);
+        finalUrl = uploaded.fileUrl;
+      } catch (err: unknown) {
+        toast.error(
+          err instanceof Error ? err.message : 'Failed to upload file to campus server.',
+        );
+        setUploading(false);
+        return;
+      }
+      setUploading(false);
+    }
 
     onUpload({
       title: title.trim(),
       subject,
       category,
       size: fileSize,
-      fileUrl: fileUrl.trim(),
+      fileUrl: finalUrl,
     });
 
     setTitle('');
     setFileName('');
     setFileUrl('');
+    setSelectedFile(null);
     onClose();
   };
 
@@ -185,9 +206,10 @@ export function UploadMaterialModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+              disabled={uploading}
+              className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-xl shadow-xs transition-colors cursor-pointer"
             >
-              Upload to Drive
+              {uploading ? 'Uploading...' : 'Upload to Drive'}
             </button>
           </div>
         </form>

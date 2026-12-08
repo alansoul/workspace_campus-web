@@ -26,6 +26,8 @@ interface TimetableViewProps {
   timetable: TimetableDay[];
   branch: BranchCode | string;
   semester: number | string;
+  selectedBatch?: string;
+  onBatchChange?: (batch: 'All' | 'Batch A' | 'Batch B' | 'Lab B1' | 'Lab B2') => void;
   roomNo?: string;
   effectiveDate?: string;
   institutionName?: string;
@@ -37,6 +39,8 @@ export function TimetableView({
   timetable = [],
   branch,
   semester,
+  selectedBatch = 'All',
+  onBatchChange,
   roomNo = 'Room 138',
   effectiveDate = '07/09/2026',
   institutionName = 'International Institute of Information Technology',
@@ -97,16 +101,35 @@ export function TimetableView({
             </div>
           </div>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-700 active:scale-98 cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedBatch}
+              onChange={(e) =>
+                onBatchChange?.(
+                  e.target.value as 'All' | 'Batch A' | 'Batch B' | 'Lab B1' | 'Lab B2',
+                )
+              }
+              aria-label="Select batch"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-hidden cursor-pointer"
             >
-              <span>⚡</span>
-              <span>Upload Timetable (PDF / OCR)</span>
-            </button>
-          )}
+              <option value="All">All Batches</option>
+              <option value="Batch A">Batch A</option>
+              <option value="Batch B">Batch B</option>
+              <option value="Lab B1">Lab B1</option>
+              <option value="Lab B2">Lab B2</option>
+            </select>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenUploadModal}
+                className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-700 active:scale-98 cursor-pointer"
+              >
+                <span>⚡</span>
+                <span>Upload Timetable (PDF / OCR)</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

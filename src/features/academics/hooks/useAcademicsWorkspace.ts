@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getFormattedToday, getLiveGreeting } from '../utils/academics-date.utils';
+import { computeIiitSubjectCredits } from '../utils/academic-file.utils';
 import type {
   AcademicTab,
   EventCategory,
@@ -123,6 +124,7 @@ export function useAcademicsWorkspace() {
         profileModule.selectedBranch,
         profileModule.selectedSemester,
         currentUniversityId,
+        profileModule.selectedBatch,
       );
       if (data?.schedule && Array.isArray(data.schedule) && data.schedule.length > 0) {
         const todayWeekday = new Date()
@@ -141,7 +143,7 @@ export function useAcademicsWorkspace() {
     } catch (err) {
       console.warn('Could not fetch updated timetable:', err);
     }
-  }, [profileModule.selectedBranch, profileModule.selectedSemester, currentUniversityId]);
+  }, [profileModule.selectedBranch, profileModule.selectedSemester, profileModule.selectedBatch, currentUniversityId]);
 
   // Defer initial execution and poll every 15s + on tab focus so students update automatically
   useEffect(() => {
@@ -207,6 +209,7 @@ export function useAcademicsWorkspace() {
         await academicsService.saveTimetable({
           branch: data.branch || profileModule.selectedBranch,
           semester: Number(data.semester || profileModule.selectedSemester),
+          batch: data.batch || profileModule.selectedBatch,
           schedule: data.timetable,
           roomNo: data.roomNo || profileModule.roomNo,
           effectiveDate: data.effectiveDate || profileModule.effectiveDate,
@@ -560,17 +563,24 @@ export function useAcademicsWorkspace() {
           continue;
         }
         const key = rawName.toLowerCase();
+        if (/\b(lunch|recess|tea break|break)\b/i.test(key)) continue;
         const existing = map.get(key);
         if (existing) {
           existing.classesPerWeek += 1;
+          existing.credits = computeIiitSubjectCredits(
+            existing.name,
+            existing.code,
+            existing.classesPerWeek,
+          );
         } else {
+          const code = slot.code || `CS10${idx}`;
           map.set(key, {
             id: `sub-live-${idx++}`,
             name: rawName,
-            code: slot.code || `CS10${idx}`,
+            code,
             faculty: slot.faculty || 'Faculty',
             classesPerWeek: 1,
-            credits: 4,
+            credits: computeIiitSubjectCredits(rawName, code, 1),
             assignmentsCount: courseworkModule.assignments.filter(
               (a) => a.subject.toLowerCase() === key,
             ).length,
@@ -1142,8 +1152,15 @@ export function useAcademicsWorkspace() {
   }, [runFullCampusInboxSync, extensions, runDriveSyncNow]);
 
   const resolvedSubjects = useMemo(() => {
-    const base =
+    const rawBase =
       extensions.dbSubjects.length > 0 ? extensions.dbSubjects : filteredSubjects;
+    const base = rawBase.map((s) => ({
+      ...s,
+      credits:
+        s.source === 'manual'
+          ? s.credits
+          : computeIiitSubjectCredits(s.name, s.code, s.classesPerWeek || 4),
+    }));
     if (!q) return base;
     return base.filter(
       (s) =>
@@ -1174,6 +1191,8 @@ export function useAcademicsWorkspace() {
     setSelectedBranch: profileModule.setSelectedBranch,
     selectedSemester: profileModule.selectedSemester,
     setSelectedSemester: profileModule.setSelectedSemester,
+    selectedBatch: profileModule.selectedBatch,
+    setSelectedBatch: profileModule.setSelectedBatch,
 
     // Timetable & Subjects (Reactive to database & search query)
     timetable: liveTimetable,

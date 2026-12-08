@@ -4,6 +4,7 @@
 import React from 'react';
 import { Menu } from 'lucide-react';
 import { Icons } from './AcademicsIcons';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import type { StudentProfile } from '../types/academics.types';
 
 interface HeaderProps {
@@ -99,13 +100,14 @@ export function AcademicsHeader({
           </kbd>
         </div>
 
-        {/* 4. Profile Avatar Pill */}
-        <div
-          title={profile.name}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-xs font-bold text-indigo-700 shadow-2xs"
-        >
-          {profile.avatarText || 'AS'}
-        </div>
+        {/* 4. Profile Avatar Pill (Synced across Profile, Sidebar, Header & Circle) */}
+        <CircleAvatar
+          src={profile.avatarUrl}
+          name={profile.name}
+          initials={profile.avatarText || 'AS'}
+          sizeClass="w-8 h-8 text-xs"
+          className="!border !border-indigo-200 !bg-indigo-50 !text-indigo-700 shadow-2xs shrink-0"
+        />
       </div>
     </header>
   );

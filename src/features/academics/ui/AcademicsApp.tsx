@@ -62,6 +62,8 @@ export function AcademicsApp() {
     setSelectedBranch,
     selectedSemester,
     setSelectedSemester,
+    selectedBatch,
+    setSelectedBatch,
     timetable,
     subjects,
     isTimetableModalOpen,
@@ -265,6 +267,7 @@ export function AcademicsApp() {
         onApplyTimetable={applyImportedTimetable}
         currentBranch={selectedBranch}
         currentSemester={selectedSemester}
+        currentBatch={selectedBatch}
       />
 
       {mobileSidebarOpen && (
@@ -554,6 +557,8 @@ export function AcademicsApp() {
               timetable={timetable}
               branch={selectedBranch}
               semester={selectedSemester}
+              selectedBatch={selectedBatch}
+              onBatchChange={setSelectedBatch}
               roomNo={roomNo}
               effectiveDate={effectiveDate}
               institutionName={institutionName}

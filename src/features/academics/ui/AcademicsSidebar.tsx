@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { X } from 'lucide-react';
 import { AcademicTab, StudentProfile } from '../types/academics.types';
 import { Icons } from './AcademicsIcons';
+import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 
 interface SidebarProps {
   activeTab: AcademicTab;
@@ -168,20 +168,13 @@ export function AcademicsSidebar({
           }`}
         >
           <div className="flex items-center gap-3">
-            {profile.avatarUrl ? (
-              <Image
-                src={profile.avatarUrl}
-                alt={profile.name}
-                width={36}
-                height={36}
-                className="w-9 h-9 rounded-full object-cover ring-2 ring-white dark:ring-slate-700 shrink-0"
-                unoptimized
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center ring-2 ring-white dark:ring-slate-700 shrink-0">
-                {profile.avatarText}
-              </div>
-            )}
+            <CircleAvatar
+              src={profile.avatarUrl}
+              name={profile.name}
+              initials={profile.avatarText || 'ST'}
+              sizeClass="w-9 h-9 text-xs"
+              className="!bg-indigo-600 !text-white ring-2 ring-white dark:ring-slate-700 shrink-0"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{profile.name}</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">

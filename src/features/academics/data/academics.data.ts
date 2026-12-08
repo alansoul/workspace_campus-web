@@ -115,13 +115,13 @@ export const IIITNR_CSE_SEM1_SUBJECTS: SubjectItem[] = [
   { id: 'cse1-1', code: 'CS101', name: 'Programming with C', faculty: 'Dr. Ruhul', credits: 4, classesPerWeek: 4, assignmentsCount: 2, filesCount: 5, unitsCompleted: 1, totalUnits: 4, attendancePct: 88 },
   { id: 'cse1-2', code: 'MA101', name: 'Calculus', faculty: 'Dr. Jaya Rahod', credits: 4, classesPerWeek: 4, assignmentsCount: 1, filesCount: 3, unitsCompleted: 2, totalUnits: 4, attendancePct: 92 },
   { id: 'cse1-3', code: 'MA102', name: 'Linear Algebra & Matrix Analysis', faculty: 'Dr. Mithilesh', credits: 4, classesPerWeek: 4, assignmentsCount: 1, filesCount: 4, unitsCompleted: 1, totalUnits: 4, attendancePct: 85 },
-  { id: 'cse1-4', code: 'EC101', name: 'Digital Electronics using Verilog', faculty: 'Dr. Manoj', credits: 4, classesPerWeek: 4, assignmentsCount: 2, filesCount: 4, unitsCompleted: 2, totalUnits: 4, attendancePct: 78 },
-  { id: 'cse1-5', code: 'CS102', name: 'Internet of Things', faculty: 'Dr. Abhishek', credits: 3, classesPerWeek: 3, assignmentsCount: 1, filesCount: 2, unitsCompleted: 1, totalUnits: 3, attendancePct: 90 },
+  { id: 'cse1-4', code: 'EC101', name: 'Digital Electronics using Verilog', faculty: 'Dr. Manoj', credits: 3, classesPerWeek: 4, assignmentsCount: 2, filesCount: 4, unitsCompleted: 2, totalUnits: 4, attendancePct: 78 },
+  { id: 'cse1-5', code: 'CS102', name: 'Internet of Things', faculty: 'Dr. Abhishek', credits: 2, classesPerWeek: 3, assignmentsCount: 1, filesCount: 2, unitsCompleted: 1, totalUnits: 3, attendancePct: 90 },
   { id: 'cse1-6', code: 'HS101', name: 'International Language Competency (ILC)', faculty: 'Dr. Aruna', credits: 2, classesPerWeek: 5, assignmentsCount: 1, filesCount: 3, unitsCompleted: 2, totalUnits: 3, attendancePct: 95 },
   { id: 'cse1-7', code: 'CS103', name: 'IT Workshop', faculty: 'Prof. Srinivasa', credits: 2, classesPerWeek: 3, assignmentsCount: 1, filesCount: 2, unitsCompleted: 1, totalUnits: 3, attendancePct: 86 },
-  { id: 'cse1-8', code: 'HS102', name: 'Entrepreneurship', faculty: 'Dr. Amit', credits: 2, classesPerWeek: 2, assignmentsCount: 1, filesCount: 1, unitsCompleted: 1, totalUnits: 2, attendancePct: 84 },
-  { id: 'cse1-9', code: 'CL101', name: 'Music', faculty: 'Dr. Darash', credits: 1, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
-  { id: 'cse1-10', code: 'CL102', name: 'Yoga / Sports', faculty: 'GF / Dr. Khilesh Kumar', credits: 1, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
+  { id: 'cse1-8', code: 'HS102', name: 'Entrepreneurship', faculty: 'Dr. Amit', credits: 1, classesPerWeek: 2, assignmentsCount: 1, filesCount: 1, unitsCompleted: 1, totalUnits: 2, attendancePct: 84 },
+  { id: 'cse1-9', code: 'CL101', name: 'Music', faculty: 'Dr. Darash', credits: 0, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
+  { id: 'cse1-10', code: 'CL102', name: 'Yoga / Sports', faculty: 'GF / Dr. Khilesh Kumar', credits: 0, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
 ];
 
 export const IIITNR_CSE_SEM1_TIMETABLE: DayTimetable[] = [
@@ -210,16 +210,16 @@ export const IIITNR_CSE_SEM1_TIMETABLE: DayTimetable[] = [
 // 2. DR. SPM IIIT NAYA RAIPUR — ECE SEM 1 (Room 122)
 // ==========================================
 export const IIITNR_ECE_SEM1_SUBJECTS: SubjectItem[] = [
-  { id: 'ece1-1', code: 'EC101', name: 'Digital Electronics using Verilog', faculty: 'Dr. Maifuz', credits: 4, classesPerWeek: 4, assignmentsCount: 2, filesCount: 5, unitsCompleted: 2, totalUnits: 4, attendancePct: 82 },
+  { id: 'ece1-1', code: 'EC101', name: 'Digital Electronics using Verilog', faculty: 'Dr. Maifuz', credits: 3, classesPerWeek: 4, assignmentsCount: 2, filesCount: 5, unitsCompleted: 2, totalUnits: 4, attendancePct: 82 },
   { id: 'ece1-2', code: 'MA102', name: 'Linear Algebra & Matrix Analysis', faculty: 'Dr. Ramakrishna', credits: 4, classesPerWeek: 4, assignmentsCount: 1, filesCount: 4, unitsCompleted: 1, totalUnits: 4, attendancePct: 88 },
   { id: 'ece1-3', code: 'CS101', name: 'Programming with C', faculty: 'Dr. M K Rao', credits: 4, classesPerWeek: 4, assignmentsCount: 1, filesCount: 3, unitsCompleted: 2, totalUnits: 4, attendancePct: 91 },
   { id: 'ece1-4', code: 'MA101', name: 'Calculus', faculty: 'Dr. Jaya Rathod', credits: 4, classesPerWeek: 4, assignmentsCount: 1, filesCount: 4, unitsCompleted: 1, totalUnits: 4, attendancePct: 84 },
-  { id: 'ece1-5', code: 'EC102', name: 'Internet of Things', faculty: 'Dr. Lakhindar', credits: 3, classesPerWeek: 4, assignmentsCount: 1, filesCount: 3, unitsCompleted: 1, totalUnits: 3, attendancePct: 89 },
+  { id: 'ece1-5', code: 'EC102', name: 'Internet of Things', faculty: 'Dr. Lakhindar', credits: 2, classesPerWeek: 4, assignmentsCount: 1, filesCount: 3, unitsCompleted: 1, totalUnits: 3, attendancePct: 89 },
   { id: 'ece1-6', code: 'HS101', name: 'International Language Competency (ILC)', faculty: 'Dr. Aruna', credits: 2, classesPerWeek: 5, assignmentsCount: 1, filesCount: 2, unitsCompleted: 1, totalUnits: 3, attendancePct: 94 },
   { id: 'ece1-7', code: 'EC103', name: 'IT Workshop', faculty: 'Prof. Srinivasa', credits: 2, classesPerWeek: 3, assignmentsCount: 1, filesCount: 2, unitsCompleted: 1, totalUnits: 3, attendancePct: 87 },
-  { id: 'ece1-8', code: 'HS102', name: 'Entrepreneurship', faculty: 'Dr. Amit', credits: 2, classesPerWeek: 2, assignmentsCount: 1, filesCount: 1, unitsCompleted: 1, totalUnits: 2, attendancePct: 80 },
-  { id: 'ece1-9', code: 'CL101', name: 'Music', faculty: 'Dr. Darash', credits: 1, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
-  { id: 'ece1-10', code: 'CL102', name: 'Yoga / Sports', faculty: 'GF / Dr. Khilesh Kumar', credits: 1, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
+  { id: 'ece1-8', code: 'HS102', name: 'Entrepreneurship', faculty: 'Dr. Amit', credits: 1, classesPerWeek: 2, assignmentsCount: 1, filesCount: 1, unitsCompleted: 1, totalUnits: 2, attendancePct: 80 },
+  { id: 'ece1-9', code: 'CL101', name: 'Music', faculty: 'Dr. Darash', credits: 0, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
+  { id: 'ece1-10', code: 'CL102', name: 'Yoga / Sports', faculty: 'GF / Dr. Khilesh Kumar', credits: 0, classesPerWeek: 4, assignmentsCount: 0, filesCount: 1, unitsCompleted: 1, totalUnits: 1, attendancePct: 100 },
 ];
 
 export const IIITNR_ECE_SEM1_TIMETABLE: DayTimetable[] = [

@@ -19,11 +19,13 @@ import {
 } from '../data/academics.data';
 
 export type BranchCode = 'CSE' | 'ECE' | 'DSAI' | 'MECH';
+export type BatchCode = 'All' | 'Batch A' | 'Batch B' | 'Lab B1' | 'Lab B2';
 
 export interface CustomTimetablePayload {
   institution: string;
   branch: BranchCode;
   semester: number;
+  batch?: string;
   roomNo: string;
   effectiveDate: string;
   timetable: DayTimetable[];
@@ -43,6 +45,7 @@ export function useAcademicsProfile() {
 
   const [selectedBranch, setSelectedBranch] = useState<BranchCode>('CSE');
   const [selectedSemester, setSelectedSemester] = useState<number>(1);
+  const [selectedBatch, setSelectedBatch] = useState<BatchCode>('All');
 
   const storedRole =
     typeof window !== 'undefined'
@@ -277,6 +280,8 @@ export function useAcademicsProfile() {
     setSelectedBranch,
     selectedSemester,
     setSelectedSemester,
+    selectedBatch,
+    setSelectedBatch,
     institutionName,
     roomNo,
     effectiveDate,

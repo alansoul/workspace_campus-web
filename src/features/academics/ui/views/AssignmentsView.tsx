@@ -5,7 +5,10 @@ import { FileDown, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
 import type { AssignmentStatus } from '../../types/academics.types';
-import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
+import {
+  cleanAcademicText,
+  openOrDownloadAcademicFile,
+} from '../../utils/academic-file.utils';
 
 export function AssignmentsView() {
   const {
@@ -129,10 +132,12 @@ export function AssignmentsView() {
                     </div>
                   </div>
 
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base mb-1.5">{asg.title}</h3>
+                  <h3 className="font-bold text-slate-900 dark:text-white text-base mb-1.5">
+                    {cleanAcademicText(asg.title)}
+                  </h3>
                   {asg.description && (
-                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-4 leading-relaxed">
-                      {asg.description}
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-3 mb-4 leading-relaxed whitespace-pre-line">
+                      {cleanAcademicText(asg.description)}
                     </p>
                   )}
                 </div>
