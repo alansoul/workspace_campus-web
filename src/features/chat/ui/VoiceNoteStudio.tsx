@@ -11,12 +11,13 @@ import {
   Volume2,
 } from 'lucide-react';
 import { axiosInstance } from '@/lib/api';
-import { toAxiosAssetPath } from '../utils/messageFormat';
+import { isProtectedChatAssetUrl, toAxiosAssetPath } from '../utils/messageFormat';
 
 const audioBlobCache = new Map<string, string>();
 const audioPendingCache = new Map<string, Promise<string | null>>();
 
 async function fetchAuthenticatedAudioBlob(resolvedUrl: string): Promise<string | null> {
+  if (!isProtectedChatAssetUrl(resolvedUrl)) return resolvedUrl;
   const cached = audioBlobCache.get(resolvedUrl);
   if (cached) return cached;
 

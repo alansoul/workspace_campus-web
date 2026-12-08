@@ -55,12 +55,13 @@ import {
   EventRsvpResponse,
   TypingUser,
 } from '../types/chat.types';
-import { circleApi } from '../services/circle.api';
+import { circleApi, openOrDownloadChatAttachment } from '../services/circle.api';
 import { axiosInstance } from '@/lib/api';
 import { ChannelTypeIcon } from './CommunityWorkbench';
 import { ForumChannelView, ThreadDrawer } from './CommunityThreadForum';
 import {
   isAudioAttachment,
+  isProtectedChatAssetUrl,
   parseReplyPayload,
   resolveChatAssetUrl,
   toAxiosAssetPath,
@@ -125,7 +126,7 @@ function ResilientChatImage({
   }, [active.blobSrc]);
 
   const handleImageError = async () => {
-    if (!active.attemptedBlob && src) {
+    if (!active.attemptedBlob && src && isProtectedChatAssetUrl(src)) {
       setFallbackState({
         forSrc: src,
         blobSrc: null,
@@ -2004,22 +2005,11 @@ export function ChatFeed({
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const axiosPath = toAxiosAssetPath(msg.fileUrl || fileFullUrl);
-                                  if (!axiosPath) {
-                                    window.open(fileFullUrl, '_blank', 'noopener,noreferrer');
-                                    return;
-                                  }
                                   try {
-                                    const res = await axiosInstance.get<Blob>(axiosPath, {
-                                      responseType: 'blob',
-                                    });
-                                    const blobUrl = URL.createObjectURL(res.data);
-                                    const a = document.createElement('a');
-                                    a.href = blobUrl;
-                                    a.target = '_blank';
-                                    a.download = msg.fileName || 'document';
-                                    a.click();
-                                    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+                                    await openOrDownloadChatAttachment(
+                                      msg.fileUrl || fileFullUrl,
+                                      msg.fileName || 'document',
+                                    );
                                   } catch {
                                     toast.error(
                                       'This file is no longer available on the server. Please re-upload it.',

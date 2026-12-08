@@ -1,4 +1,9 @@
 import { axiosInstance } from '@/lib/api';
+import {
+  isProtectedChatAssetUrl,
+  resolveChatAssetUrl,
+  toAxiosAssetPath,
+} from '../utils/messageFormat';
 import type {
   ActiveCallSession,
   AdaptiveCallPresetsMap,
@@ -1353,3 +1358,58 @@ export const circleApi = {
     return data;
   },
 };
+
+function triggerBlobDownload(blob: Blob, fileName: string) {
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.download = fileName || 'attachment';
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
+/**
+ * Downloads or opens a chat attachment cleanly:
+ * - Protected `/api/chat/files/*` endpoints use `axiosInstance` (carrying cookies + auth).
+ * - Public CDN URLs (e.g. Cloudinary `res.cloudinary.com`) must NOT send `withCredentials: true`
+ *   because CDNs return `Access-Control-Allow-Origin: *`, which browsers reject with credentials.
+ */
+export async function openOrDownloadChatAttachment(
+  rawUrl: string,
+  fileName?: string | null,
+): Promise<void> {
+  const resolved = resolveChatAssetUrl(rawUrl);
+  if (!resolved) {
+    throw new Error('Missing attachment URL');
+  }
+
+  const protectedAsset =
+    isProtectedChatAssetUrl(rawUrl) || isProtectedChatAssetUrl(resolved);
+
+  if (protectedAsset) {
+    const axiosPath = toAxiosAssetPath(resolved);
+    const res = await axiosInstance.get<Blob>(axiosPath, {
+      responseType: 'blob',
+    });
+    triggerBlobDownload(res.data, fileName || 'attachment');
+    return;
+  }
+
+  try {
+    const res = await fetch(resolved, {
+      mode: 'cors',
+      credentials: 'omit',
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      triggerBlobDownload(blob, fileName || 'attachment');
+      return;
+    }
+  } catch {
+    // External host may block programmatic fetch CORS; open directly in a new tab.
+  }
+
+  window.open(resolved, '_blank', 'noopener,noreferrer');
+}

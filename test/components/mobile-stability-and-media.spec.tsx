@@ -2,7 +2,11 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { resolveChatAssetUrl } from '../../src/features/chat/utils/messageFormat';
+import {
+  isProtectedChatAssetUrl,
+  resolveChatAssetUrl,
+} from '../../src/features/chat/utils/messageFormat';
+import { openOrDownloadChatAttachment } from '../../src/features/chat/services/circle.api';
 import { CircleAppShell } from '../../src/features/chat/ui/CircleAppShell';
 import { FloatingSegmentBar } from '../../src/features/marketing/ui/FloatingSegmentBar';
 import { axiosInstance, isSessionExpiry401 } from '../../src/lib/api';
@@ -51,6 +55,39 @@ describe('Mobile stability, throttler recovery, Dashboard back nav, and chat ima
     expect(resolveChatAssetUrl('data:image/png;base64,AAAA')).toBe(
       'data:image/png;base64,AAAA',
     );
+  });
+
+  it('isProtectedChatAssetUrl distinguishes /api/chat/files from external CDN URLs and avoids withCredentials CORS on Cloudinary', async () => {
+    const cloudinaryUrl =
+      'https://res.cloudinary.com/ddsqb8zgq/raw/upload/v1796735925/northstar/chat/document/sample.txt';
+    expect(isProtectedChatAssetUrl('/api/chat/files/doc.pdf')).toBe(true);
+    expect(isProtectedChatAssetUrl('https://workspace-campus-api.onrender.com/api/chat/files/doc.pdf')).toBe(true);
+    expect(isProtectedChatAssetUrl(cloudinaryUrl)).toBe(false);
+
+    const axiosGetSpy = vi.spyOn(axiosInstance, 'get');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('hello', { status: 200 }));
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:test-url');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    await openOrDownloadChatAttachment(cloudinaryUrl, 'import.txt');
+    expect(axiosGetSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledWith(cloudinaryUrl, {
+      mode: 'cors',
+      credentials: 'omit',
+    });
+    expect(createObjectUrlSpy).toHaveBeenCalled();
+
+    axiosGetSpy.mockResolvedValueOnce({
+      data: new Blob(['pdf-bytes']),
+    });
+    await openOrDownloadChatAttachment('/api/chat/files/doc.pdf', 'doc.pdf');
+    expect(axiosGetSpy).toHaveBeenCalledWith('/chat/files/doc.pdf', {
+      responseType: 'blob',
+    });
   });
 
   it('authService.getCurrentSession deduplicates concurrent calls and retries once on 429', async () => {

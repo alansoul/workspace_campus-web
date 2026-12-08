@@ -46,15 +46,13 @@ import type {
   CircleVisibility,
   SavedMessageRecord,
 } from '../types/chat.types';
-import { axiosInstance } from '@/lib/api';
-import { circleApi } from '../services/circle.api';
+import { circleApi, openOrDownloadChatAttachment } from '../services/circle.api';
 import { CommunityWorkbench } from './CommunityWorkbench';
 import {
   AvatarDpUploader,
   CallsUpgradeSection,
   StatusUpdatesPanel,
 } from './CallsAndStatusPanels';
-import { resolveChatAssetUrl, toAxiosAssetPath } from '../utils/messageFormat';
 
 function formatBytesCompact(bytes?: number | null): string {
   if (!bytes || bytes <= 0) return '';
@@ -444,21 +442,8 @@ export function CirclePanels({
           }));
 
   const handleOpenSharedFile = async (fileUrl: string, fileName: string) => {
-    const resolved = resolveChatAssetUrl(fileUrl);
-    const axiosPath = toAxiosAssetPath(fileUrl || resolved);
-    if (!axiosPath) {
-      window.open(resolved, '_blank', 'noopener,noreferrer');
-      return;
-    }
     try {
-      const res = await axiosInstance.get<Blob>(axiosPath, { responseType: 'blob' });
-      const blobUrl = URL.createObjectURL(res.data);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.target = '_blank';
-      a.download = fileName || 'attachment';
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      await openOrDownloadChatAttachment(fileUrl, fileName);
     } catch {
       toast.error('This file is no longer available on the server. Re-upload it in chat.');
     }
