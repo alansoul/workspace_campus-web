@@ -120,12 +120,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (socket.connected) register();
     socket.on('connect', register);
 
-    const timer = window.setTimeout(() => {
+    const safeRefreshCalls = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void refreshRemoteCalls();
+    };
+
+    const timer = window.setTimeout(() => {
+      safeRefreshCalls();
     }, 0);
     const pollTimer = window.setInterval(() => {
-      void refreshRemoteCalls();
-    }, 15000);
+      safeRefreshCalls();
+    }, 30000);
 
     return () => {
       window.clearTimeout(timer);

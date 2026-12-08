@@ -193,10 +193,10 @@ export function ExamsView() {
     setEditingExamId(null);
   };
 
-  const handleDownloadPdf = async (url?: string, name?: string) => {
+  const handleDownloadPdf = async (url?: string, name?: string, forceDownload = false) => {
     if (!url) return;
     try {
-      await openOrDownloadAcademicFile(url, name || 'exam-datesheet.pdf');
+      await openOrDownloadAcademicFile(url, name || 'exam-datesheet.pdf', forceDownload);
     } catch {
       toast.error('Unable to open exam document.');
     }
@@ -468,14 +468,23 @@ export function ExamsView() {
                   </span>
 
                   {ex.attachmentUrl ? (
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadPdf(ex.attachmentUrl, ex.attachmentName)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 px-3 py-1.5 rounded-xl transition cursor-pointer"
-                    >
-                      <FileDown className="w-3.5 h-3.5" />
-                      {ex.attachmentName || 'Download Datesheet PDF'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPdf(ex.attachmentUrl, ex.attachmentName, false)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-xl transition cursor-pointer"
+                      >
+                        Open
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPdf(ex.attachmentUrl, ex.attachmentName, true)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 px-3 py-1.5 rounded-xl transition cursor-pointer"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        {ex.attachmentName || 'Download PDF'}
+                      </button>
+                    </div>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <FileText className="w-3.5 h-3.5" /> No PDF attached

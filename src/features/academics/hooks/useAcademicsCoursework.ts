@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import type {
   AssignmentItem,
   AssignmentStatus,
@@ -243,8 +244,19 @@ export function useAcademicsCoursework(
 
     hydrateFromDatabase();
 
+    let lastFocusRefreshAt = Date.now();
+    const handleFocusRefresh = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const now = Date.now();
+      if (now - lastFocusRefreshAt < 25_000) return;
+      lastFocusRefreshAt = now;
+      void hydrateFromDatabase();
+    };
+    window.addEventListener('focus', handleFocusRefresh);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('focus', handleFocusRefresh);
     };
   }, [storagePrefix, isCustomUniversity]);
 
@@ -264,7 +276,9 @@ export function useAcademicsCoursework(
 
       try {
         await academicsService.updateAssignmentStatus(assignmentId, newStatus);
-      } catch {}
+      } catch {
+        toast.error('Could not persist assignment status to server.');
+      }
     },
     [storagePrefix, setAssignments],
   );
@@ -362,7 +376,9 @@ export function useAcademicsCoursework(
         }
         return next;
       });
-      void academicsService.togglePracticalComplete(id, nextCompleted).catch(() => {});
+      void academicsService.togglePracticalComplete(id, nextCompleted).catch(() => {
+        toast.error('Could not save practical completion to server.');
+      });
     },
     [practicals, storagePrefix, setPracticals],
   );
@@ -374,6 +390,7 @@ export function useAcademicsCoursework(
       labName?: string;
       faculty?: string;
       dueInDaysText?: string;
+      dueDateStr?: string;
       tags?: string[];
     }) => {
       const assignedLab = newPractical.labName || 'Lab 1';
@@ -393,6 +410,7 @@ export function useAcademicsCoursework(
         recordDueDate: assignedDue,
         relativeDue: assignedDue,
         dueInDaysText: assignedDue,
+        dueDateStr: newPractical.dueDateStr,
         dueText: assignedDue,
         tags: newPractical.tags || ['Lab Manual'],
         completed: false,
@@ -480,6 +498,7 @@ export function useAcademicsCoursework(
         labName?: string;
         faculty?: string;
         dueInDaysText?: string;
+        dueDateStr?: string;
         tags?: string[];
       },
     ) => {
@@ -494,6 +513,7 @@ export function useAcademicsCoursework(
                 labRoom: updated.labName || p.labRoom,
                 faculty: updated.faculty || p.faculty,
                 dueInDaysText: updated.dueInDaysText || p.dueInDaysText,
+                dueDateStr: updated.dueDateStr ?? p.dueDateStr,
                 recordDueDate: updated.dueInDaysText || p.recordDueDate,
                 tags: updated.tags || p.tags,
               }

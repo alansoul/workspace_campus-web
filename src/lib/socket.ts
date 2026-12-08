@@ -31,9 +31,11 @@ const SOCKET_URL = getSocketUrl();
 let socket: Socket | null = null;
 let authRefreshPromise: Promise<string | null> | null = null;
 let lastAuthRefreshAt = 0;
+let wsTokenCooldownUntil = 0;
 
 async function fetchSocketToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
+  if (Date.now() < wsTokenCooldownUntil) return null;
   if (authRefreshPromise) return authRefreshPromise;
   authRefreshPromise = fetch('/api/auth/ws-token', {
     method: 'GET',
@@ -41,6 +43,10 @@ async function fetchSocketToken(): Promise<string | null> {
     cache: 'no-store',
   })
     .then(async (res) => {
+      if (res.status === 429 || res.status === 502 || res.status === 503) {
+        wsTokenCooldownUntil = Date.now() + 45_000;
+        return null;
+      }
       if (!res.ok) return null;
       const body = (await res.json()) as { token?: string };
       return typeof body?.token === 'string' && body.token.trim()
@@ -61,13 +67,15 @@ export const getSocket = (): Socket => {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       autoConnect: false,
-      reconnectionAttempts: 20,
-      reconnectionDelay: 1500,
-      reconnectionDelayMax: 6000,
+      reconnectionAttempts: 12,
+      reconnectionDelay: 3000,
+      reconnectionDelayMax: 15000,
     });
 
     socket.on('connect_error', () => {
-      if (Date.now() - lastAuthRefreshAt < 4000) return;
+      if (Date.now() - lastAuthRefreshAt < 30_000 || Date.now() < wsTokenCooldownUntil) {
+        return;
+      }
       void fetchSocketToken().then((token) => {
         if (token && socket) {
           socket.auth = { token };

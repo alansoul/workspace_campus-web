@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import type { DriveFile } from '../../types/academics.types';
+import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
 
 interface LectureDriveViewProps {
   files: DriveFile[];
@@ -36,86 +38,36 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
     return matchesCategory && matchesSubject && matchesSearch;
   });
 
-  // Client-Side Safe Downloader & Viewer
-  const handleDownload = (file: DriveFile) => {
-    // 1. Handle expired blob URLs from previous page reloads
+  // Authenticated Safe Downloader & Viewer
+  const handleFileAction = async (file: DriveFile, forceDownload: boolean) => {
     if (file.fileUrl && file.fileUrl.startsWith('blob:')) {
-      alert(
-        'This file link expired because it was uploaded in an earlier session. Please delete this document and re-upload it.'
+      toast.error(
+        'This file link expired because it was uploaded in an earlier session. Please re-upload it.',
       );
       return;
     }
 
-    // 2. Direct download for persistent Base64 Data URLs
-    if (file.fileUrl && file.fileUrl.startsWith('data:')) {
-      const link = document.createElement('a');
-      link.href = file.fileUrl;
-      link.download = file.name.endsWith('.pdf') ? file.name : `${file.name}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      return;
+    let host = '';
+    try {
+      host = file.fileUrl
+        ? new URL(file.fileUrl, typeof window !== 'undefined' ? window.location.origin : 'https://northstar.local')
+            .hostname.toLowerCase()
+        : '';
+    } catch {
+      host = '';
     }
 
-    // 3. Real external cloud links (Google Drive, Dropbox, HTTPS)
-    const isRealExternalLink =
-      file.fileUrl &&
-      file.fileUrl !== '#' &&
-      !file.fileUrl.includes('drive.campus.edu') &&
-      file.fileUrl.startsWith('http');
-
-    if (isRealExternalLink) {
-      window.open(file.fileUrl, '_blank', 'noopener,noreferrer');
-      return;
+    if (file.fileUrl && file.fileUrl !== '#' && host !== 'drive.campus.edu') {
+      try {
+        await openOrDownloadAcademicFile(file.fileUrl, file.name, forceDownload);
+        return;
+      } catch {
+        toast.error('Unable to open this document.');
+        return;
+      }
     }
 
-    // 2. Otherwise generate a valid PDF document on the fly so Chrome downloads a real file
-    const safeTitle = file.name.replace(/[()\\]/g, '');
-    const safeSubject = file.subject.replace(/[()\\]/g, '');
-    const safeAuthor = file.author.replace(/[()\\]/g, '');
-
-    const pdfContent = `%PDF-1.4
-1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
-3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
-4 0 obj << /Length 260 >> stream
-BT
-/F1 18 Tf
-50 720 Td
-(${safeTitle}) Tj
-/F1 12 Tf
-0 -30 Td
-(Course: ${safeSubject} | Category: ${file.category}) Tj
-0 -20 Td
-(Uploaded by: ${safeAuthor} | Date: ${file.uploadDate}) Tj
-0 -30 Td
-(Campus Academic Workspace -- Verified Study Material) Tj
-ET
-endstream
-endobj
-5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
-xref
-0 6
-0000000000 65535 f 
-0000000010 00000 n 
-0000000060 00000 n 
-0000000117 00000 n 
-0000000227 00000 n 
-0000000538 00000 n 
-trailer << /Size 6 /Root 1 0 R >>
-startxref
-608
-%%EOF`;
-
-    const blob = new Blob([pdfContent], { type: 'application/pdf' });
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = file.name.endsWith('.pdf') ? file.name : `${file.name}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(blobUrl);
+    toast.info('No uploaded file is attached to this entry yet.');
   };
 
   return (
@@ -255,19 +207,28 @@ startxref
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-medium">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-400 font-medium truncate">
                   {file.size} · {file.uploadDate}
                 </span>
 
-                <button
-                  type="button"
-                  onClick={() => handleDownload(file)}
-                  className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors cursor-pointer"
-                >
-                  <span>Download / View</span>
-                  <span>↓</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleFileAction(file, false)}
+                    className="inline-flex items-center gap-1 font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleFileAction(file, true)}
+                    className="inline-flex items-center gap-1 font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer"
+                  >
+                    <span>Download</span>
+                    <span>↓</span>
+                  </button>
+                </div>
               </div>
             </div>
           ))}

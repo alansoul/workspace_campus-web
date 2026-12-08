@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Download,
   Filter,
   ImagePlus,
   MapPin,
@@ -19,7 +20,80 @@ import { academicsService } from '../../services/academics.service';
 import {
   fileToBase64,
   openOrDownloadAcademicFile,
+  useResolvedAcademicMediaUrl,
 } from '../../utils/academic-file.utils';
+
+function LostFoundPhotoModal({
+  item,
+  onClose,
+}: {
+  item: { item: string; photoUrl?: string; location?: string; status?: string };
+  onClose: () => void;
+}) {
+  const resolvedUrl = useResolvedAcademicMediaUrl(item.photoUrl);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-[#0F1626] rounded-3xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-bold text-slate-900 dark:text-white text-base truncate">
+              {item.item}
+            </h3>
+            {item.location && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {item.status ? `${item.status} · ` : ''}
+                {item.location}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {item.photoUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  void openOrDownloadAcademicFile(
+                    item.photoUrl,
+                    `${item.item.replace(/\s+/g, '-').toLowerCase()}.jpg`,
+                    true,
+                  ).catch(() => toast.error('Unable to download photo.'))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Download
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        <div className="bg-slate-950 flex items-center justify-center p-4 min-h-[280px] max-h-[75vh]">
+          {resolvedUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={resolvedUrl}
+              alt={item.item}
+              className="max-h-[68vh] w-auto max-w-full rounded-xl object-contain"
+            />
+          ) : (
+            <div className="text-xs text-slate-300 animate-pulse">Loading campus photo...</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const CATEGORIES = [
   'All',
@@ -59,6 +133,13 @@ export function LostAndFoundPanel() {
   );
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const [previewItem, setPreviewItem] = useState<{
+    item: string;
+    photoUrl?: string;
+    location?: string;
+    status?: string;
+  } | null>(null);
 
   const visibleItems = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -245,15 +326,29 @@ export function LostAndFoundPanel() {
                   </div>
 
                   {item.photoUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void openOrDownloadAcademicFile(item.photoUrl, `${item.item}.jpg`).catch(() => {})
-                      }
-                      className="px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[11px] font-bold shrink-0 cursor-pointer"
-                    >
-                      View Photo ↗
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewItem(item)}
+                        className="px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 hover:bg-teal-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        View Photo
+                      </button>
+                      <button
+                        type="button"
+                        title="Download Photo"
+                        onClick={() =>
+                          void openOrDownloadAcademicFile(
+                            item.photoUrl,
+                            `${item.item.replace(/\s+/g, '-').toLowerCase()}.jpg`,
+                            true,
+                          ).catch(() => toast.error('Unable to download photo.'))
+                        }
+                        className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -435,14 +530,36 @@ export function LostAndFoundPanel() {
 
               <div>
                 <label className="block font-semibold mb-1">Attach Photo (Optional)</label>
-                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-3 cursor-pointer hover:border-teal-500 transition">
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingPhoto(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    setIsDraggingPhoto(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDraggingPhoto(false);
+                    const file = e.dataTransfer?.files?.[0];
+                    if (file) void handlePhotoUpload(file);
+                  }}
+                  className={`flex items-center justify-center gap-2 border-2 border-dashed rounded-2xl p-3 cursor-pointer transition ${
+                    isDraggingPhoto
+                      ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-500/10'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                  }`}
+                >
                   <ImagePlus className="w-4 h-4 text-teal-600" />
                   <span className="font-semibold text-slate-600 dark:text-slate-300">
                     {uploadingPhoto
                       ? 'Uploading photo...'
                       : photoUrl
-                        ? 'Photo uploaded ✓ (click to replace)'
-                        : 'Choose photo from device'}
+                        ? 'Photo uploaded ✓ (click or drop to replace)'
+                        : 'Choose or drop photo from device'}
                   </span>
                   <input
                     type="file"
@@ -472,6 +589,10 @@ export function LostAndFoundPanel() {
             </form>
           </div>
         </div>
+      )}
+
+      {previewItem && (
+        <LostFoundPhotoModal item={previewItem} onClose={() => setPreviewItem(null)} />
       )}
     </section>
   );

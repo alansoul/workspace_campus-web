@@ -145,20 +145,36 @@ export function AssignmentsView() {
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 mt-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Due: {asg.dueDate}</span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {asg.attachmentUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void openOrDownloadAcademicFile(
-                            asg.attachmentUrl,
-                            asg.attachments?.[0] || `${asg.title}.pdf`,
-                          ).catch(() => toast.error('Unable to open attachment.'))
-                        }
-                        className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition cursor-pointer"
-                      >
-                        <FileDown className="w-3.5 h-3.5" /> PDF
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openOrDownloadAcademicFile(
+                              asg.attachmentUrl,
+                              asg.attachments?.[0] || `${asg.title}.pdf`,
+                              false,
+                            ).catch(() => toast.error('Unable to open attachment.'))
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition cursor-pointer"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openOrDownloadAcademicFile(
+                              asg.attachmentUrl,
+                              asg.attachments?.[0] || `${asg.title}.pdf`,
+                              true,
+                            ).catch(() => toast.error('Unable to download attachment.'))
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition cursor-pointer"
+                        >
+                          <FileDown className="w-3.5 h-3.5" /> Save
+                        </button>
+                      </div>
                     )}
                     <button
                       type="button"

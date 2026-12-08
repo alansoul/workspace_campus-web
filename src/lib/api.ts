@@ -119,6 +119,17 @@ export function isSessionExpiry401(error: AxiosError): boolean {
   return SESSION_AUTH_ERROR_PATTERN.test(rawMessage);
 }
 
+// Global transient cooldown so background polling pauses during Render cold boots / 429 bursts
+let transientCooldownUntil = 0;
+
+export function isApiRateLimited(): boolean {
+  return Date.now() < transientCooldownUntil;
+}
+
+export function markApiTransientBackoff(ms = 35_000): void {
+  transientCooldownUntil = Math.max(transientCooldownUntil, Date.now() + ms);
+}
+
 // ---------------------------------------------------------------------------
 // Response Interceptor: 502 Cold Boot Retries & 401 Protected Route Redirects
 // ---------------------------------------------------------------------------
@@ -126,19 +137,30 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const config = error.config as CustomAxiosRequestConfig | undefined;
+    const httpStatus = error.response?.status;
 
-    // ⚡ 1. Render Cold Boot / Transient Network Auto-Retry (502/503/504 or offline hiccup on GET or /auth/refresh)
+    if (httpStatus === 429) {
+      markApiTransientBackoff(40_000);
+    } else if (httpStatus === 502 || httpStatus === 503 || httpStatus === 504) {
+      markApiTransientBackoff(20_000);
+    }
+
+    // ⚡ 1. Safe Render Cold Boot / Transient Network Auto-Retry (only on GET/HEAD or /auth/refresh)
+    const method = (config?.method || 'get').toLowerCase();
+    const isIdempotentOrRefresh =
+      method === 'get' ||
+      method === 'head' ||
+      Boolean(config?.url?.includes('/auth/refresh'));
     const isTransient =
-      error.response?.status === 502 ||
-      error.response?.status === 503 ||
-      error.response?.status === 504 ||
-      (!error.response &&
-        ((config?.method || '').toLowerCase() === 'get' ||
-          Boolean(config?.url?.includes('/auth/refresh'))));
+      httpStatus === 502 ||
+      httpStatus === 503 ||
+      httpStatus === 504 ||
+      !error.response;
     if (
       isTransient &&
+      isIdempotentOrRefresh &&
       config &&
-      (!config._retryCount || config._retryCount < 2)
+      (!config._retryCount || config._retryCount < 1)
     ) {
       config._retryCount = (config._retryCount || 0) + 1;
       await new Promise((resolve) => setTimeout(resolve, 2500));
