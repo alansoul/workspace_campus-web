@@ -47,7 +47,17 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
       return;
     }
 
-    if (file.fileUrl && file.fileUrl !== '#' && !file.fileUrl.includes('drive.campus.edu')) {
+    let host = '';
+    try {
+      host = file.fileUrl
+        ? new URL(file.fileUrl, typeof window !== 'undefined' ? window.location.origin : 'https://northstar.local')
+            .hostname.toLowerCase()
+        : '';
+    } catch {
+      host = '';
+    }
+
+    if (file.fileUrl && file.fileUrl !== '#' && host !== 'drive.campus.edu') {
       try {
         await openOrDownloadAcademicFile(file.fileUrl, file.name, forceDownload);
         return;
