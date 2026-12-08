@@ -445,10 +445,10 @@ export interface WhatsAppGroupPreview {
 }
 
 export type GeminiModelId =
-  | '3.5-flash-lite'
-  | '3.8-flash'
-  | '3.1-pro'
-  | '4-argon';
+  | '2.5-flash'
+  | '2.5-flash-lite'
+  | '2.0-flash'
+  | '2.5-pro';
 
 export type GeminiThinkingLevel = 'low' | 'medium' | 'high';
 

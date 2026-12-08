@@ -6,7 +6,10 @@ import { FileDown, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
 import type { CampusNotice } from '../../types/academics.types';
-import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
+import {
+  cleanAcademicText,
+  openOrDownloadAcademicFile,
+} from '../../utils/academic-file.utils';
 import { WhatsAppGroupSyncModal } from '../modals/WhatsAppGroupSyncModal';
 
 interface NoticesViewProps {
@@ -166,9 +169,11 @@ export function NoticesView({
               </div>
 
               <h3 className="font-bold text-slate-900 dark:text-white text-base mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                {notice.title}
+                {cleanAcademicText(notice.title)}
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">{notice.summary}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2 whitespace-pre-line">
+                {cleanAcademicText(notice.summary)}
+              </p>
 
               {/* Action Footer */}
               <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
@@ -206,18 +211,9 @@ export function NoticesView({
 
         const targetGmailUrl = getGmailDeepLink(extNotice);
 
-        // Decode HTML entities (e.g. &#39; -> ')
-        const decodeHtml = (text: string) =>
-          text
-            .replace(/&#39;/g, "'")
-            .replace(/&quot;/g, '"')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&nbsp;/g, ' ');
-
-        const displayBody = decodeHtml(extNotice.fullBody || extNotice.summary || '');
-        const displayTitle = decodeHtml(extNotice.title || '');
+        const displayBody = cleanAcademicText(extNotice.fullBody || extNotice.summary || '');
+        const displayTitle = cleanAcademicText(extNotice.title || '');
+        const cleanSender = extNotice.sender ? cleanAcademicText(extNotice.sender) : '';
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-100">
@@ -253,9 +249,9 @@ export function NoticesView({
                 <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#131C31] border border-slate-200/60 dark:border-slate-800 space-y-3">
                   <div className="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-200/50 dark:border-slate-700/60 pb-2">
                     <span>Source: Ingested Campus Notice / Email</span>
-                    {extNotice.sender && (
+                    {cleanSender && (
                       <span className="font-medium text-slate-600 dark:text-slate-300 truncate max-w-55">
-                        From: {decodeHtml(extNotice.sender)}
+                        From: {cleanSender}
                       </span>
                     )}
                   </div>

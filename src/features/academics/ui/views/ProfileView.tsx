@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { notifyAvatarUpdated } from '@/features/chat/ui/CircleAvatar';
+import { circleApi } from '@/features/chat/services/circle.api';
 import { academicsService } from '../../services/academics.service';
 import type {
   AchievementEntry,
@@ -38,6 +40,7 @@ import type {
 import {
   fileToBase64,
   openOrDownloadAcademicFile,
+  useResolvedAcademicMediaUrl,
 } from '../../utils/academic-file.utils';
 
 type ProfileSectionKey =
@@ -85,9 +88,11 @@ function isValidHttpUrl(raw?: string | null): boolean {
 }
 
 export function ProfileView() {
-  const { user } = useAuthSession();
+  const { user, updateSessionProfile } = useAuthSession();
 
   const [profile, setProfile] = useState<FullStudentProfile | null>(null);
+  const resolvedBannerUrl = useResolvedAcademicMediaUrl(profile?.coverBannerUrl);
+  const resolvedAvatarUrl = useResolvedAcademicMediaUrl(profile?.avatarUrl);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submittingId, setSubmittingId] = useState(false);
@@ -189,8 +194,20 @@ export function ProfileView() {
         onDone(uploaded);
       } else if (kind === 'student_avatar') {
         updateField('avatarUrl', uploaded.fileUrl);
+        try {
+          await academicsService.updateMyStudentProfile({ avatarUrl: uploaded.fileUrl });
+          await circleApi.updateProfile({ avatarUrl: uploaded.fileUrl }).catch(() => {});
+          notifyAvatarUpdated(uploaded.fileUrl);
+        } catch {
+          // Will persist cleanly on Save Changes too
+        }
       } else if (kind === 'student_banner') {
         updateField('coverBannerUrl', uploaded.fileUrl);
+        try {
+          await academicsService.updateMyStudentProfile({ coverBannerUrl: uploaded.fileUrl });
+        } catch {
+          // Will persist cleanly on Save Changes too
+        }
       } else if (kind === 'student_id_front') {
         updateField('idCardFrontUrl', uploaded.fileUrl);
       } else if (kind === 'student_id_back') {
@@ -275,6 +292,17 @@ export function ProfileView() {
         allowPublicPreview: profile.allowPublicPreview,
       });
       setProfile((prev) => ({ ...(prev as FullStudentProfile), ...(updated as unknown as FullStudentProfile) }));
+      const syncedAvatar =
+        ((updated as unknown as FullStudentProfile)?.avatarUrl ?? profile.avatarUrl) || null;
+      notifyAvatarUpdated(syncedAvatar);
+      if (syncedAvatar) {
+        void circleApi.updateProfile({ avatarUrl: syncedAvatar }).catch(() => {});
+      }
+      void updateSessionProfile({
+        fullName: profile.fullName,
+        branch: profile.branch,
+        semester: Number(profile.semester) || 1,
+      }).catch(() => {});
       setIsEditMode(false);
       toast.success('Student profile saved & synced across devices.');
     } catch (err: unknown) {
@@ -407,11 +435,11 @@ export function ProfileView() {
         <div
           className={`relative h-40 sm:h-48 bg-gradient-to-r ${bannerGradient} p-5 flex items-start justify-between`}
         >
-          {profile.coverBannerUrl && !profile.coverBannerUrl.includes('/api/chat/files/') && (
+          {resolvedBannerUrl && (
             <img
-              src={profile.coverBannerUrl}
+              src={resolvedBannerUrl}
               alt="Cover banner"
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
+              className="absolute inset-0 w-full h-full object-cover opacity-80"
             />
           )}
 
@@ -447,9 +475,9 @@ export function ProfileView() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-12 relative z-10">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4">
               <div className="relative w-24 h-24 rounded-3xl border-4 border-white dark:border-[#0F1626] bg-teal-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg overflow-hidden shrink-0">
-                {profile.avatarUrl && !profile.avatarUrl.includes('/api/chat/files/') ? (
+                {resolvedAvatarUrl ? (
                   <img
-                    src={profile.avatarUrl}
+                    src={resolvedAvatarUrl}
                     alt={profile.fullName}
                     className="w-full h-full object-cover"
                   />

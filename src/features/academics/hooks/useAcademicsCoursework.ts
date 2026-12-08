@@ -348,24 +348,23 @@ export function useAcademicsCoursework(
 
   const markPracticalComplete = useCallback(
     (id: string) => {
-      let nextCompleted = false;
+      const target = practicals.find((p) => p.id === id);
+      const nextCompleted = target ? !target.completed : true;
       setPracticals((prev) => {
-        const next = prev.map((p) => {
-          if (p.id === id) {
-            nextCompleted = !p.completed;
-            return { ...p, completed: nextCompleted };
-          }
-          return p;
-        });
+        const next = prev.map((p) =>
+          p.id === id ? { ...p, completed: nextCompleted } : p,
+        );
         if (typeof window !== 'undefined') {
-          localStorage.setItem(`${storagePrefix}_practicals`, JSON.stringify(next));
-          localStorage.setItem('campus_practicals', JSON.stringify(next));
+          try {
+            localStorage.setItem(`${storagePrefix}_practicals`, JSON.stringify(next));
+            localStorage.setItem('campus_practicals', JSON.stringify(next));
+          } catch {}
         }
         return next;
       });
       void academicsService.togglePracticalComplete(id, nextCompleted).catch(() => {});
     },
-    [storagePrefix, setPracticals],
+    [practicals, storagePrefix, setPracticals],
   );
 
   const handleCreatePractical = useCallback(
@@ -748,7 +747,10 @@ export function useAcademicsCoursework(
       setDriveFiles((prev) => {
         const next = [item, ...prev];
         if (typeof window !== 'undefined') {
-          localStorage.setItem('campus_files', JSON.stringify(next));
+          try {
+            localStorage.setItem(`${storagePrefix}_files`, JSON.stringify(next));
+            localStorage.setItem('campus_files', JSON.stringify(next));
+          } catch {}
         }
         return next;
       });
@@ -765,14 +767,17 @@ export function useAcademicsCoursework(
           setDriveFiles((prev) => {
             const next = prev.map((f) => (f.id === tempId ? { ...f, id: saved.id } : f));
             if (typeof window !== 'undefined') {
-              localStorage.setItem('campus_files', JSON.stringify(next));
+              try {
+                localStorage.setItem(`${storagePrefix}_files`, JSON.stringify(next));
+                localStorage.setItem('campus_files', JSON.stringify(next));
+              } catch {}
             }
             return next;
           });
         }
       } catch {}
     },
-    [authorName],
+    [authorName, setDriveFiles, storagePrefix],
   );
 
   const toggleStarFile = useCallback((fileId: string) => {
@@ -845,24 +850,23 @@ export function useAcademicsCoursework(
 
   const toggleTaskCompletion = useCallback(
     (taskId: string) => {
-      let nextCompleted = false;
+      const target = tasks.find((t) => t.id === taskId);
+      const nextCompleted = target ? !target.completed : true;
       setTasks((prev) => {
-        const next = prev.map((t) => {
-          if (t.id === taskId) {
-            nextCompleted = !t.completed;
-            return { ...t, completed: nextCompleted };
-          }
-          return t;
-        });
+        const next = prev.map((t) =>
+          t.id === taskId ? { ...t, completed: nextCompleted } : t,
+        );
         if (typeof window !== 'undefined') {
-          localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(next));
-          localStorage.setItem('campus_tasks', JSON.stringify(next));
+          try {
+            localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(next));
+            localStorage.setItem('campus_tasks', JSON.stringify(next));
+          } catch {}
         }
         return next;
       });
       void academicsService.toggleTask(taskId, nextCompleted);
     },
-    [storagePrefix, setTasks],
+    [tasks, storagePrefix, setTasks],
   );
 
   // WhatsApp Raw Text Ingestion

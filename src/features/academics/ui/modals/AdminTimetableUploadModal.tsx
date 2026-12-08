@@ -13,6 +13,7 @@ interface ModalProps {
     institution: string;
     branch: BranchCode;
     semester: number;
+    batch?: string;
     roomNo: string;
     effectiveDate: string;
     timetable: DayTimetable[];
@@ -20,6 +21,7 @@ interface ModalProps {
   }) => void;
   currentBranch: BranchCode;
   currentSemester: number;
+  currentBatch?: string;
 }
 
 interface RawParsedSlot {
@@ -98,6 +100,7 @@ export function AdminTimetableUploadModal({
   onApplyTimetable,
   currentBranch,
   currentSemester,
+  currentBatch = 'All',
 }: ModalProps) {
   const [selectedPreset, setSelectedPreset] = useState<'CSE_1' | 'ECE_1' | 'CUSTOM'>(
     currentBranch === 'ECE' ? 'ECE_1' : 'CSE_1'
@@ -139,6 +142,7 @@ export function AdminTimetableUploadModal({
               mimeType: file.type || 'application/pdf',
               branch: currentBranch,
               semester: currentSemester,
+              batch: currentBatch || 'All',
             },
           );
 
@@ -214,6 +218,7 @@ export function AdminTimetableUploadModal({
         institution: customParsedData.institution || 'Dr. SPM IIIT Naya Raipur',
         branch: currentBranch,
         semester: currentSemester,
+        batch: currentBatch || 'All',
         roomNo: customParsedData.roomNo || 'Room 138',
         effectiveDate: customParsedData.effectiveDate || '24/08/2026',
         timetable: customParsedData.timetable,
@@ -230,6 +235,7 @@ export function AdminTimetableUploadModal({
       institution: config.institution,
       branch,
       semester: currentSemester,
+      batch: currentBatch || 'All',
       roomNo: config.roomNo,
       effectiveDate: config.effectiveDate,
       timetable: config.timetable,

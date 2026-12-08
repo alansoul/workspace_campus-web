@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ScheduleSlot, AssignmentItem, CampusNotice, AcademicTab } from '../../types/academics.types';
 import { InteractiveTrendGraph } from '@/components/ui/InteractiveTrendGraph';
+import { cleanAcademicText, getNextUpcomingExam } from '../../utils/academic-file.utils';
 
 interface AttendanceItem {
   subject?: string;
@@ -60,8 +61,8 @@ export function AcademicsOverviewView({
     (a.relativeDue || '').toLowerCase().includes('overdue'),
   ).length;
 
-  // 3. Live Next Exam
-  const nextExam = exams && exams.length > 0 ? exams[0] : null;
+  // 3. Live Next Upcoming Exam (always picks chronological earliest non-past exam)
+  const nextExam = getNextUpcomingExam(exams || []);
   const nextExamTime = nextExam
     ? nextExam.dateStr || nextExam.relativeNotice || 'Scheduled'
     : 'None scheduled';
@@ -313,7 +314,7 @@ export function AcademicsOverviewView({
                       {asg.subject ? asg.subject[0] : 'A'}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{asg.title}</p>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{cleanAcademicText(asg.title)}</p>
                       <p className="text-[11px] text-rose-500 dark:text-rose-400 font-medium">{asg.relativeDue || asg.dueDate}</p>
                     </div>
                   </div>
@@ -342,7 +343,7 @@ export function AcademicsOverviewView({
                   <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 uppercase bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded">
                     {notice.category}
                   </span>
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{notice.title}</p>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{cleanAcademicText(notice.title)}</p>
                   <p className="text-[11px] text-slate-400">{notice.dateStr}</p>
                 </div>
               ))
