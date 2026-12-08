@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Check, FileDown, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { PracticalExperiment } from '../../types/academics.types';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
+import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
 
 export function PracticalsView() {
   const {
@@ -193,10 +195,26 @@ export function PracticalsView() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer flex items-center gap-1.5 font-medium transition-colors">
-                📄 Lab manual
-              </span>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              {prac.attachmentUrl || prac.manualUrl ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openOrDownloadAcademicFile(
+                      prac.attachmentUrl || prac.manualUrl,
+                      prac.attachmentName || `${prac.title}.pdf`,
+                    ).catch(() => toast.error('Unable to open lab manual.'))
+                  }
+                  className="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 font-semibold transition-colors cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  {prac.attachmentName || 'Download PDF'}
+                </button>
+              ) : (
+                <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
+                  📄 Lab manual
+                </span>
+              )}
 
               {/* Student Action: Toggle Completion Status */}
               <button

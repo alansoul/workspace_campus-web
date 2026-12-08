@@ -350,4 +350,27 @@ export const adminControlService = {
     );
     return data;
   },
+
+  async listStudentVerifications(status?: string) {
+    const { data } = await axiosInstance.get<Array<Record<string, unknown>>>(
+      '/admin/control/student-verifications',
+      { params: status && status !== 'ALL' ? { status } : undefined },
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async reviewStudentVerification(
+    userId: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED' | 'EXPIRED';
+      notes?: string;
+      expiresAt?: string;
+    },
+  ) {
+    const { data } = await axiosInstance.patch<Record<string, unknown>>(
+      `/admin/control/student-verifications/${encodeURIComponent(userId)}`,
+      payload,
+    );
+    return data;
+  },
 };

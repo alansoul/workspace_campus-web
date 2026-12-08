@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { FileDown, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
 import type { AssignmentStatus } from '../../types/academics.types';
+import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
 
 export function AssignmentsView() {
   const {
@@ -11,6 +14,7 @@ export function AssignmentsView() {
     setAssignmentFilter,
     updateAssignmentStatus,
     handleCreateAssignment,
+    handleDeleteAssignment,
   } = useAcademicsWorkspace();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -133,22 +137,46 @@ export function AssignmentsView() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between mt-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 mt-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Due: {asg.dueDate}</span>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateAssignmentStatus(asg.id, isDone ? 'In Progress' : 'Submitted')
-                    }
-                    className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-colors cursor-pointer ${
-                      isDone
-                        ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                    }`}
-                  >
-                    {isDone ? 'Mark as In Progress' : 'Mark as submitted'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {asg.attachmentUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void openOrDownloadAcademicFile(
+                            asg.attachmentUrl,
+                            asg.attachments?.[0] || `${asg.title}.pdf`,
+                          ).catch(() => toast.error('Unable to open attachment.'))
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition cursor-pointer"
+                      >
+                        <FileDown className="w-3.5 h-3.5" /> PDF
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateAssignmentStatus(asg.id, isDone ? 'In Progress' : 'Submitted')
+                      }
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-colors cursor-pointer ${
+                        isDone
+                          ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                      }`}
+                    >
+                      {isDone ? 'Mark as In Progress' : 'Mark as submitted'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete assignment"
+                      onClick={() => handleDeleteAssignment?.(asg.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

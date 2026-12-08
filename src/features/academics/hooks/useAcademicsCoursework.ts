@@ -270,16 +270,18 @@ export function useAcademicsCoursework(
   );
 
   const handleCreateAssignment = useCallback(
-    (asg: {
+    async (asg: {
       title: string;
       subject: string;
       dueDate: string;
       priority?: 'High' | 'Medium' | 'Low';
       description?: string;
       attachments?: string[];
+      attachmentUrl?: string;
     }) => {
+      const tempId = `asg-${Date.now()}`;
       const item: AssignmentItem = {
-        id: `asg-${Date.now()}`,
+        id: tempId,
         title: asg.title,
         subject: asg.subject,
         status: 'Not Started',
@@ -290,6 +292,7 @@ export function useAcademicsCoursework(
         dueDate: asg.dueDate,
         relativeDue: `Due on ${asg.dueDate}`,
         attachments: asg.attachments || [],
+        attachmentUrl: asg.attachmentUrl,
       };
 
       setAssignments((prev) => {
@@ -300,20 +303,67 @@ export function useAcademicsCoursework(
         }
         return next;
       });
+
+      try {
+        const saved = await academicsService.createAssignment({
+          title: item.title,
+          subject: item.subject,
+          dueDate: item.dueDate,
+          priority: item.priority,
+          description: item.description,
+          faculty: item.faculty,
+          status: item.status,
+        });
+        if (saved && saved.id) {
+          setAssignments((prev) => {
+            const next = prev.map((a) =>
+              a.id === tempId ? { ...item, ...saved, id: saved.id } : a,
+            );
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(`${storagePrefix}_assignments`, JSON.stringify(next));
+              localStorage.setItem('campus_assignments', JSON.stringify(next));
+            }
+            return next;
+          });
+        }
+      } catch {}
+    },
+    [storagePrefix, setAssignments],
+  );
+
+  const handleDeleteAssignment = useCallback(
+    (id: string) => {
+      setAssignments((prev) => {
+        const next = prev.filter((a) => a.id !== id);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`${storagePrefix}_assignments`, JSON.stringify(next));
+          localStorage.setItem('campus_assignments', JSON.stringify(next));
+        }
+        return next;
+      });
+      void academicsService.deleteAssignment(id).catch(() => {});
     },
     [storagePrefix, setAssignments],
   );
 
   const markPracticalComplete = useCallback(
     (id: string) => {
+      let nextCompleted = false;
       setPracticals((prev) => {
-        const next = prev.map((p) => (p.id === id ? { ...p, completed: !p.completed } : p));
+        const next = prev.map((p) => {
+          if (p.id === id) {
+            nextCompleted = !p.completed;
+            return { ...p, completed: nextCompleted };
+          }
+          return p;
+        });
         if (typeof window !== 'undefined') {
           localStorage.setItem(`${storagePrefix}_practicals`, JSON.stringify(next));
           localStorage.setItem('campus_practicals', JSON.stringify(next));
         }
         return next;
       });
+      void academicsService.togglePracticalComplete(id, nextCompleted).catch(() => {});
     },
     [storagePrefix, setPracticals],
   );
@@ -470,6 +520,7 @@ export function useAcademicsCoursework(
         }
         return next;
       });
+      void academicsService.deletePractical(id).catch(() => {});
     },
     [storagePrefix, setPracticals],
   );
@@ -509,6 +560,7 @@ export function useAcademicsCoursework(
         }
         return next;
       });
+      void academicsService.deleteExam(id).catch(() => {});
     },
     [storagePrefix, setExams],
   );
@@ -857,12 +909,16 @@ export function useAcademicsCoursework(
     setAssignmentFilter,
     updateAssignmentStatus,
     handleCreateAssignment,
+    handleDeleteAssignment,
+    setAssignments,
     practicals,
+    setPracticals,
     markPracticalComplete,
     handleCreatePractical,
     handleUpdatePractical,
     handleDeletePractical,
     exams,
+    setExams,
     handleCreateExam,
     handleUpdateExam,
     handleDeleteExam,

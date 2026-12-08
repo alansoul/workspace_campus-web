@@ -11,18 +11,24 @@ import type {
   McpConnector,
   CampusNotice,
   AcademicTask,
+  AssignmentItem,
+  ExamItem,
+  PracticalExperiment,
 } from '../types/academics.types';
 import {
   INITIAL_EVENTS,
   INITIAL_MCP_CONNECTORS,
-  FACULTY_DIRECTORY,
-  LOST_ITEMS,
 } from '../data/academics.data';
 import { academicsService } from '../services/academics.service';
 import type { DayTimetable } from '../types/academics.types';
 import { useAcademicsProfile } from './useAcademicsProfile';
 import { useAcademicsCoursework } from './useAcademicsCoursework';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import {
+  buildAcademicConnectorsConfig,
+  useAcademicLiveExtensions,
+} from './useAcademicExtensions';
+import { toast } from 'sonner';
 
 
 // Exported type for timetable modals and view routing
@@ -733,36 +739,38 @@ export function useAcademicsWorkspace() {
   }, []);
 
   // Real OAuth Connection Handler
-  const toggleConnector = async (connectorId: string) => {
-    if (connectorId === 'gmail') {
-      const gmailConn = connectors.find((c) => c.id === 'gmail');
+  const toggleConnector = useCallback(
+    async (connectorId: string) => {
+      if (connectorId === 'gmail') {
+        const gmailConn = connectors.find((c) => c.id === 'gmail');
 
-      // If disconnected, redirect directly to Google OAuth consent
-      if (!gmailConn?.isConnected) {
-        try {
-          const { url } = await academicsService.getGmailConnectUrl();
-          if (url) {
-            window.location.href = url;
+        // If disconnected, redirect directly to Google OAuth consent
+        if (!gmailConn?.isConnected) {
+          try {
+            const { url } = await academicsService.getGmailConnectUrl();
+            if (url) {
+              window.location.href = url;
+              return;
+            }
+          } catch {
+            alert('Could not start Google OAuth. Ensure campus-api has GOOGLE_CLIENT_ID configured.');
             return;
           }
-        } catch {
-          alert('Could not start Google OAuth. Ensure campus-api has GOOGLE_CLIENT_ID configured.');
-          return;
         }
       }
-    }
 
-    // Local toggle for mock third-party services (Outlook, GitHub, Moodle)
-    setConnectors((prev) => {
-      const updated = prev.map((c) =>
-        c.id === connectorId ? { ...c, isConnected: !c.isConnected } : c,
-      );
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('mcp_connectors_data', JSON.stringify(updated));
-      }
-      return updated;
-    });
-  };
+      setConnectors((prev) => {
+        const updated = prev.map((c) =>
+          c.id === connectorId ? { ...c, isConnected: !c.isConnected } : c,
+        );
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('mcp_connectors_data', JSON.stringify(updated));
+        }
+        return updated;
+      });
+    },
+    [connectors],
+  );
 
   const openAiDrawerWithPrompt = (prompt: string) => {
     setActiveAiPrompt(prompt);
@@ -972,7 +980,107 @@ export function useAcademicsWorkspace() {
     }
   }, [setNotices, setTasks, setEvents, currentUserEmail]);
 
-// 8. Fully Automated Sync Daemon (No synchronous setState in effect body)
+// 8. Fully Automated Sync Daemon + Live Postgres Extensions (Drive, Subjects, Lost&Found)
+  const extensions = useAcademicLiveExtensions({
+    universityId: currentUniversityId,
+    branch: profileModule.selectedBranch,
+    semester: profileModule.selectedSemester,
+  });
+
+  const liveConnectors = useMemo<McpConnector[]>(() => {
+    const gmailLive = connectors.find((c) => c.id === 'gmail');
+    const githubLive = connectors.find((c) => c.id === 'github');
+    return buildAcademicConnectorsConfig().map((item) => {
+      if (item.id === 'gmail' && gmailLive) {
+        return {
+          ...item,
+          isConnected: Boolean(gmailLive.isConnected),
+          connectedAccount: gmailLive.connectedAccount || undefined,
+          domainVerified: Boolean(gmailLive.connectedAccount),
+          expectedDomains: extensions.driveStatus.expectedDomains,
+        };
+      }
+      if (item.id === 'gdrive') {
+        return {
+          ...item,
+          isConnected: Boolean(extensions.driveStatus.connected),
+          connectedAccount: extensions.driveStatus.email || undefined,
+          domainVerified: Boolean(extensions.driveStatus.email),
+          expectedDomains: extensions.driveStatus.expectedDomains,
+        };
+      }
+      if (item.id === 'github' && githubLive) {
+        return {
+          ...item,
+          isConnected: Boolean(githubLive.isConnected),
+          connectedAccount: githubLive.connectedAccount || undefined,
+        };
+      }
+      return item;
+    });
+  }, [connectors, extensions.driveStatus]);
+
+  const handleToggleConnector = useCallback(
+    async (connectorId: string) => {
+      if (connectorId === 'gdrive') {
+        if (extensions.driveStatus.connected) {
+          await academicsService.disconnectDrive();
+          await extensions.refreshDriveStatus();
+          toast.success('Google Drive disconnected.');
+          return;
+        }
+        const connectUrl = await academicsService.getDriveConnectUrl();
+        if (connectUrl && typeof window !== 'undefined') {
+          window.location.href = connectUrl;
+        } else {
+          toast.error('Google Drive OAuth URL is unavailable.');
+        }
+        return;
+      }
+      await toggleConnector(connectorId);
+    },
+    [extensions, toggleConnector],
+  );
+
+  const runDriveSyncNow = useCallback(async () => {
+    const res = await academicsService.runDriveSync(
+      profileModule.selectedBranch,
+      profileModule.selectedSemester,
+    );
+    if (res.success) {
+      toast.success(`Synced ${res.syncedCount ?? 0} documents from Google Drive.`);
+    } else if (res.message) {
+      toast.error(res.message);
+    }
+    return res;
+  }, [profileModule.selectedBranch, profileModule.selectedSemester]);
+
+  const runFullCampusInboxSync = useCallback(async () => {
+    const res = await handleFullInboxSync();
+    // Refresh structured Postgres tables after 30-day Gmail sync (exams, practicals, assignments, notices, events)
+    try {
+      const [dbExams, dbPracticals, dbAssignments, dbNotices] = await Promise.all([
+        academicsService.getExams(),
+        academicsService.getPracticals(),
+        academicsService.getAssignments(),
+        academicsService.getNotices(),
+      ]);
+      if (Array.isArray(dbExams) && dbExams.length > 0 && courseworkModule.setExams) {
+        courseworkModule.setExams(dbExams as unknown as ExamItem[]);
+      }
+      if (Array.isArray(dbPracticals) && dbPracticals.length > 0 && courseworkModule.setPracticals) {
+        courseworkModule.setPracticals(dbPracticals as unknown as PracticalExperiment[]);
+      }
+      if (Array.isArray(dbAssignments) && dbAssignments.length > 0 && courseworkModule.setAssignments) {
+        courseworkModule.setAssignments(dbAssignments as unknown as AssignmentItem[]);
+      }
+      if (Array.isArray(dbNotices) && dbNotices.length > 0 && courseworkModule.setNotices) {
+        courseworkModule.setNotices(dbNotices as unknown as CampusNotice[]);
+      }
+    } catch {}
+    return res;
+  }, [handleFullInboxSync, courseworkModule]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -981,9 +1089,24 @@ export function useAcademicsWorkspace() {
     const triggerSync = () => {
       if (!isMounted) return;
 
-      // Handle OAuth redirect query parameters cleanly
+      // Handle OAuth redirect query parameters cleanly (Gmail, Drive, or institutional domain errors)
       const url = new URL(window.location.href);
       const isJustConnected = url.searchParams.get('gmail_connected') === 'true';
+      const isDriveJustConnected = url.searchParams.get('drive_connected') === 'true';
+      const oauthError = url.searchParams.get('oauth_error');
+
+      if (oauthError) {
+        toast.error(oauthError, { duration: 7000 });
+        url.searchParams.delete('oauth_error');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+      }
+
+      if (isDriveJustConnected) {
+        url.searchParams.delete('drive_connected');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+        void extensions.refreshDriveStatus();
+        void runDriveSyncNow();
+      }
 
       if (isJustConnected) {
         url.searchParams.delete('gmail_connected');
@@ -996,7 +1119,7 @@ export function useAcademicsWorkspace() {
       const tenMinutes = 10 * 60 * 1000;
 
       if (isJustConnected || !lastSyncTime || now - Number(lastSyncTime) > tenMinutes) {
-        handleFullInboxSync()
+        runFullCampusInboxSync()
           .then((res) => {
             if (res?.success) {
               localStorage.setItem('last_auto_inbox_sync', String(Date.now()));
@@ -1006,13 +1129,8 @@ export function useAcademicsWorkspace() {
       }
     };
 
-    // Defer initial run into a timer callback to satisfy react-hooks/set-state-in-effect
     const initialTimer = setTimeout(triggerSync, 100);
-
-    // Periodic 2-minute interval to monitor the 10-minute window
     const interval = setInterval(triggerSync, 2 * 60 * 1000);
-
-    // Tab focus event listener
     window.addEventListener('focus', triggerSync);
 
     return () => {
@@ -1021,7 +1139,19 @@ export function useAcademicsWorkspace() {
       clearInterval(interval);
       window.removeEventListener('focus', triggerSync);
     };
-  }, [handleFullInboxSync]);
+  }, [runFullCampusInboxSync, extensions, runDriveSyncNow]);
+
+  const resolvedSubjects = useMemo(() => {
+    const base =
+      extensions.dbSubjects.length > 0 ? extensions.dbSubjects : filteredSubjects;
+    if (!q) return base;
+    return base.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        s.faculty.toLowerCase().includes(q),
+    );
+  }, [extensions.dbSubjects, filteredSubjects, q]);
 
   return {
     activeTab,
@@ -1047,7 +1177,11 @@ export function useAcademicsWorkspace() {
 
     // Timetable & Subjects (Reactive to database & search query)
     timetable: liveTimetable,
-    subjects: filteredSubjects,
+    subjects: resolvedSubjects,
+    createSubject: extensions.createSubject,
+    updateSubject: extensions.updateSubject,
+    deleteSubject: extensions.deleteSubject,
+    refreshSubjects: extensions.refreshSubjects,
     isTimetableModalOpen: profileModule.isTimetableModalOpen,
     setIsTimetableModalOpen: profileModule.setIsTimetableModalOpen,
     applyImportedTimetable: handleApplyImportedTimetable,
@@ -1067,6 +1201,7 @@ export function useAcademicsWorkspace() {
     setAssignmentFilter: courseworkModule.setAssignmentFilter,
     updateAssignmentStatus: courseworkModule.updateAssignmentStatus,
     handleCreateAssignment: courseworkModule.handleCreateAssignment,
+    handleDeleteAssignment: courseworkModule.handleDeleteAssignment,
     practicals: filteredPracticals,
     markPracticalComplete: courseworkModule.markPracticalComplete,
     handleCreatePractical: courseworkModule.handleCreatePractical,
@@ -1105,17 +1240,21 @@ export function useAcademicsWorkspace() {
     importFromWhatsApp: courseworkModule.importFromWhatsApp,
 
     // MCP Connectors & AI
-    connectors,
-    toggleConnector,
+    connectors: liveConnectors,
+    toggleConnector: handleToggleConnector,
+    runDriveSyncNow,
     isAiDrawerOpen,
     setIsAiDrawerOpen,
     activeAiPrompt,
     setActiveAiPrompt,
     openAiDrawerWithPrompt,
-    handleFullInboxSync,
+    handleFullInboxSync: runFullCampusInboxSync,
 
-    // Campus Help (Clean state for custom universities; mock only for unlinked demo)
-    facultyDirectory: currentUniversityId ? [] : FACULTY_DIRECTORY,
-    lostItems: currentUniversityId ? [] : LOST_ITEMS,
+    // Campus Help (Always synced cleanly from PostgreSQL)
+    facultyDirectory: extensions.facultyDirectory,
+    lostItems: extensions.lostItems,
+    refreshResources: extensions.refreshResources,
+    reportLostFound: extensions.reportLostFound,
+    updateLostFoundStatus: extensions.updateLostFoundStatus,
   };
 }

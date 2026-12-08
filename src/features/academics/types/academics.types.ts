@@ -28,6 +28,9 @@ export interface McpConnector {
   samplePrompts: string[];
   isConnected: boolean;
   connectedAccount?: string;
+  domainVerified?: boolean;
+  expectedDomains?: string[];
+  statusMessage?: string;
 }
 
 export interface AiChatMessage {
@@ -104,14 +107,19 @@ export interface SubjectItem {
   id: string;
   code: string;
   name: string;
+  branch?: string;
+  semester?: number;
   faculty: string;
+  room?: string;
   credits: number;
   classesPerWeek: number;
   assignmentsCount: number;
   filesCount: number;
   unitsCompleted: number;
   totalUnits: number;
-  attendancePct: number;
+  attendancePct: number | null;
+  nextExam?: string | null;
+  source?: string;
 }
 
 export interface DriveFile {
@@ -138,6 +146,8 @@ export interface AssignmentItem {
   dueDate: string;
   relativeDue: string;
   attachments: string[];
+  attachmentUrl?: string;
+  source?: string;
 }
 
 export interface PracticalExperiment {
@@ -150,6 +160,7 @@ export interface PracticalExperiment {
   labRoom: string;
   lab?: string;
   dueInDaysText?: string;
+  dueDateStr?: string;
   dueText?: string;
   dueDate?: string;
   sessionDate: string;
@@ -158,18 +169,25 @@ export interface PracticalExperiment {
   tags: string[];
   completed: boolean;
   manualUrl?: string;
+  attachmentName?: string;
+  attachmentUrl?: string;
+  source?: string;
 }
 
 export interface ExamItem {
   id: string;
   title: string;
   subject: string;
-  type: 'Quiz' | 'Mid-semester' | 'Practical' | 'Internal assessment' | 'End-semester';
+  type: 'Quiz' | 'Mid-semester' | 'Practical' | 'Internal assessment' | 'End-semester' | string;
   dateStr: string;
   timeStr: string;
   room: string;
+  seatInfo?: string;
   syllabus: string;
   relativeNotice: string;
+  attachmentName?: string;
+  attachmentUrl?: string;
+  source?: string;
   isNextUp?: boolean;
 }
 
@@ -183,13 +201,35 @@ export interface AttendanceSubject {
   isWarning: boolean;
 }
 
+export interface CampusNoticeAttachment {
+  name: string;
+  url: string;
+  mimeType?: string;
+  size?: number;
+}
+
 export interface CampusNotice {
   id: string;
   title: string;
-  category: 'Examination' | 'Administration' | 'Clubs' | 'Academic' | 'Hostel' | 'Circular' | 'General';
+  category:
+    | 'Examination'
+    | 'Administration'
+    | 'Clubs'
+    | 'Academic'
+    | 'Hostel'
+    | 'Circular'
+    | 'Timetable'
+    | 'Events'
+    | 'WhatsApp Group'
+    | 'General';
   dateStr: string;
   summary: string;
+  sender?: string;
+  source?: string;
   attachmentName?: string;
+  attachmentUrl?: string;
+  attachmentsJson?: CampusNoticeAttachment[];
+  gmailUrl?: string;
   isImportant?: boolean;
   isUnread?: boolean;
 }
@@ -212,6 +252,9 @@ export interface CampusEvent {
   isInterested: boolean;
   organizer?: string;
   organizerContact?: string;
+  source?: string;
+  attachmentName?: string;
+  attachmentUrl?: string;
   attendees?: EventAttendee[];
 }
 
@@ -238,7 +281,167 @@ export interface LostItem {
   item: string;
   location: string;
   timeAgo: string;
-  status: 'Found' | 'Lost';
+  status: 'Found' | 'Lost' | 'Claimed';
+  category?: string;
+  description?: string;
+  photoUrl?: string;
+  reporterName?: string;
+  reporterContact?: string;
+  reporterDetails?: string;
+  claimedByName?: string;
+}
+
+export type StudentVerificationStatus =
+  | 'UNVERIFIED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'EXPIRED';
+
+export interface SkillEntry {
+  name: string;
+  proficiency: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
+}
+
+export interface CategorizedSkills {
+  programming: SkillEntry[];
+  frameworks: SkillEntry[];
+  tools: SkillEntry[];
+  softSkills: SkillEntry[];
+}
+
+export interface PortfolioProjectEntry {
+  id: string;
+  title: string;
+  description: string;
+  screenshotUrl?: string | null;
+  githubUrl?: string | null;
+  liveUrl?: string | null;
+  technologies: string[];
+  contributions?: string;
+}
+
+export interface ExperienceEntry {
+  id: string;
+  role: string;
+  organization: string;
+  type: 'Internship' | 'Freelance' | 'Research' | 'Leadership';
+  startDate: string;
+  endDate: string;
+  current?: boolean;
+  description: string;
+}
+
+export interface AchievementEntry {
+  id: string;
+  title: string;
+  category: 'Hackathon' | 'Award' | 'Competition' | 'Certificate';
+  issuer: string;
+  date: string;
+  description?: string;
+  credentialUrl?: string;
+}
+
+export interface CustomSocialLink {
+  label: string;
+  url: string;
+}
+
+export interface SocialLinksMap {
+  linkedin?: string;
+  github?: string;
+  leetcode?: string;
+  codeforces?: string;
+  youtube?: string;
+  instagram?: string;
+  website?: string;
+  customUrls?: CustomSocialLink[];
+}
+
+export interface JobPreferencesConfig {
+  targetRoles?: string[];
+  workMode?: 'Remote' | 'Hybrid' | 'On-site' | 'Flexible';
+  preferredLocations?: string[];
+  expectedStipendOrCtc?: string;
+}
+
+export interface FullStudentProfile {
+  id?: string;
+  userId: string;
+  universityId?: string | null;
+  fullName: string;
+  avatarUrl?: string | null;
+  coverBannerUrl?: string | null;
+  bannerPreset?: string;
+  headline?: string | null;
+  bio?: string | null;
+  phone?: string | null;
+  personalEmail?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  languages: string[];
+
+  universityName?: string | null;
+  department?: string | null;
+  degree?: string | null;
+  branch: string;
+  semester: number;
+  academicYear?: string | null;
+  section?: string | null;
+  enrollmentNumber?: string | null;
+  admissionYear?: number | null;
+  graduationYear?: number | null;
+  cgpa?: number | null;
+  facultyMentor?: string | null;
+
+  idCardFrontUrl?: string | null;
+  idCardBackUrl?: string | null;
+  ocrExtractedJson?: Record<string, unknown> | null;
+  verificationStatus: StudentVerificationStatus;
+  verificationSubmittedAt?: string | null;
+  verificationReviewedAt?: string | null;
+  verificationNotes?: string | null;
+  verificationExpiresAt?: string | null;
+
+  skills: string[];
+  skillsJson?: CategorizedSkills;
+  portfolioJson: PortfolioProjectEntry[];
+  experienceJson: ExperienceEntry[];
+  achievementsJson: AchievementEntry[];
+  socialLinksJson: SocialLinksMap;
+
+  resumeUrl?: string | null;
+  resumeFileName?: string | null;
+  careerInterests: string[];
+  jobPreferencesJson?: JobPreferencesConfig;
+  availability: string;
+
+  profileVisibility: 'PUBLIC' | 'CAMPUS_ONLY' | 'PRIVATE';
+  showContactDetails: boolean;
+  showAddress: boolean;
+  showAcademicDetails: boolean;
+  showCgpa: boolean;
+  allowResumeDownload: boolean;
+  allowPublicPreview: boolean;
+  completenessScore: number;
+
+  account?: {
+    id: string;
+    email: string;
+    role: string;
+    isEmailVerified: boolean;
+    universityShortCode?: string | null;
+  };
+}
+
+export interface WhatsAppGroupPreview {
+  name: string;
+  messageCount: number;
+  participants: string[];
+  sampleMessages: string[];
+  hasAcademicContent: boolean;
 }
 
 export type GeminiModelId =

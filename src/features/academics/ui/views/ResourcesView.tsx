@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
+import { LostAndFoundPanel } from '../components/LostAndFoundPanel';
 import { axiosInstance } from '@/lib/api';
 
 interface FacultyMember {
@@ -22,14 +23,6 @@ interface FacultyMember {
   cabin?: string;
   officeHours?: string;
   email?: string;
-}
-
-interface LostFoundItem {
-  id: string;
-  title: string;
-  location: string;
-  status: 'Found' | 'Lost' | 'Claimed';
-  reportedDate: string;
 }
 
 export function ResourcesView() {
@@ -49,26 +42,11 @@ export function ResourcesView() {
     return [];
   });
 
-  const [lostItems, setLostItems] = useState<LostFoundItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('campus_resources_lost');
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          // ignore parsing error
-        }
-      }
-    }
-    return [];
-  });
-
   const [isExtracting, setIsExtracting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Modals state
   const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
-  const [isLostModalOpen, setIsLostModalOpen] = useState(false);
 
   // Form states for manual Faculty creation
   const [facultyName, setFacultyName] = useState('');
@@ -77,11 +55,6 @@ export function ResourcesView() {
   const [facultyHours, setFacultyHours] = useState('');
   const [facultyEmail, setFacultyEmail] = useState('');
 
-  // Form states for manual Lost & Found creation
-  const [itemTitle, setItemTitle] = useState('');
-  const [itemLocation, setItemLocation] = useState('');
-  const [itemStatus, setItemStatus] = useState<'Found' | 'Lost'>('Found');
-
   // Load from backend API if available
   useEffect(() => {
     let isMounted = true;
@@ -89,17 +62,12 @@ export function ResourcesView() {
       try {
         const { data } = await axiosInstance.get<{
           faculty?: FacultyMember[];
-          lostItems?: LostFoundItem[];
         }>('/university/resources');
 
         if (isMounted && data) {
           if (Array.isArray(data.faculty) && data.faculty.length > 0) {
             setFaculty(data.faculty);
             localStorage.setItem('campus_resources_faculty', JSON.stringify(data.faculty));
-          }
-          if (Array.isArray(data.lostItems) && data.lostItems.length > 0) {
-            setLostItems(data.lostItems);
-            localStorage.setItem('campus_resources_lost', JSON.stringify(data.lostItems));
           }
         }
       } catch {
@@ -117,13 +85,6 @@ export function ResourcesView() {
     setFaculty(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('campus_resources_faculty', JSON.stringify(updated));
-    }
-  };
-
-  const saveLostList = (updated: LostFoundItem[]) => {
-    setLostItems(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('campus_resources_lost', JSON.stringify(updated));
     }
   };
 
@@ -198,36 +159,6 @@ export function ResourcesView() {
     }
   };
 
-  // Manual Add Lost Item Handler
-  const handleAddLostItem = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!itemTitle.trim() || !itemLocation.trim()) return;
-
-    const newItem: LostFoundItem = {
-      id: `lost-${Date.now()}`,
-      title: itemTitle.trim(),
-      location: itemLocation.trim(),
-      status: itemStatus,
-      reportedDate: new Date().toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-      }),
-    };
-
-    saveLostList([newItem, ...lostItems]);
-    setIsLostModalOpen(false);
-
-    // Reset Form
-    setItemTitle('');
-    setItemLocation('');
-    setItemStatus('Found');
-  };
-
-  // Delete Lost Item
-  const handleDeleteLostItem = (id: string) => {
-    saveLostList(lostItems.filter((item) => item.id !== id));
-  };
-
   return (
     <div className="space-y-8 select-none">
       {/* Hidden file input for auto-extraction */}
@@ -284,15 +215,6 @@ export function ResourcesView() {
               <span>Add Faculty</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setIsLostModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#131C31] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-            <span>Report Item</span>
-          </button>
         </div>
       </div>
 
@@ -392,65 +314,8 @@ export function ResourcesView() {
         )}
       </section>
 
-      {/* 2. Lost & Found Section */}
-      <section className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Lost &amp; found</h3>
-          <span className="text-xs text-slate-400 font-medium">
-            {lostItems.length} {lostItems.length === 1 ? 'item' : 'items'}
-          </span>
-        </div>
-
-        {lostItems.length === 0 ? (
-          <div className="bg-white dark:bg-[#0F1626] border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 text-center text-xs text-slate-400">
-            No active lost or found items reported. Click{' '}
-            <strong
-              onClick={() => setIsLostModalOpen(true)}
-              className="text-indigo-600 dark:text-indigo-400 cursor-pointer underline font-medium"
-            >
-              Report Item
-            </strong>{' '}
-            to submit a misplaced item.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {lostItems.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white/95 dark:bg-[#0F1626]/95 border border-slate-200/80 dark:border-slate-800/90 rounded-2xl p-4 shadow-xs flex items-center justify-between hover:border-slate-300 dark:hover:border-slate-700 transition group"
-              >
-                <div>
-                  <h5 className="font-semibold text-slate-900 dark:text-white text-sm">
-                    {item.title}
-                  </h5>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {item.location} · {item.reportedDate}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      item.status === 'Found'
-                        ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30'
-                        : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteLostItem(item.id)}
-                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 p-1 rounded-md transition cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* 2. Lost & Found Section (Photos, Filters, Reporter Details) */}
+      <LostAndFoundPanel />
 
       {/* Manual Add Faculty Modal */}
       {isFacultyModalOpen && (
@@ -557,85 +422,6 @@ export function ResourcesView() {
         </div>
       )}
 
-      {/* Manual Add Lost Item Modal */}
-      {isLostModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-2xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#0F1626] rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg">
-                Report Lost or Found Item
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsLostModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddLostItem} className="p-4 sm:p-5 space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Item Description *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Casio fx-991CW Calculator or HP Mouse"
-                  value={itemTitle}
-                  onChange={(e) => setItemTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-600"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Location Last Seen / Found *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Room 138 or Lab 2"
-                  value={itemLocation}
-                  onChange={(e) => setItemLocation(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-600"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Status
-                </label>
-                <select
-                  value={itemStatus}
-                  onChange={(e) => setItemStatus(e.target.value as 'Found' | 'Lost')}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-600"
-                >
-                  <option value="Found">Found (Ready for claim)</option>
-                  <option value="Lost">Lost (Looking for it)</option>
-                </select>
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsLostModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs cursor-pointer"
-                >
-                  Submit Report
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

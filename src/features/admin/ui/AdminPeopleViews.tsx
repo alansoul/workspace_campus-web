@@ -24,6 +24,7 @@ import {
   AdminSlideOverDrawer,
   AdminStatusBadge,
 } from './AdminPrimitives';
+import { AdminStudentVerificationQueue } from './AdminStudentVerificationQueue';
 
 const STAFF_ROLES = [
   'STUDENT',
@@ -717,6 +718,8 @@ export function AdminUniversitiesAndStudentsView({ actorRole }: { actorRole?: st
           );
         })}
       </div>
+
+      <AdminStudentVerificationQueue />
 
       <AdminUsersDirectoryView
         segment="STUDENTS"
