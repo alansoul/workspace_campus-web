@@ -3,6 +3,7 @@ import {
   BANNER_PRESET_OPTIONS,
   SOCIAL_PLATFORM_OPTIONS,
   isValidExternalProfileUrl,
+  sanitizeExternalProfileUrl,
 } from '../profileCatalog';
 import { isPlaceholderDeliverableUrl } from '../../ui/northstar/DeliverableMediaGallery';
 import {
@@ -20,6 +21,13 @@ describe('Northstar Web Profile Catalog, External Link Safety & RTC Diagnostics'
     expect(isValidExternalProfileUrl('https://github.com/northstar')).toBe(true);
     expect(isValidExternalProfileUrl('/api/chat/files/avatar.png')).toBe(true);
     expect(isValidExternalProfileUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidExternalProfileUrl('https://example.com/demo')).toBe(false);
+    expect(isValidExternalProfileUrl('https://sub.example.org/demo')).toBe(false);
+    expect(isValidExternalProfileUrl('https://notexample.com/portfolio')).toBe(true);
+    expect(sanitizeExternalProfileUrl('https://github.com/northstar')).toBe(
+      'https://github.com/northstar',
+    );
+    expect(sanitizeExternalProfileUrl('javascript:alert(1)')).toBeNull();
     expect(isValidExternalProfileUrl('https://drive.google.com/example-service-delivery')).toBe(
       false,
     );

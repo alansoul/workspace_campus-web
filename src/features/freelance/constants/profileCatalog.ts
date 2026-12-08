@@ -142,24 +142,37 @@ export const ACHIEVEMENT_TYPE_OPTIONS = [
   { value: 'LEADERSHIP', label: 'Campus Leadership' },
 ];
 
-export function isValidExternalProfileUrl(raw?: string | null): boolean {
-  if (!raw) return false;
+export function sanitizeExternalProfileUrl(raw?: string | null): string | null {
+  if (!raw) return null;
   const trimmed = raw.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith('/api/chat/files/')) return true;
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/api/chat/files/')) {
+    return trimmed;
+  }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const lower = parsed.toString().toLowerCase();
-    if (
-      lower.includes('drive.google.com/example-') ||
-      lower.includes('example.com/') ||
-      lower.includes('example.org/')
-    ) {
-      return false;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
     }
-    return true;
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    if (
+      host === 'example.com' ||
+      host.endsWith('.example.com') ||
+      host === 'example.org' ||
+      host.endsWith('.example.org') ||
+      ((host === 'drive.google.com' || host.endsWith('.drive.google.com')) &&
+        path.startsWith('/example-'))
+    ) {
+      return null;
+    }
+    const protocolPrefix = parsed.protocol === 'https:' ? 'https://' : 'http://';
+    return `${protocolPrefix}${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isValidExternalProfileUrl(raw?: string | null): boolean {
+  return sanitizeExternalProfileUrl(raw) !== null;
 }

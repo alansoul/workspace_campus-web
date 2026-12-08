@@ -29,7 +29,7 @@ import { CircleAvatar } from '@/features/chat/ui/CircleAvatar';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import {
   BANNER_PRESET_OPTIONS,
-  isValidExternalProfileUrl,
+  sanitizeExternalProfileUrl,
 } from '../../constants/profileCatalog';
 import {
   formatMinorCurrency,
@@ -164,7 +164,7 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
     : [];
   const socialLinks = (
     Array.isArray(profile.socialLinksJson) ? (profile.socialLinksJson as FreelancerSocialLink[]) : []
-  ).filter((l) => isValidExternalProfileUrl(l.url));
+  ).filter((l) => Boolean(sanitizeExternalProfileUrl(l.url)));
   const reviews = Array.isArray(profile.user?.receivedReviews) ? profile.user.receivedReviews : [];
 
   return (
@@ -266,16 +266,19 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {profile.resumeUrl && isValidExternalProfileUrl(profile.resumeUrl) && (
-                  <a
-                    href={profile.resumeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Resume
-                  </a>
-                )}
+                {(() => {
+                  const safeResume = sanitizeExternalProfileUrl(profile.resumeUrl);
+                  return safeResume ? (
+                    <a
+                      href={safeResume}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Resume
+                    </a>
+                  ) : null;
+                })()}
                 {!isOwner && (
                   <>
                     <button
@@ -343,19 +346,23 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
             {/* Quick Social Links Bar */}
             {socialLinks.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {socialLinks.map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0F9D68]"
-                  >
-                    <Globe className="h-3.5 w-3.5 text-[#0F9D68]" />
-                    <span>{link.label}</span>
-                    <ExternalLink className="h-3 w-3 opacity-60" />
-                  </a>
-                ))}
+                {socialLinks.map((link) => {
+                  const safeUrl = sanitizeExternalProfileUrl(link.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <a
+                      key={link.id}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0F9D68]"
+                    >
+                      <Globe className="h-3.5 w-3.5 text-[#0F9D68]" />
+                      <span>{link.label}</span>
+                      <ExternalLink className="h-3 w-3 opacity-60" />
+                    </a>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -629,16 +636,19 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
                   <div key={c.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 p-4 space-y-1 text-xs">
                     <p className="font-semibold">{c.title}</p>
                     <p className="text-slate-500">{c.issuer} {c.issueDate ? `· ${c.issueDate}` : ''}</p>
-                    {c.credentialUrl && isValidExternalProfileUrl(c.credentialUrl) && (
-                      <a
-                        href={c.credentialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
-                      >
-                        Verify credential <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeCredUrl = sanitizeExternalProfileUrl(c.credentialUrl);
+                      return safeCredUrl ? (
+                        <a
+                          href={safeCredUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
+                        >
+                          Verify credential <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
                 ))
               )}
@@ -653,21 +663,25 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
               <p className="text-xs text-slate-500">No external links shared.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {socialLinks.map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0F9D68] transition"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 dark:text-white">{link.label}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{link.handle || link.url}</p>
-                    </div>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-[#0F9D68]" />
-                  </a>
-                ))}
+                {socialLinks.map((link) => {
+                  const safeUrl = sanitizeExternalProfileUrl(link.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <a
+                      key={link.id}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0F9D68] transition"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-white">{link.label}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{link.handle || link.url}</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 shrink-0 text-[#0F9D68]" />
+                    </a>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -733,46 +747,58 @@ export function PublicFreelancerProfileView({ slug }: { slug: string }) {
               </div>
             )}
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {activeProject.liveDemoUrl && isValidExternalProfileUrl(activeProject.liveDemoUrl) && (
-                <a
-                  href={activeProject.liveDemoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#101010] px-4 py-2 text-xs font-semibold text-[#D4FF52]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> Open Live Demo
-                </a>
-              )}
-              {activeProject.githubUrl && isValidExternalProfileUrl(activeProject.githubUrl) && (
-                <a
-                  href={activeProject.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
-                >
-                  <FolderGit2 className="h-3.5 w-3.5" /> GitHub Repo
-                </a>
-              )}
-              {activeProject.figmaUrl && isValidExternalProfileUrl(activeProject.figmaUrl) && (
-                <a
-                  href={activeProject.figmaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
-                >
-                  <PenTool className="h-3.5 w-3.5" /> Figma File
-                </a>
-              )}
-              {activeProject.videoUrl && isValidExternalProfileUrl(activeProject.videoUrl) && (
-                <a
-                  href={activeProject.videoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
-                >
-                  <Video className="h-3.5 w-3.5" /> Watch Walkthrough
-                </a>
-              )}
+              {(() => {
+                const safeDemo = sanitizeExternalProfileUrl(activeProject.liveDemoUrl);
+                return safeDemo ? (
+                  <a
+                    href={safeDemo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#101010] px-4 py-2 text-xs font-semibold text-[#D4FF52]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Open Live Demo
+                  </a>
+                ) : null;
+              })()}
+              {(() => {
+                const safeGithub = sanitizeExternalProfileUrl(activeProject.githubUrl);
+                return safeGithub ? (
+                  <a
+                    href={safeGithub}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
+                  >
+                    <FolderGit2 className="h-3.5 w-3.5" /> GitHub Repo
+                  </a>
+                ) : null;
+              })()}
+              {(() => {
+                const safeFigma = sanitizeExternalProfileUrl(activeProject.figmaUrl);
+                return safeFigma ? (
+                  <a
+                    href={safeFigma}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
+                  >
+                    <PenTool className="h-3.5 w-3.5" /> Figma File
+                  </a>
+                ) : null;
+              })()}
+              {(() => {
+                const safeVideo = sanitizeExternalProfileUrl(activeProject.videoUrl);
+                return safeVideo ? (
+                  <a
+                    href={safeVideo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold"
+                  >
+                    <Video className="h-3.5 w-3.5" /> Watch Walkthrough
+                  </a>
+                ) : null;
+              })()}
             </div>
           </div>
         </div>

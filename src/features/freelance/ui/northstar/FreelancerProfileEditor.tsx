@@ -38,6 +38,7 @@ import {
   SKILL_PROFICIENCY_OPTIONS,
   SOCIAL_PLATFORM_OPTIONS,
   isValidExternalProfileUrl,
+  sanitizeExternalProfileUrl,
 } from '../../constants/profileCatalog';
 import { getApiErrorMessage, northstarService } from '../../services/northstar.service';
 import { workflowV2Service } from '../../services/workflowV2.service';
@@ -1884,16 +1885,19 @@ export function FreelancerProfileEditor({
                   <div className="space-y-1">
                     <p className="font-semibold">{c.title}</p>
                     <p className="text-slate-500">{c.issuer} · {c.achievementType} {c.issueDate ? `· ${c.issueDate}` : ''}</p>
-                    {c.credentialUrl && (
-                      <a
-                        href={c.credentialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
-                      >
-                        View Credential <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeCredentialUrl = sanitizeExternalProfileUrl(c.credentialUrl);
+                      return safeCredentialUrl ? (
+                        <a
+                          href={safeCredentialUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
+                        >
+                          View Credential <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
                   <button
                     type="button"
@@ -2003,14 +2007,21 @@ export function FreelancerProfileEditor({
                       {item.label}
                       {item.handle ? <span className="text-slate-500">({item.handle})</span> : null}
                     </p>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-[#0F9D68] hover:underline truncate block"
-                    >
-                      {item.url}
-                    </a>
+                    {(() => {
+                      const safeUrl = sanitizeExternalProfileUrl(item.url);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-[#0F9D68] hover:underline truncate block"
+                        >
+                          {item.url}
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 truncate block">{item.url}</span>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -2172,25 +2183,32 @@ export function FreelancerProfileEditor({
                     />
                   </label>
                 </div>
-                {resumeUrl && (
-                  <div className="flex items-center justify-between text-xs">
-                    <a
-                      href={resumeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#0F9D68] hover:underline truncate"
-                    >
-                      {resumeUrl}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setResumeUrl('')}
-                      className="text-rose-600 text-[11px] font-medium cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
+                {(() => {
+                  const safeResumeUrl = sanitizeExternalProfileUrl(resumeUrl);
+                  return resumeUrl ? (
+                    <div className="flex items-center justify-between text-xs">
+                      {safeResumeUrl ? (
+                        <a
+                          href={safeResumeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#0F9D68] hover:underline truncate"
+                        >
+                          {resumeUrl}
+                        </a>
+                      ) : (
+                        <span className="text-slate-400 truncate">{resumeUrl}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setResumeUrl('')}
+                        className="text-rose-600 text-[11px] font-medium cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : null;
+                })()}
                 <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
                   <input
                     type="checkbox"
