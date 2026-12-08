@@ -2,6 +2,13 @@ import { axiosInstance } from '@/lib/api';
 import type {
   AgencyOrganization,
   FinancialOverviewResponse,
+  FreelancerCertificationItem,
+  FreelancerEducationItem,
+  FreelancerPortfolioProjectItem,
+  FreelancerProfileCompleteness,
+  FreelancerSkillItem,
+  FreelancerSocialLink,
+  FreelancerWorkHistoryItem,
   MarketplaceCategory,
   MarketplaceContract,
   MarketplaceJob,
@@ -300,26 +307,139 @@ export const northstarService = {
   async getMyProfiles() {
     const { data } = await axiosInstance.get<{
       id: string;
+      email?: string;
+      username?: string;
       fullName: string;
+      avatarUrl?: string | null;
+      bio?: string | null;
+      branch?: string | null;
+      batch?: number | null;
+      semester?: number | null;
+      skills?: string[];
+      githubUrl?: string | null;
+      linkedinUrl?: string | null;
+      isEmailVerified?: boolean;
+      universityId?: string | null;
+      university?: { id: string; name: string; shortCode: string } | null;
       activeWorkspaceMode: string;
       freelancerProfile?: Record<string, unknown> | null;
       clientProfile?: Record<string, unknown> | null;
+      portfolioProjects?: FreelancerPortfolioProjectItem[];
+      servicesCount?: number;
+      completeness?: FreelancerProfileCompleteness;
     }>('/freelance/profiles/me');
     return data;
   },
 
   async upsertFreelancerProfile(payload: {
+    displayName?: string;
+    profileSlug?: string;
+    avatarUrl?: string;
+    bannerUrl?: string;
+    bannerPreset?: string;
+    bannerFocalY?: number;
+    location?: string;
+    country?: string;
+    timezone?: string;
+    shortIntro?: string;
+    primaryCategory?: string;
     headline: string;
     bio?: string;
+    mainSpecialization?: string;
+    secondarySpecialization?: string;
+    yearsExperience?: number;
+    preferredIndustries?: string[];
+    workTypes?: string[];
+    tools?: string[];
+    achievementsSummary?: string;
+    differentiators?: string;
+    servicesOfferedSummary?: string;
     hourlyRateMinor: number;
+    currency?: 'INR' | 'USD';
     experienceLevel?: 'ENTRY' | 'INTERMEDIATE' | 'EXPERT';
     availability?: 'AVAILABLE' | 'FULL_TIME' | 'PART_TIME' | 'UNAVAILABLE';
+    workPreference?: 'REMOTE' | 'HYBRID' | 'ONSITE' | 'ANY';
+    employmentPref?: 'FREELANCE' | 'PART_TIME' | 'FULL_TIME' | 'INTERNSHIP' | 'CONTRACT';
+    minBudgetMinor?: number;
+    weeklyHours?: number;
+    earliestStartDate?: string;
+    preferredDuration?: string;
+    preferredClientType?: string;
     languages?: string[];
     skills?: string[];
+    skillsDetailJson?: FreelancerSkillItem[];
     portfolioItems?: Array<{ title: string; url?: string; summary?: string }>;
+    education?: FreelancerEducationItem[];
+    workHistory?: FreelancerWorkHistoryItem[];
+    certificationsJson?: FreelancerCertificationItem[];
+    socialLinksJson?: FreelancerSocialLink[];
+    resumeUrl?: string;
+    allowResumeDownload?: boolean;
+    profileVisibility?: 'PUBLIC' | 'CAMPUS_ONLY' | 'PRIVATE';
+    isPublished?: boolean;
+    sectionVisibilityJson?: Record<string, boolean>;
+    showLocation?: boolean;
+    showSocialLinks?: boolean;
+    showAvailabilityBadge?: boolean;
+    showUniversityBadge?: boolean;
   }) {
     const { data } = await axiosInstance.put('/freelance/profiles/freelancer', payload);
     return data;
+  },
+
+  async publishFreelancerProfile(payload: {
+    isPublished?: boolean;
+    profileVisibility?: 'PUBLIC' | 'CAMPUS_ONLY' | 'PRIVATE';
+  }) {
+    const { data } = await axiosInstance.post('/freelance/profiles/freelancer/publish', payload);
+    return data;
+  },
+
+  async getPublicPortfolioProfile(slugOrUserId: string): Promise<PublicTalentDetail> {
+    const { data } = await axiosInstance.get<PublicTalentDetail>(
+      `/freelance/profile/public/${encodeURIComponent(slugOrUserId)}`,
+    );
+    return data;
+  },
+
+  async uploadProfileMedia(
+    file: File,
+    mediaRole: 'avatar' | 'banner' | 'portfolio' | 'certificate' | 'resume',
+  ): Promise<{
+    fileUrl: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+    kind: string;
+  }> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mediaRole', mediaRole);
+    const { data } = await axiosInstance.post('/freelance/profiles/media/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
+  async updatePortfolioProject(
+    projectId: string,
+    payload: Partial<FreelancerPortfolioProjectItem>,
+  ): Promise<FreelancerPortfolioProjectItem> {
+    const { data } = await axiosInstance.patch<FreelancerPortfolioProjectItem>(
+      `/freelance/portfolio/${projectId}`,
+      payload,
+    );
+    return data;
+  },
+
+  async reorderPortfolioProjects(
+    orderedIds: string[],
+  ): Promise<FreelancerPortfolioProjectItem[]> {
+    const { data } = await axiosInstance.put<FreelancerPortfolioProjectItem[]>(
+      '/freelance/portfolio/reorder',
+      { orderedIds },
+    );
+    return Array.isArray(data) ? data : [];
   },
 
   async upsertClientProfile(payload: {

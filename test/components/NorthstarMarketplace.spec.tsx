@@ -736,7 +736,7 @@ describe('Northstar Workflow Web UI & Formatters', () => {
 
     expect(screen.getByRole('heading', { name: 'Client Hiring Console' })).toBeInTheDocument();
     expect(screen.getByText('Jobs & Escrow')).toBeInTheDocument();
-    expect(screen.getByText('Active mode')).toBeInTheDocument();
+    expect(screen.getByText('Workspace role')).toBeInTheDocument();
     expect(screen.getByText('Published jobs')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
 

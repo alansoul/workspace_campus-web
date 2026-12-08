@@ -327,10 +327,189 @@ export interface SavedTalentEntry extends PublicTalentItem {
   savedAt: string;
 }
 
+export interface FreelancerSkillItem {
+  name: string;
+  category: string;
+  proficiency: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT';
+  yearsUsed: number;
+  lastUsedYear?: number;
+  featured: boolean;
+  evidenceUrl?: string;
+}
+
+export interface FreelancerSocialLink {
+  id: string;
+  platform: string;
+  label: string;
+  url: string;
+  handle?: string;
+  visible: boolean;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface FreelancerWorkHistoryItem {
+  id: string;
+  company: string;
+  title: string;
+  employmentType: string;
+  location?: string;
+  workMode?: 'Remote' | 'Hybrid' | 'On-site';
+  startDate?: string;
+  endDate?: string;
+  current?: boolean;
+  responsibilities?: string;
+  achievements?: string;
+  technologies?: string[];
+  companyUrl?: string;
+}
+
+export interface FreelancerEducationItem {
+  id: string;
+  institution: string;
+  degree: string;
+  department?: string;
+  specialization?: string;
+  startYear?: string;
+  graduationYear?: string;
+  status?: string;
+  coursework?: string[];
+  achievements?: string;
+  activities?: string;
+  website?: string;
+}
+
+export interface FreelancerCertificationItem {
+  id: string;
+  title: string;
+  issuer: string;
+  issueDate?: string;
+  expiryDate?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+  attachmentUrl?: string;
+  skills: string[];
+  achievementType: string;
+  description?: string;
+}
+
+export interface FreelancerPortfolioProjectItem {
+  id: string;
+  userId?: string;
+  title: string;
+  summary?: string | null;
+  description: string;
+  role?: string | null;
+  projectType?: string | null;
+  category: string;
+  problem?: string | null;
+  solution?: string | null;
+  outcome?: string | null;
+  coverImageUrl?: string | null;
+  galleryJson?: string[] | null;
+  githubUrl?: string | null;
+  liveDemoUrl?: string | null;
+  videoUrl?: string | null;
+  figmaUrl?: string | null;
+  techStack: string[];
+  durationText?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  sortOrder?: number;
+  isPinned: boolean;
+  isVisible?: boolean;
+}
+
+export interface FreelancerProfileCompleteness {
+  score: number;
+  checklist: Array<{ key: string; label: string; done: boolean; points: number }>;
+}
+
 export interface PublicTalentDetail extends PublicTalentItem {
+  displayName?: string | null;
+  profileSlug?: string | null;
+  bannerUrl?: string | null;
+  bannerPreset?: string | null;
+  bannerFocalY?: number | null;
+  location?: string | null;
+  country?: string | null;
+  timezone?: string | null;
+  shortIntro?: string | null;
+  primaryCategory?: string | null;
+  mainSpecialization?: string | null;
+  secondarySpecialization?: string | null;
+  yearsExperience?: number | null;
+  preferredIndustries?: string[];
+  workTypes?: string[];
+  tools?: string[];
+  achievementsSummary?: string | null;
+  differentiators?: string | null;
+  servicesOfferedSummary?: string | null;
+  workPreference?: string | null;
+  employmentPref?: string | null;
+  minBudgetMinor?: number | null;
+  weeklyHours?: number | null;
+  earliestStartDate?: string | null;
+  preferredDuration?: string | null;
+  preferredClientType?: string | null;
+  skillsDetailJson?: FreelancerSkillItem[] | null;
   portfolioItems?: unknown;
-  education?: unknown;
-  workHistory?: unknown;
+  portfolioProjects?: FreelancerPortfolioProjectItem[];
+  services?: Array<{
+    id: string;
+    title: string;
+    category: string;
+    coverImageUrl?: string | null;
+    startingPriceMinor: number;
+    currency: string;
+    deliveryDays: number;
+    averageRating: number;
+    orderCount: number;
+    packages?: Array<{ id: string; tier: string; name: string; priceMinor: number; deliveryDays: number }>;
+  }>;
+  education?: FreelancerEducationItem[] | unknown;
+  workHistory?: FreelancerWorkHistoryItem[] | unknown;
+  certificationsJson?: FreelancerCertificationItem[] | null;
+  socialLinksJson?: FreelancerSocialLink[] | null;
+  resumeUrl?: string | null;
+  allowResumeDownload?: boolean;
+  profileVisibility?: 'PUBLIC' | 'CAMPUS_ONLY' | 'PRIVATE';
+  isPublished?: boolean;
+  sectionVisibilityJson?: Record<string, boolean> | null;
+  showLocation?: boolean;
+  showSocialLinks?: boolean;
+  showAvailabilityBadge?: boolean;
+  showUniversityBadge?: boolean;
+  completenessScore?: number;
+  verifiedCredentials?: {
+    emailVerified: boolean;
+    universityVerified: boolean;
+    kycVerified: boolean;
+  };
+  stats?: {
+    completedContracts: number;
+    completedOrders: number;
+    totalCompletedWork: number;
+    totalReviews: number;
+    averageRating: number;
+    onTimeDeliveryPct: number;
+    repeatClientPct: number;
+    portfolioCount: number;
+    activeServicesCount: number;
+  };
+  user: PublicTalentItem['user'] & {
+    githubUrl?: string | null;
+    linkedinUrl?: string | null;
+    receivedReviews?: Array<{
+      id: string;
+      rating: number;
+      comment?: string | null;
+      response?: string | null;
+      createdAt: string;
+      contract?: { id: string; title: string } | null;
+      author?: { id: string; fullName: string; avatarUrl?: string | null } | null;
+    }>;
+  };
   createdAt?: string;
 }
 
