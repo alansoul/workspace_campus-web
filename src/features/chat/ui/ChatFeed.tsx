@@ -42,6 +42,8 @@ import {
   Calendar,
   Palette,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { buildSafeGoogleMapsUrl } from '../utils/locationUtils';
 import {
   Channel,
   ChatMessage,
@@ -381,6 +383,13 @@ export function ChatFeed({
   const [activeRichModal, setActiveRichModal] = useState<
     'sticker' | 'camera' | 'location' | 'contact' | 'poll' | 'payment' | 'event' | null
   >(null);
+  const [locationPrefill, setLocationPrefill] = useState<{
+    label: string;
+    address?: string;
+    lat: number;
+    lng: number;
+    isLive?: boolean;
+  } | null>(null);
   const [wallpaperPickerOpen, setWallpaperPickerOpen] = useState(false);
   const [pollVotingId, setPollVotingId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -1676,17 +1685,27 @@ export function ChatFeed({
                               : 'Shared location';
                           const address =
                             typeof meta.address === 'string' ? meta.address : '';
-                          const mapsHref = `https://www.google.com/maps?q=${encodeURIComponent(
-                            `${lat},${lng}`,
-                          )}`;
+                          const isLivePin = meta.isLive === true;
+                          const accMeters =
+                            typeof meta.accuracyMeters === 'number'
+                              ? meta.accuracyMeters
+                              : null;
+                          const mapsHref = buildSafeGoogleMapsUrl(lat, lng);
                           return (
-                            <div className="mb-1 w-64 max-w-full overflow-hidden rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] text-[#111B21] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]">
+                            <div className="mb-1 w-72 max-w-full overflow-hidden rounded-xl border border-[#DFDBD2] bg-[#F8FAF9] text-[#111B21] dark:border-[#2A3942] dark:bg-[#111B21] dark:text-[#E9EDEF]">
                               <div className="flex items-start gap-2.5 p-3">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
                                   <MapPin className="h-4 w-4" />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-xs font-bold">{label}</p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-xs font-bold">{label}</p>
+                                    {isLivePin && (
+                                      <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                                        LIVE{accMeters !== null ? ` ±${accMeters}m` : ''}
+                                      </span>
+                                    )}
+                                  </div>
                                   {address && (
                                     <p className="truncate text-[10px] text-[#667781] dark:text-[#8696A0]">
                                       {address}
@@ -1697,15 +1716,48 @@ export function ChatFeed({
                                   </p>
                                 </div>
                               </div>
-                              <a
-                                href={mapsHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-1.5 border-t border-[#DFDBD2] py-1.5 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:border-[#2A3942] dark:text-[#00A884] dark:hover:bg-[#182229]"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                                <span>Open in Maps</span>
-                              </a>
+                              <div className="grid grid-cols-3 divide-x divide-[#DFDBD2] border-t border-[#DFDBD2] dark:divide-[#2A3942] dark:border-[#2A3942]">
+                                <a
+                                  href={mapsHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Open in Maps"
+                                  className="flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:text-[#00A884] dark:hover:bg-[#182229]"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  <span>Maps</span>
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      ?.writeText(`${lat.toFixed(6)}, ${lng.toFixed(6)}`)
+                                      .then(() => toast.success('Coordinates copied.'))
+                                      .catch(() => null);
+                                  }}
+                                  className="flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-[#54656F] hover:bg-[#F0F2F5] dark:text-[#AEBAC1] dark:hover:bg-[#182229] cursor-pointer"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLocationPrefill({
+                                      label,
+                                      address,
+                                      lat,
+                                      lng,
+                                      isLive: isLivePin,
+                                    });
+                                    setActiveRichModal('location');
+                                  }}
+                                  className="flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-[#008069] hover:bg-[#ECF9F1] dark:text-[#00A884] dark:hover:bg-[#182229] cursor-pointer"
+                                >
+                                  <Forward className="h-3 w-3" />
+                                  <span>Share</span>
+                                </button>
+                              </div>
                             </div>
                           );
                         })()}
@@ -2274,19 +2326,59 @@ export function ChatFeed({
       )}
       {activeRichModal === 'location' && (
         <LocationShareModal
-          onClose={() => setActiveRichModal(null)}
-          onShareLocation={(loc) => {
-            onSendMessage(loc.label, {
-              messageType: 'LOCATION',
-              metadata: {
-                kind: 'LOCATION',
-                label: loc.label,
-                address: loc.address || '',
-                lat: loc.lat,
-                lng: loc.lng,
-              },
-            });
+          currentChannelName={
+            currentChannel
+              ? currentChannel.isDirect
+                ? currentChannel.friend?.name || currentChannel.name
+                : `#${currentChannel.name}`
+              : null
+          }
+          initialLocation={locationPrefill}
+          onClose={() => {
             setActiveRichModal(null);
+            setLocationPrefill(null);
+          }}
+          onShareLocation={async (loc) => {
+            if (loc.includeCurrentChannel && loc.recipientUsers.length === 0) {
+              onSendMessage(loc.label, {
+                messageType: 'LOCATION',
+                metadata: {
+                  kind: 'LOCATION',
+                  label: loc.label,
+                  address: loc.address || '',
+                  lat: loc.lat,
+                  lng: loc.lng,
+                  isLive: Boolean(loc.isLive),
+                  ...(loc.accuracyMeters !== undefined
+                    ? { accuracyMeters: loc.accuracyMeters }
+                    : {}),
+                  mapUrl: buildSafeGoogleMapsUrl(loc.lat, loc.lng),
+                },
+              });
+            } else {
+              try {
+                const res = await circleApi.sendLocationShare({
+                  label: loc.label,
+                  address: loc.address || '',
+                  lat: loc.lat,
+                  lng: loc.lng,
+                  isLive: Boolean(loc.isLive),
+                  accuracyMeters: loc.accuracyMeters,
+                  source: loc.source,
+                  ...(loc.includeCurrentChannel && currentChannel?.id
+                    ? { channelId: currentChannel.id }
+                    : {}),
+                  recipientUserIds: loc.recipientUsers.map((u) => u.id),
+                });
+                toast.success(
+                  `Location shared to ${res.sentCount} conversation${res.sentCount === 1 ? '' : 's'}.`,
+                );
+              } catch {
+                toast.error('Could not send location to selected recipients.');
+              }
+            }
+            setActiveRichModal(null);
+            setLocationPrefill(null);
           }}
         />
       )}

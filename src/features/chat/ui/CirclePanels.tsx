@@ -10,6 +10,7 @@ import {
   Laptop,
   Loader2,
   Mail,
+  MapPin,
   MessageSquare,
   Pause,
   Phone,
@@ -25,6 +26,8 @@ import {
   Video,
   Wifi,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { LocationShareModal } from './RichMediaModals';
 import type {
   ActiveCallSession,
   ActiveWebCallEntry,
@@ -207,6 +210,7 @@ export function CirclePanels({
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [discoverUsers, setDiscoverUsers] = useState<CircleSearchUser[]>([]);
   const [loadedDiscoverQuery, setLoadedDiscoverQuery] = useState<string | null>(null);
+  const [locationTargetPeer, setLocationTargetPeer] = useState<CircleSearchUser | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<CircleSearchMessageHit[]>([]);
@@ -907,6 +911,14 @@ export function CirclePanels({
                         </button>
                         <button
                           type="button"
+                          onClick={() => setLocationTargetPeer(peer)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>Location</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() =>
                             onStartDirect
                               ? onStartDirect({ targetUserId: peer.id })
@@ -1504,6 +1516,33 @@ export function CirclePanels({
           </div>
         )}
       </div>
+
+      {locationTargetPeer && (
+        <LocationShareModal
+          preselectedUsers={[locationTargetPeer]}
+          onClose={() => setLocationTargetPeer(null)}
+          onShareLocation={async (loc) => {
+            try {
+              const res = await circleApi.sendLocationShare({
+                label: loc.label,
+                address: loc.address || '',
+                lat: loc.lat,
+                lng: loc.lng,
+                isLive: Boolean(loc.isLive),
+                accuracyMeters: loc.accuracyMeters,
+                source: loc.source,
+                recipientUserIds: loc.recipientUsers.map((u) => u.id),
+              });
+              toast.success(
+                `Location shared to ${res.sentCount} person${res.sentCount === 1 ? '' : 's'}.`,
+              );
+              setLocationTargetPeer(null);
+            } catch {
+              toast.error('Could not share location right now.');
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

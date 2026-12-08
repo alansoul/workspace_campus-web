@@ -20,7 +20,16 @@ import {
   X,
 } from 'lucide-react';
 import { circleApi } from '../services/circle.api';
-import type { CircleSearchUser, CustomStickerItem } from '../types/chat.types';
+import type {
+  CircleSearchUser,
+  CustomStickerItem,
+  LocationSuggestionItem,
+} from '../types/chat.types';
+import {
+  buildSafeGoogleMapsUrl,
+  isValidCoords,
+  parseCoordinatesOrMapUrl,
+} from '../utils/locationUtils';
 
 /* -------------------------------------------------------------------------- */
 /* 1. STICKER STUDIO MODAL                                                    */
@@ -566,34 +575,327 @@ const CAMPUS_LANDMARKS = [
   { label: 'Hostel Courtyard', address: 'Residential Campus Block', lat: 21.1269, lng: 81.768 },
 ];
 
+export interface SharedLocationSubmitPayload {
+  label: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  isLive?: boolean;
+  accuracyMeters?: number;
+  source?: string;
+  includeCurrentChannel: boolean;
+  recipientUsers: CircleSearchUser[];
+}
+
 export function LocationShareModal({
   onClose,
   onShareLocation,
+  currentChannelName,
+  initialLocation,
+  preselectedUsers,
 }: {
   onClose: () => void;
-  onShareLocation: (loc: { label: string; address?: string; lat: number; lng: number }) => void;
+  onShareLocation: (loc: SharedLocationSubmitPayload) => void | Promise<void>;
+  currentChannelName?: string | null;
+  initialLocation?: {
+    label: string;
+    address?: string;
+    lat: number;
+    lng: number;
+    isLive?: boolean;
+  } | null;
+  preselectedUsers?: CircleSearchUser[];
 }) {
-  const [label, setLabel] = useState('Campus Spot');
-  const [address, setAddress] = useState('');
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [mode, setMode] = useState<'my' | 'search' | 'manual'>(
+    initialLocation ? 'manual' : 'my',
+  );
+  const [label, setLabel] = useState(initialLocation?.label || 'Current Live Location');
+  const [address, setAddress] = useState(initialLocation?.address || '');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    initialLocation ? { lat: initialLocation.lat, lng: initialLocation.lng } : null,
+  );
+  const [isLive, setIsLive] = useState(Boolean(initialLocation?.isLive));
+  const [accuracyMeters, setAccuracyMeters] = useState<number | undefined>(undefined);
+  const [sourceTag, setSourceTag] = useState<string>(
+    initialLocation?.isLive ? 'device_gps' : 'selected_pin',
+  );
   const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  // Global place search state ("all the other location")
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
+  const [placeResults, setPlaceResults] = useState<LocationSuggestionItem[]>([]);
+
+  // Manual coordinates state
+  const [manualLat, setManualLat] = useState(
+    initialLocation ? String(initialLocation.lat) : '',
+  );
+  const [manualLng, setManualLng] = useState(
+    initialLocation ? String(initialLocation.lng) : '',
+  );
+
+  // Multi-recipient selector ("send to any other person")
+  const [includeCurrentChannel, setIncludeCurrentChannel] = useState(
+    Boolean(currentChannelName) && !initialLocation && !(preselectedUsers?.length),
+  );
+  const [userQuery, setUserQuery] = useState('');
+  const [userResults, setUserResults] = useState<CircleSearchUser[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [selectedRecipients, setSelectedRecipients] = useState<CircleSearchUser[]>(
+    () => preselectedUsers ?? [],
+  );
+  const [sending, setSending] = useState(false);
+
+  const selectLocationCoords = (item: {
+    label: string;
+    address?: string;
+    lat: number;
+    lng: number;
+    isLive?: boolean;
+    accuracyMeters?: number;
+    source?: string;
+  }) => {
+    setCoords({ lat: item.lat, lng: item.lng });
+    setManualLat(String(item.lat));
+    setManualLng(String(item.lng));
+    setLabel(item.label);
+    setAddress(item.address || '');
+    setIsLive(Boolean(item.isLive));
+    setAccuracyMeters(item.accuracyMeters);
+    setSourceTag(item.source || (item.isLive ? 'device_gps' : 'selected_pin'));
+    setLocationError(null);
+  };
+
+  const detectApproxIpLocation = async (): Promise<boolean> => {
+    try {
+      const controller = new AbortController();
+      const t = window.setTimeout(() => controller.abort(), 4500);
+      const res = await fetch('https://ipwho.is/', { signal: controller.signal }).finally(
+        () => window.clearTimeout(t),
+      );
+      if (!res.ok) return false;
+      const data = (await res.json()) as {
+        success?: boolean;
+        latitude?: number;
+        longitude?: number;
+        city?: string;
+        region?: string;
+        country?: string;
+      };
+      if (
+        data.success !== false &&
+        typeof data.latitude === 'number' &&
+        typeof data.longitude === 'number' &&
+        isValidCoords(data.latitude, data.longitude)
+      ) {
+        const area = [data.city, data.region, data.country].filter(Boolean).join(', ');
+        selectLocationCoords({
+          label: data.city ? `My Location (${data.city})` : 'My Current Location',
+          address: area || 'Detected via network location',
+          lat: Number(data.latitude.toFixed(5)),
+          lng: Number(data.longitude.toFixed(5)),
+          isLive: true,
+          source: 'network_ip',
+        });
+        return true;
+      }
+    } catch {
+      // Ignore IP lookup failure
+    }
+    return false;
+  };
 
   const detectCurrentLocation = () => {
-    if (!navigator.geolocation) return;
+    setLocationError(null);
     setLocating(true);
+    if (!navigator.geolocation) {
+      void detectApproxIpLocation().then((ok) => {
+        if (!ok) {
+          setLocationError('Browser GPS unavailable. Search any place or enter coordinates below.');
+        }
+        setLocating(false);
+      });
+      return;
+    }
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: Number(pos.coords.latitude.toFixed(5)),
-          lng: Number(pos.coords.longitude.toFixed(5)),
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Number.isFinite(pos.coords.accuracy)
+          ? Math.round(pos.coords.accuracy)
+          : undefined;
+        let resolvedLabel = 'My Current Live Location';
+        let resolvedAddr = 'Shared from device GPS';
+        try {
+          const rev = await circleApi.reverseLocation(lat, lng);
+          if (rev?.label) resolvedLabel = rev.label;
+          if (rev?.address) resolvedAddr = rev.address;
+        } catch {
+          // Keep GPS fallback label
+        }
+        selectLocationCoords({
+          label: resolvedLabel,
+          address: resolvedAddr,
+          lat,
+          lng,
+          isLive: true,
+          accuracyMeters: acc,
+          source: 'device_gps',
         });
-        setLabel('Current Live Location');
-        setAddress('Shared from device GPS');
         setLocating(false);
       },
-      () => setLocating(false),
-      { timeout: 6000 },
+      async (err) => {
+        const ok = await detectApproxIpLocation();
+        if (!ok) {
+          setLocationError(
+            err.code === 1
+              ? 'Location permission denied. Allow browser location or search any place below.'
+              : 'Could not lock GPS signal. Try approximate network location, search any place, or enter coordinates.',
+          );
+        }
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 },
     );
+  };
+
+  // Debounced global location search (cities, streets, venues, landmarks, or Maps URLs)
+  useEffect(() => {
+    if (mode !== 'search') return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      if (!active) return;
+      const directCoords = parseCoordinatesOrMapUrl(placeQuery);
+      if (directCoords) {
+        try {
+          const rev = await circleApi.reverseLocation(directCoords.lat, directCoords.lng);
+          if (active) {
+            setPlaceResults([
+              {
+                label: rev.label,
+                address: rev.address,
+                lat: directCoords.lat,
+                lng: directCoords.lng,
+                category: 'Coordinates / Map Link',
+                source: 'coordinates',
+              },
+            ]);
+          }
+        } catch {
+          if (active) {
+            setPlaceResults([
+              {
+                label: `Pinned Spot (${directCoords.lat.toFixed(4)}, ${directCoords.lng.toFixed(4)})`,
+                address: `${directCoords.lat}, ${directCoords.lng}`,
+                lat: directCoords.lat,
+                lng: directCoords.lng,
+                category: 'Coordinates',
+                source: 'coordinates',
+              },
+            ]);
+          }
+        }
+        return;
+      }
+
+      setSearchingPlaces(true);
+      try {
+        const res = await circleApi.searchLocations(placeQuery, 8);
+        if (active) setPlaceResults(res);
+      } catch {
+        if (active) {
+          const ql = placeQuery.trim().toLowerCase();
+          setPlaceResults(
+            CAMPUS_LANDMARKS.filter(
+              (c) =>
+                !ql ||
+                c.label.toLowerCase().includes(ql) ||
+                c.address.toLowerCase().includes(ql),
+            ),
+          );
+        }
+      } finally {
+        if (active) setSearchingPlaces(false);
+      }
+    }, 260);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [placeQuery, mode]);
+
+  // Load peers for "Send to any person"
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      if (!active) return;
+      setLoadingUsers(true);
+      try {
+        const users = await circleApi.searchUsers(userQuery.trim(), 16);
+        if (active) setUserResults(users);
+      } catch {
+        if (active) setUserResults([]);
+      } finally {
+        if (active) setLoadingUsers(false);
+      }
+    }, 220);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [userQuery]);
+
+  const applyManualCoordinates = () => {
+    const lat = Number(manualLat);
+    const lng = Number(manualLng);
+    if (!isValidCoords(lat, lng)) {
+      setLocationError('Enter valid latitude (-90..90) and longitude (-180..180).');
+      return;
+    }
+    selectLocationCoords({
+      label: label.trim() || `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+      address: address.trim() || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      isLive: false,
+      source: 'manual_coords',
+    });
+  };
+
+  const toggleRecipient = (u: CircleSearchUser) => {
+    setSelectedRecipients((prev) =>
+      prev.some((x) => x.id === u.id)
+        ? prev.filter((x) => x.id !== u.id)
+        : [...prev, u],
+    );
+  };
+
+  const canSend =
+    Boolean(coords && isValidCoords(coords.lat, coords.lng)) &&
+    (includeCurrentChannel || selectedRecipients.length > 0) &&
+    !sending;
+
+  const handleConfirmSend = async () => {
+    if (!coords || !canSend) return;
+    setSending(true);
+    try {
+      await onShareLocation({
+        label: label.trim() || (isLive ? 'My Current Location' : 'Shared Location'),
+        address: address.trim(),
+        lat: coords.lat,
+        lng: coords.lng,
+        isLive,
+        accuracyMeters,
+        source: sourceTag,
+        includeCurrentChannel,
+        recipientUsers: selectedRecipients,
+      });
+      onClose();
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -603,34 +905,220 @@ export function LocationShareModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-3xl border border-[#DFDBD2] bg-white p-5 text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#DFDBD2] bg-white p-5 text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-emerald-600" />
-            <h3 className="text-base font-bold">Share Location</h3>
+            <div>
+              <h3 className="text-base font-bold leading-tight">Share Location</h3>
+              <p className="text-[11px] text-[#667781] dark:text-[#8696A0]">
+                Send your live GPS pin or any worldwide place to anyone
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close location modal"
-            className="rounded-lg p-1 text-[#54656F] hover:bg-black/5"
+            className="rounded-lg p-1 text-[#54656F] hover:bg-black/5 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={detectCurrentLocation}
-          disabled={locating}
-          className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#C5EFC0] bg-[#ECF9F1] py-2.5 text-xs font-bold text-[#008069] hover:bg-[#D9FDD3] dark:border-[#005C4B] dark:bg-[#005C4B]/30 dark:text-[#D9FDD3]"
-        >
-          {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
-          <span>{locating ? 'Locating GPS…' : 'Use My Current GPS Location'}</span>
-        </button>
+        {/* Mode Switcher */}
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[#EFECE6] bg-[#F7F8FA] p-1 dark:border-[#2A3942] dark:bg-[#111B21]">
+          <button
+            type="button"
+            onClick={() => setMode('my')}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              mode === 'my'
+                ? 'bg-[#008069] text-white'
+                : 'text-[#54656F] hover:bg-white/70 dark:text-[#AEBAC1] dark:hover:bg-[#202C33]'
+            }`}
+          >
+            My Location
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('search')}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              mode === 'search'
+                ? 'bg-[#008069] text-white'
+                : 'text-[#54656F] hover:bg-white/70 dark:text-[#AEBAC1] dark:hover:bg-[#202C33]'
+            }`}
+          >
+            Any Place
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('manual')}
+            className={`rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              mode === 'manual'
+                ? 'bg-[#008069] text-white'
+                : 'text-[#54656F] hover:bg-white/70 dark:text-[#AEBAC1] dark:hover:bg-[#202C33]'
+            }`}
+          >
+            Coords / Map Link
+          </button>
+        </div>
 
+        {mode === 'my' && (
+          <div className="mb-3 space-y-2">
+            <button
+              type="button"
+              onClick={detectCurrentLocation}
+              disabled={locating}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#C5EFC0] bg-[#ECF9F1] py-2.5 text-xs font-bold text-[#008069] hover:bg-[#D9FDD3] dark:border-[#005C4B] dark:bg-[#005C4B]/30 dark:text-[#D9FDD3] cursor-pointer"
+            >
+              {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
+              <span>{locating ? 'Detecting Current Location…' : 'Use My Current Location (GPS / Network)'}</span>
+            </button>
+            <p className="text-[11px] text-[#667781] dark:text-[#8696A0]">
+              Quick Campus Landmarks:
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {CAMPUS_LANDMARKS.map((spot) => (
+                <button
+                  key={spot.label}
+                  type="button"
+                  onClick={() => selectLocationCoords({ ...spot, isLive: false, source: 'landmark' })}
+                  className="rounded-xl border border-[#EFECE6] px-2.5 py-2 text-left transition hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:hover:bg-[#111B21] cursor-pointer"
+                >
+                  <div className="truncate text-[11px] font-semibold">{spot.label}</div>
+                  <div className="truncate text-[10px] text-[#667781]">{spot.address}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mode === 'search' && (
+          <div className="mb-3 space-y-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#667781]" />
+              <input
+                type="text"
+                value={placeQuery}
+                onChange={(e) => setPlaceQuery(e.target.value)}
+                placeholder="Search any city, street, cafe, or paste Google Maps URL / lat,lng..."
+                className="w-full rounded-xl border border-[#DFDBD2] bg-[#F7F8FA] py-2 pl-8 pr-3 text-xs outline-none focus:border-[#008069] dark:border-[#2A3942] dark:bg-[#111B21]"
+              />
+            </div>
+            <div className="max-h-40 space-y-1.5 overflow-y-auto">
+              {searchingPlaces && (
+                <div className="flex items-center gap-2 px-2 py-2 text-xs text-[#667781]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Searching worldwide locations…</span>
+                </div>
+              )}
+              {!searchingPlaces && placeResults.length === 0 && (
+                <p className="px-2 py-2 text-xs text-[#667781]">
+                  No places matched. Try another query or enter coordinates under Coords / Map Link.
+                </p>
+              )}
+              {placeResults.map((spot, idx) => (
+                <button
+                  key={`${spot.label}-${spot.lat}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    selectLocationCoords({
+                      label: spot.label,
+                      address: spot.address,
+                      lat: spot.lat,
+                      lng: spot.lng,
+                      isLive: false,
+                      source: spot.source || 'nominatim',
+                    })
+                  }
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EFECE6] px-3 py-2 text-left transition hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:hover:bg-[#111B21] cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold">{spot.label}</div>
+                    <div className="truncate text-[10.5px] text-[#667781]">{spot.address}</div>
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] text-[#008069]">
+                    {spot.lat.toFixed(3)}, {spot.lng.toFixed(3)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mode === 'manual' && (
+          <div className="mb-3 space-y-2 rounded-2xl border border-[#EFECE6] bg-[#F7F8FA] p-3 dark:border-[#2A3942] dark:bg-[#111B21]">
+            <input
+              type="text"
+              placeholder="Paste Google Maps / OpenStreetMap URL or 'lat, lng' (e.g. 28.6139, 77.2090)"
+              onChange={(e) => {
+                const parsed = parseCoordinatesOrMapUrl(e.target.value);
+                if (parsed) {
+                  setManualLat(String(parsed.lat));
+                  setManualLng(String(parsed.lng));
+                  selectLocationCoords({
+                    label: label.trim() || `Pinned (${parsed.lat.toFixed(4)}, ${parsed.lng.toFixed(4)})`,
+                    address: address.trim() || `${parsed.lat}, ${parsed.lng}`,
+                    lat: parsed.lat,
+                    lng: parsed.lng,
+                    isLive: false,
+                    source: 'map_link',
+                  });
+                }
+              }}
+              className="w-full rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-xs outline-none focus:border-[#008069] dark:border-[#2A3942] dark:bg-[#202C33]"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                step="any"
+                value={manualLat}
+                onChange={(e) => setManualLat(e.target.value)}
+                placeholder="Latitude (-90 to 90)"
+                className="rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-xs outline-none dark:border-[#2A3942] dark:bg-[#202C33]"
+              />
+              <input
+                type="number"
+                step="any"
+                value={manualLng}
+                onChange={(e) => setManualLng(e.target.value)}
+                placeholder="Longitude (-180 to 180)"
+                className="rounded-xl border border-[#DFDBD2] bg-white px-3 py-2 text-xs outline-none dark:border-[#2A3942] dark:bg-[#202C33]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={applyManualCoordinates}
+              className="rounded-xl bg-[#0F1D2E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-black cursor-pointer"
+            >
+              Set Pin Coordinates
+            </button>
+          </div>
+        )}
+
+        {locationError && (
+          <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+            {locationError}
+          </div>
+        )}
+
+        {/* Selected Pin Preview */}
         {coords && (
           <div className="mb-3 space-y-2 rounded-2xl border border-emerald-300/60 bg-emerald-50/70 p-3 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                {isLive ? 'Live Current Pin' : 'Selected Location Pin'}
+                {accuracyMeters !== undefined ? ` (±${accuracyMeters}m)` : ''}
+              </span>
+              <a
+                href={buildSafeGoogleMapsUrl(coords.lat, coords.lng)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#008069] hover:underline"
+              >
+                Preview Map
+              </a>
+            </div>
             <input
               type="text"
               value={label}
@@ -638,45 +1126,113 @@ export function LocationShareModal({
               placeholder="Location title"
               className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-[#111B21]"
             />
-            <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
-              <span>
-                {coords.lat}, {coords.lng}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  onShareLocation({ label: label.trim() || 'Shared Location', address, ...coords });
-                  onClose();
-                }}
-                className="rounded-lg bg-[#008069] px-3 py-1 font-semibold text-white hover:bg-[#017561]"
-              >
-                Send Pin
-              </button>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Address or meeting note (optional)"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-[#111B21]"
+            />
+            <div className="font-mono text-[10.5px] text-slate-600 dark:text-slate-300">
+              {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
             </div>
           </div>
         )}
 
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#667781]">
-          Campus Landmarks
-        </p>
-        <div className="space-y-1.5">
-          {CAMPUS_LANDMARKS.map((spot) => (
-            <button
-              key={spot.label}
-              type="button"
-              onClick={() => {
-                onShareLocation(spot);
-                onClose();
-              }}
-              className="flex w-full items-center justify-between rounded-xl border border-[#EFECE6] px-3 py-2 text-left transition hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:hover:bg-[#111B21]"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold">{spot.label}</div>
-                <div className="truncate text-[10.5px] text-[#667781]">{spot.address}</div>
+        {/* Recipient Picker: Current Chat + Any Other Person */}
+        <div className="mb-3 space-y-2 rounded-2xl border border-[#EFECE6] p-3 dark:border-[#2A3942]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#667781]">
+            Send To (Current Chat or Any Person)
+          </p>
+          {currentChannelName && (
+            <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeCurrentChannel}
+                onChange={(e) => setIncludeCurrentChannel(e.target.checked)}
+              />
+              <span>Current conversation ({currentChannelName})</span>
+            </label>
+          )}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#667781]" />
+            <input
+              type="text"
+              value={userQuery}
+              onChange={(e) => setUserQuery(e.target.value)}
+              placeholder="Search any person by name or @username..."
+              className="w-full rounded-xl border border-[#DFDBD2] bg-[#F7F8FA] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-[#008069] dark:border-[#2A3942] dark:bg-[#111B21]"
+            />
+          </div>
+          {selectedRecipients.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {selectedRecipients.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => toggleRecipient(u)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#008069]/15 px-2.5 py-1 text-[11px] font-semibold text-[#008069] cursor-pointer"
+                >
+                  <span>{u.fullName}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="max-h-28 space-y-1 overflow-y-auto">
+            {loadingUsers ? (
+              <div className="flex items-center gap-2 px-2 py-1 text-xs text-[#667781]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Loading peers…</span>
               </div>
-              <Send className="h-3.5 w-3.5 shrink-0 text-[#008069]" />
-            </button>
-          ))}
+            ) : (
+              userResults.slice(0, 8).map((u) => {
+                const picked = selectedRecipients.some((x) => x.id === u.id);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => toggleRecipient(u)}
+                    className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                      picked
+                        ? 'bg-[#ECF9F1] text-[#008069] dark:bg-[#005C4B]/30 dark:text-[#D9FDD3]'
+                        : 'hover:bg-[#F0F2F5] dark:hover:bg-[#111B21]'
+                    }`}
+                  >
+                    <span className="truncate font-medium">
+                      {u.fullName} {u.username ? `(@${u.username})` : ''}
+                    </span>
+                    {picked && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-[#DFDBD2] px-4 py-2 text-xs font-semibold hover:bg-[#F0F2F5] dark:border-[#2A3942] dark:hover:bg-[#111B21] cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canSend}
+            onClick={() => void handleConfirmSend()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#008069] px-4 py-2 text-xs font-bold text-white hover:bg-[#017561] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          >
+            {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            <span>
+              {selectedRecipients.length > 0 && !includeCurrentChannel
+                ? `Send to ${selectedRecipients.length} Person(s)`
+                : selectedRecipients.length > 0
+                  ? `Send to Chat + ${selectedRecipients.length} Person(s)`
+                  : 'Send Location'}
+            </span>
+          </button>
         </div>
       </div>
     </div>
