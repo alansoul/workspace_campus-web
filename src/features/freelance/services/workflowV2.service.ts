@@ -483,10 +483,17 @@ export const workflowV2Service = {
     title: string;
     summary?: string;
     description: string;
+    role?: string;
+    projectType?: string;
     category?: string;
+    problem?: string;
+    solution?: string;
+    outcome?: string;
     coverImageUrl?: string;
     githubUrl?: string;
     liveDemoUrl?: string;
+    videoUrl?: string;
+    figmaUrl?: string;
     techStack?: string[];
     durationText?: string;
     isPinned?: boolean;

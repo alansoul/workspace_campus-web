@@ -50,6 +50,18 @@ export interface DeliverableFileRef {
 }
 
 const SAFE_URL_PREFIX = /^https?:\/\//i;
+const PLACEHOLDER_URL_FRAGMENTS = [
+  'drive.google.com/example-',
+  'example.com/',
+  'example.org/',
+  'placeholder.invalid',
+];
+
+export function isPlaceholderDeliverableUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  if (!SAFE_URL_PREFIX.test(lower)) return true;
+  return PLACEHOLDER_URL_FRAGMENTS.some((frag) => lower.includes(frag));
+}
 const IMAGE_RE = /(\.(?:png|jpe?g|webp|gif|svg|avif|bmp|heic|tiff?)(?:[?#].*)?$|\/image\/upload\/)/i;
 const VIDEO_RE = /\.(?:mp4|webm|mov|m4v|mkv|avi|mpeg|mpg|3gp)(?:[?#].*)?$/i;
 const AUDIO_RE = /\.(?:mp3|wav|m4a|aac|ogg|oga|opus|flac|wma|aiff)(?:[?#].*)?$/i;
@@ -443,31 +455,57 @@ export function DeliverableMediaGallery({
       {/* PDFs, Docs, Archives, Code & External Links (Google Drive, Figma, GitHub, YouTube, etc.) */}
       {otherItems.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {otherItems.map((item) => (
-            <a
-              key={item.url}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 px-3 py-2.5 transition hover:border-blue-400 dark:hover:border-emerald-500/60"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                  <KindBadgeIcon kind={item.resolvedKind} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
-                    {item.name}
-                  </p>
-                  <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
-                    {item.providerLabel}
-                    {item.size ? ` · ${formatBytes(item.size)}` : ''}
-                  </p>
+          {otherItems.map((item) => {
+            const isSamplePlaceholder = isPlaceholderDeliverableUrl(item.url);
+            if (isSamplePlaceholder) {
+              return (
+                <div
+                  key={item.url}
+                  title="Sample link from demo mode — replace with a real file or Drive link before delivery"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-dashed border-amber-300 dark:border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/20 px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/50">
+                      <KindBadgeIcon kind={item.resolvedKind} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                        {item.name}
+                      </p>
+                      <p className="truncate text-[10px] text-amber-700 dark:text-amber-300">
+                        {item.providerLabel} · Sample placeholder link (not a live file)
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-            </a>
-          ))}
+              );
+            }
+            return (
+              <a
+                key={item.url}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80 px-3 py-2.5 transition hover:border-blue-400 dark:hover:border-emerald-500/60"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                    <KindBadgeIcon kind={item.resolvedKind} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                      {item.name}
+                    </p>
+                    <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                      {item.providerLabel}
+                      {item.size ? ` · ${formatBytes(item.size)}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
+              </a>
+            );
+          })}
         </div>
       )}
     </div>

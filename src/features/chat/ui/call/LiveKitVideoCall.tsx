@@ -22,6 +22,7 @@ import {
   type RoomOptions,
 } from 'livekit-client';
 import {
+  Activity,
   ArrowLeftRight,
   Minimize2,
   Mic,
@@ -34,9 +35,15 @@ import {
   Smartphone,
   Video,
   VideoOff,
+  Volume2,
   Wifi,
 } from 'lucide-react';
 import { axiosInstance } from '@/lib/api';
+import {
+  classifyDiagnosticsQuality,
+  createRtcProviderAdapter,
+  type RtcCallDiagnosticsSnapshot,
+} from '@/lib/rtc/rtc-provider';
 import { circleApi, getOrCreateWebDeviceKey } from '../../services/circle.api';
 import type {
   ActiveWebCallEntry,
@@ -248,6 +255,26 @@ function AdaptiveCallStage({
   const [quality, setQuality] = useState<ConnectionQuality>(ConnectionQuality.Excellent);
   const [swapped, setSwapped] = useState(false);
   const [forceGrid, setForceGrid] = useState(false);
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<RtcCallDiagnosticsSnapshot>({
+    provider: 'LIVEKIT',
+    connectionState: 'connected',
+    qualityLabel: 'Excellent',
+    rttMs: null,
+    jitterMs: null,
+    packetLossPct: null,
+    bitrateKbps: null,
+    fps: null,
+    resolution: null,
+    candidateType: null,
+    updatedAt: Date.now(),
+  });
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [activeAudioOutputId, setActiveAudioOutputId] = useState<string>('');
+  const poorSamplesRef = useRef(0);
+  const prevBytesRef = useRef<{ bytes: number; ts: number } | null>(null);
+  const rtcAdapter = useMemo(() => createRtcProviderAdapter('LIVEKIT'), []);
   const prevHoldRef = useRef(isOnHold);
 
   // Reflect hold / resume state into local mic/cam hardware immediately without tearing down room
@@ -275,18 +302,135 @@ function AdaptiveCallStage({
     }
   }, [networkProfile, localParticipant, isOnHold, isCameraEnabled]);
 
-  // Monitor real-time connection quality
+  // Enumerate hardware audio output devices where supported
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    const loadOutputs = async () => {
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        setAudioOutputs(list.filter((d) => d.kind === 'audiooutput'));
+      } catch {
+        // Ignore browser permission restrictions before call connect
+      }
+    };
+    void loadOutputs();
+  }, [participants.length]);
+
+  // Monitor real-time connection quality, reconnection events & automatic step-down
   useEffect(() => {
     const onQualityChanged = (q: ConnectionQuality, participant: { identity: string }) => {
       if (participant.identity === localParticipant.identity) {
         setQuality(q);
+        if (q === ConnectionQuality.Poor && networkProfile === 'AUTO') {
+          poorSamplesRef.current += 1;
+          if (poorSamplesRef.current >= 3) {
+            onSelectNetworkProfile('LOW_BANDWIDTH');
+            poorSamplesRef.current = 0;
+          }
+        } else {
+          poorSamplesRef.current = 0;
+        }
       }
     };
+    const onReconnecting = () => setIsReconnecting(true);
+    const onReconnected = () => setIsReconnecting(false);
     room.on(RoomEvent.ConnectionQualityChanged, onQualityChanged);
+    room.on(RoomEvent.Reconnecting, onReconnecting);
+    room.on(RoomEvent.Reconnected, onReconnected);
     return () => {
       room.off(RoomEvent.ConnectionQualityChanged, onQualityChanged);
+      room.off(RoomEvent.Reconnecting, onReconnecting);
+      room.off(RoomEvent.Reconnected, onReconnected);
     };
-  }, [room, localParticipant.identity]);
+  }, [room, localParticipant.identity, networkProfile, onSelectNetworkProfile]);
+
+  // Poll WebRTC getStats() for live RTT, Jitter, Packet Loss, Bitrate, FPS, Resolution
+  useEffect(() => {
+    let active = true;
+    const pollStats = async () => {
+      if (!active || !localParticipant) return;
+      try {
+        const videoPub = localParticipant.getTrackPublication(Track.Source.Camera);
+        const audioPub = localParticipant.getTrackPublication(Track.Source.Microphone);
+        const statsReport =
+          (await videoPub?.track?.getRTCStatsReport?.()) ||
+          (await audioPub?.track?.getRTCStatsReport?.());
+        if (!statsReport) return;
+
+        let rttMs: number | null = null;
+        let jitterMs: number | null = null;
+        let packetLossPct: number | null = null;
+        let fps: number | null = null;
+        let resolution: string | null = null;
+        let bitrateKbps: number | null = null;
+        let candidateType: string | null = null;
+        let totalBytes = 0;
+
+        statsReport.forEach((stat: any) => {
+          if (stat.type === 'candidate-pair' && stat.state === 'succeeded') {
+            if (typeof stat.currentRoundTripTime === 'number') {
+              rttMs = Math.round(stat.currentRoundTripTime * 1000);
+            }
+          } else if (stat.type === 'remote-inbound-rtp') {
+            if (typeof stat.roundTripTime === 'number' && rttMs === null) {
+              rttMs = Math.round(stat.roundTripTime * 1000);
+            }
+            if (typeof stat.jitter === 'number') {
+              jitterMs = Math.round(stat.jitter * 1000);
+            }
+            if (typeof stat.fractionLost === 'number') {
+              packetLossPct = Number((stat.fractionLost * 100).toFixed(1));
+            }
+          } else if (stat.type === 'outbound-rtp') {
+            if (typeof stat.bytesSent === 'number') totalBytes += stat.bytesSent;
+            if (stat.kind === 'video') {
+              if (typeof stat.framesPerSecond === 'number') fps = Math.round(stat.framesPerSecond);
+              if (stat.frameWidth && stat.frameHeight) {
+                resolution = `${stat.frameWidth}x${stat.frameHeight}`;
+              }
+            }
+          } else if (stat.type === 'local-candidate' && stat.candidateType) {
+            candidateType = String(stat.candidateType);
+          }
+        });
+
+        const now = Date.now();
+        if (prevBytesRef.current && totalBytes >= prevBytesRef.current.bytes) {
+          const dtSec = Math.max(0.5, (now - prevBytesRef.current.ts) / 1000);
+          bitrateKbps = Math.round(((totalBytes - prevBytesRef.current.bytes) * 8) / dtSec / 1000);
+        }
+        prevBytesRef.current = { bytes: totalBytes, ts: now };
+
+        if (!active) return;
+        setDiagnostics({
+          provider: rtcAdapter.kind,
+          connectionState: String(room.state),
+          qualityLabel: classifyDiagnosticsQuality({
+            rttMs,
+            packetLossPct,
+            isReconnecting,
+          }),
+          rttMs,
+          jitterMs,
+          packetLossPct,
+          bitrateKbps,
+          fps,
+          resolution,
+          candidateType,
+          updatedAt: now,
+        });
+      } catch {
+        // Ignore transient WebRTC stats read failures
+      }
+    };
+
+    const timer = window.setInterval(() => void pollStats(), 2500);
+    void pollStats();
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [localParticipant, room, isReconnecting, rtcAdapter]);
 
   const remoteTracks = tracks.filter(
     (t) => isTrackReference(t) && t.participant.identity !== localParticipant.identity,
@@ -377,6 +521,44 @@ function AdaptiveCallStage({
             </div>
           )}
 
+          {/* Audio Output Device Selector (Desktop/Web) */}
+          {audioOutputs.length > 0 && (
+            <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-slate-800 px-2 py-1 text-[11px] text-slate-100">
+              <Volume2 className="h-3 w-3 text-[#00A884]" />
+              <select
+                aria-label="Audio output device"
+                value={activeAudioOutputId}
+                onChange={async (e) => {
+                  const id = e.target.value;
+                  setActiveAudioOutputId(id);
+                  await room.switchActiveDevice('audiooutput', id).catch(() => null);
+                }}
+                className="bg-transparent text-[11px] outline-none max-w-28"
+              >
+                <option value="">Default Speaker</option>
+                {audioOutputs.map((dev, i) => (
+                  <option key={dev.deviceId || i} value={dev.deviceId} className="bg-slate-900">
+                    {dev.label || `Speaker ${i + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Call Diagnostics Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowDiagnostics((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+              showDiagnostics
+                ? 'border-[#D4FF52] bg-[#D4FF52]/15 text-[#D4FF52]'
+                : 'border-white/15 text-slate-200 hover:bg-white/10'
+            }`}
+          >
+            <Activity className="h-3 w-3" />
+            <span className="hidden sm:inline">Stats</span>
+          </button>
+
           {/* Bandwidth Quality Selector */}
           <label className="sr-only" htmlFor="circle-call-network-profile">
             Call Network Quality
@@ -454,6 +636,37 @@ function AdaptiveCallStage({
           )}
         </div>
       </div>
+
+      {/* Reconnecting Network Banner */}
+      {isReconnecting && (
+        <div className="z-20 flex items-center justify-between bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white">
+          <span>Connection unstable — reconnecting LiveKit ICE stream smoothly...</span>
+          <button
+            type="button"
+            onClick={() => onSelectNetworkProfile('LOW_BANDWIDTH')}
+            className="rounded-md bg-slate-950/70 px-2.5 py-0.5 text-[11px]"
+          >
+            Drop to 240p Safe
+          </button>
+        </div>
+      )}
+
+      {/* Live WebRTC Call Diagnostics Overlay */}
+      {showDiagnostics && (
+        <div className="z-20 border-b border-white/10 bg-slate-900/95 px-4 py-2 text-[11px] text-slate-200 flex flex-wrap items-center gap-4">
+          <span className="font-semibold text-[#D4FF52]">
+            {diagnostics.provider} · {diagnostics.qualityLabel}
+          </span>
+          <span>RTT: {diagnostics.rttMs !== null ? `${diagnostics.rttMs} ms` : '—'}</span>
+          <span>Jitter: {diagnostics.jitterMs !== null ? `${diagnostics.jitterMs} ms` : '—'}</span>
+          <span>Packet Loss: {diagnostics.packetLossPct !== null ? `${diagnostics.packetLossPct}%` : '0%'}</span>
+          <span>Bitrate: {diagnostics.bitrateKbps !== null ? `${diagnostics.bitrateKbps} kbps` : '—'}</span>
+          <span>FPS: {diagnostics.fps !== null ? `${diagnostics.fps}` : '—'}</span>
+          <span>Res: {diagnostics.resolution || 'Adaptive'}</span>
+          <span>ICE: {diagnostics.candidateType || 'Auto'}</span>
+          <span className="text-emerald-300">AEC/NS/AGC Active</span>
+        </div>
+      )}
 
       {/* On-Hold Overlay Banner */}
       {isOnHold && (

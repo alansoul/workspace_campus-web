@@ -185,12 +185,10 @@ export function PastelActiveModeCard({
   return (
     <div className="ns-studio-card rounded-2xl p-3 space-y-2.5">
       <div className="flex items-center justify-between px-1">
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Active mode</p>
-        <span
-          aria-hidden="true"
-          className="inline-flex h-4 w-7 items-center rounded-full bg-[#0F9D68] p-0.5 justify-end shadow-inner"
-        >
-          <span className="h-3 w-3 rounded-full bg-white shadow-2xs" />
+        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Workspace role</p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCEB] dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#0F6E4A] dark:text-emerald-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#0F9D68]" />
+          Live
         </span>
       </div>
       <WorkspaceModeSwitcher

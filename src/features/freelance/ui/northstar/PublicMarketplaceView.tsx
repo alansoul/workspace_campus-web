@@ -837,7 +837,13 @@ export function PublicMarketplaceView({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Link
+                href={`/u/${encodeURIComponent(viewingTalent.profileSlug || viewingTalent.user.username || viewingTalent.userId)}`}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Open Full Portfolio →
+              </Link>
               <button
                 type="button"
                 onClick={() => handleToggleSaveTalent(viewingTalent)}
