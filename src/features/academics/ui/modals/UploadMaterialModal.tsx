@@ -32,25 +32,28 @@ export function UploadMaterialModal({
   const [fileSize, setFileSize] = useState('2.1 MB');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 50 * 1024 * 1024) {
-        toast.error('File exceeds the 50MB limit.');
-        return;
-      }
-      setSelectedFile(file);
-      setFileName(file.name);
-      setTitle(file.name.replace(/\.[^/.]+$/, ''));
-      setFileSize(
-        file.size >= 1024 * 1024
-          ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${Math.max(1, Math.round(file.size / 1024))} KB`,
-      );
+  const assignSelectedFile = (file?: File | null) => {
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('File exceeds the 50MB limit.');
+      return;
     }
+    setSelectedFile(file);
+    setFileName(file.name);
+    setTitle(file.name.replace(/\.[^/.]+$/, ''));
+    setFileSize(
+      file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`,
+    );
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    assignSelectedFile(e.target.files?.[0]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,10 +113,31 @@ export function UploadMaterialModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Select File</label>
-            <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition-colors relative bg-slate-50/50 dark:bg-[#131C31]">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragging(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragging(false);
+                assignSelectedFile(e.dataTransfer?.files?.[0]);
+              }}
+              className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-colors relative bg-slate-50/50 dark:bg-[#131C31] ${
+                isDragging
+                  ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/10'
+                  : 'border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+              }`}
+            >
               <input
                 type="file"
-                accept=".pdf,.ppt,.pptx,.doc,.docx"
+                accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
                 onChange={handleFileSelect}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
               />

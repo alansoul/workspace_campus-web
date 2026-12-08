@@ -355,7 +355,28 @@ export function AdminTimetableUploadModal({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Upload Official PDF / Timetable Image (Dynamic AI Sync):
             </label>
-            <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/50 dark:bg-[#131C31]">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const droppedFile = e.dataTransfer?.files?.[0];
+                if (!droppedFile) return;
+                const input = document.getElementById('timetable-ai-upload') as HTMLInputElement | null;
+                if (input && typeof DataTransfer !== 'undefined') {
+                  const dt = new DataTransfer();
+                  dt.items.add(droppedFile);
+                  input.files = dt.files;
+                }
+                handleFileUpload({
+                  target: { files: [droppedFile] },
+                } as unknown as React.ChangeEvent<HTMLInputElement>);
+              }}
+              className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/50 dark:bg-[#131C31]"
+            >
               <input
                 type="file"
                 accept=".pdf,image/png,image/jpeg"

@@ -112,7 +112,7 @@ export function ProfileView() {
     if (showSpinner) setLoading(true);
     try {
       const data = await academicsService.getMyStudentProfile();
-      setProfile({
+      const hydrated = {
         ...(data as unknown as FullStudentProfile),
         languages: Array.isArray(data.languages) ? (data.languages as string[]) : ['English'],
         skills: Array.isArray(data.skills) ? (data.skills as string[]) : [],
@@ -138,7 +138,20 @@ export function ProfileView() {
           : [],
         jobPreferencesJson:
           (data.jobPreferencesJson as FullStudentProfile['jobPreferencesJson']) || {},
-      });
+      };
+      setProfile(hydrated);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('academics:profile-synced', {
+            detail: {
+              ...(hydrated.fullName ? { name: hydrated.fullName } : {}),
+              ...(hydrated.enrollmentNumber ? { rollNumber: hydrated.enrollmentNumber } : {}),
+              ...(hydrated.avatarUrl ? { avatarUrl: hydrated.avatarUrl } : {}),
+              ...(hydrated.semester ? { semester: Number(hydrated.semester) } : {}),
+            },
+          }),
+        );
+      }
     } catch {
       toast.error('Failed to load student profile from database.');
     } finally {
@@ -298,8 +311,21 @@ export function ProfileView() {
       if (syncedAvatar) {
         void circleApi.updateProfile({ avatarUrl: syncedAvatar }).catch(() => {});
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('academics:profile-synced', {
+            detail: {
+              name: profile.fullName,
+              rollNumber: profile.enrollmentNumber || undefined,
+              ...(syncedAvatar ? { avatarUrl: syncedAvatar } : {}),
+              semester: Number(profile.semester) || 1,
+            },
+          }),
+        );
+      }
       void updateSessionProfile({
         fullName: profile.fullName,
+        rollNumber: profile.enrollmentNumber || undefined,
         branch: profile.branch,
         semester: Number(profile.semester) || 1,
       }).catch(() => {});
@@ -326,11 +352,43 @@ export function ProfileView() {
         fullName: profile.fullName,
       });
       setProfile((prev) => ({ ...(prev as FullStudentProfile), ...(updated as unknown as FullStudentProfile) }));
-      toast.success('ID card uploaded, OCR extracted, and submitted for university approval.');
+      toast.success('ID card uploaded, OCR extracted, and queued for Campus Admin approval.');
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Verification submission failed.');
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 429) {
+        toast.error('Server busy right now (rate limit). Wait 15 seconds and try again.');
+      } else if (status === 502 || status === 503) {
+        toast.error('Backend server is waking up or restarting. Wait 15–20 seconds and retry.');
+      } else {
+        toast.error(err instanceof Error ? err.message : 'Verification submission failed.');
+      }
     } finally {
       setSubmittingId(false);
+    }
+  };
+
+  const handleSyncProfileNameFromOcr = async (detectedName: string) => {
+    const clean = detectedName.trim();
+    if (!clean || !profile) return;
+    setSaving(true);
+    try {
+      const updated = await academicsService.updateMyStudentProfile({ fullName: clean });
+      setProfile((prev) => ({
+        ...(prev as FullStudentProfile),
+        ...(updated as unknown as FullStudentProfile),
+        fullName: clean,
+      }));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('academics:profile-synced', { detail: { name: clean } }),
+        );
+      }
+      void updateSessionProfile({ fullName: clean }).catch(() => {});
+      toast.success(`Profile name updated to "${clean}". You can now re-submit if needed.`);
+    } catch {
+      toast.error('Could not sync profile name right now.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -983,17 +1041,60 @@ export function ProfileView() {
                   </div>
                 </div>
 
-                {profile.ocrExtractedJson && (
-                  <div className="rounded-2xl border border-teal-200/70 dark:border-teal-500/30 bg-teal-50/60 dark:bg-teal-500/10 p-4 text-xs space-y-1">
-                    <p className="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4" /> OCR Extraction Summary
-                    </p>
-                    <p className="text-slate-600 dark:text-slate-300">
-                      Detected Name: <strong>{String(profile.ocrExtractedJson.fullName || '—')}</strong> · Enrollment:{' '}
-                      <strong>{String(profile.ocrExtractedJson.enrollmentNumber || '—')}</strong>
+                {profile.verificationStatus === 'PENDING' && (
+                  <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                    <p className="font-bold">Why is status PENDING?</p>
+                    <p>
+                      Student verification requires manual Campus Admin approval after OCR extraction (Admin Console → Student ID Verifications). Uploading &amp; submitting queues your ID once — you don&apos;t need to click Submit repeatedly.
                     </p>
                   </div>
                 )}
+
+                {profile.ocrExtractedJson && (() => {
+                  const ocrName = String(profile.ocrExtractedJson?.fullName || '').trim();
+                  const hasMismatch =
+                    Boolean(ocrName) &&
+                    Boolean(profile.fullName) &&
+                    ocrName.toLowerCase() !== profile.fullName.trim().toLowerCase();
+                  return (
+                    <div className="space-y-3">
+                      <div className="rounded-2xl border border-teal-200/70 dark:border-teal-500/30 bg-teal-50/60 dark:bg-teal-500/10 p-4 text-xs space-y-1">
+                        <p className="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
+                          <Sparkles className="w-4 h-4" /> OCR Extraction Summary
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          Detected Name on Card:{' '}
+                          <strong>{ocrName || 'Not clearly read (Admin will inspect image)'}</strong> · Enrollment:{' '}
+                          <strong>{String(profile.ocrExtractedJson?.enrollmentNumber || profile.enrollmentNumber || '—')}</strong>
+                          {profile.ocrExtractedJson?.universityName ? (
+                            <>
+                              {' '}· University: <strong>{String(profile.ocrExtractedJson.universityName)}</strong>
+                            </>
+                          ) : null}
+                        </p>
+                      </div>
+
+                      {hasMismatch && (
+                        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 p-3.5 text-xs text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <p className="font-bold">ID Card Name Differs From Logged-In Account</p>
+                            <p>
+                              Card says <strong>{ocrName}</strong>, while this account is named <strong>{profile.fullName}</strong>. Campus Admin will review manually, or you can update your profile name to match your card:
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void handleSyncProfileNameFromOcr(ocrName)}
+                            className="shrink-0 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] cursor-pointer disabled:opacity-60"
+                          >
+                            Use &ldquo;{ocrName}&rdquo; on Profile
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {profile.verificationNotes && (
                   <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#131C31] p-3 rounded-xl border border-slate-200 dark:border-slate-800">

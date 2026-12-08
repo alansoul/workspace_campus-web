@@ -221,9 +221,21 @@ export const academicsService = {
 
   async createExam(payload: Partial<ExamItem>): Promise<ExamItem | null> {
     try {
+      const dtoPayload = {
+        title: payload.title,
+        subject: payload.subject,
+        type: payload.type,
+        dateStr: payload.dateStr,
+        timeStr: payload.timeStr,
+        room: payload.room,
+        syllabus: payload.syllabus,
+        seatInfo: payload.seatInfo,
+        attachmentName: payload.attachmentName,
+        attachmentUrl: payload.attachmentUrl,
+      };
       return await apiFetch<ExamItem>('/universities/exams', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(dtoPayload),
       });
     } catch {
       return null;
@@ -247,9 +259,21 @@ export const academicsService = {
 
   async createPractical(payload: Partial<PracticalExperiment>): Promise<PracticalExperiment | null> {
     try {
+      const dtoPayload = {
+        title: payload.title,
+        subject: payload.subject,
+        labName: payload.labName || payload.labRoom || payload.lab,
+        faculty: payload.faculty,
+        dueInDaysText: payload.dueInDaysText || payload.recordDueDate,
+        dueDateStr: payload.dueDateStr,
+        tags: payload.tags,
+        completed: payload.completed,
+        attachmentName: payload.attachmentName,
+        attachmentUrl: payload.attachmentUrl,
+      };
       return await apiFetch<PracticalExperiment>('/universities/practicals', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(dtoPayload),
       });
     } catch {
       return null;
@@ -257,12 +281,10 @@ export const academicsService = {
   },
 
   async togglePracticalComplete(id: string, completed: boolean): Promise<void> {
-    try {
-      await apiFetch(`/universities/practicals/${encodeURIComponent(id)}/complete`, {
-        method: 'PATCH',
-        body: JSON.stringify({ completed }),
-      });
-    } catch {}
+    await apiFetch(`/universities/practicals/${encodeURIComponent(id)}/complete`, {
+      method: 'PATCH',
+      body: JSON.stringify({ completed }),
+    });
   },
 
   // 6. Drive & Lecture Materials (Strongly Typed, No Any)

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import {
   compressImageToAvatarDataUrl,
@@ -105,6 +105,23 @@ export function useAcademicsProfile() {
     }
     return {};
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleProfileSynced = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<StudentProfile>>)?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      setProfileCustomizations((prev) => {
+        const next = { ...prev, ...detail };
+        try {
+          localStorage.setItem('user_profile_data', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    };
+    window.addEventListener('academics:profile-synced', handleProfileSynced);
+    return () => window.removeEventListener('academics:profile-synced', handleProfileSynced);
+  }, []);
 
   // Hydrate student academic fields from PostgreSQL auth/me when present, then allow user edits
   const profile: StudentProfile = useMemo(() => {

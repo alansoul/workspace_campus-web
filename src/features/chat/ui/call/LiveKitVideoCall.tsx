@@ -5,13 +5,13 @@ import '@livekit/components-styles';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
-  VideoConference,
   VideoTrack,
   isTrackReference,
   useLocalParticipant,
   useParticipants,
   useRoomContext,
   useTracks,
+  type TrackReference,
 } from '@livekit/components-react';
 import {
   AudioPresets,
@@ -24,6 +24,8 @@ import {
 import {
   Activity,
   ArrowLeftRight,
+  Columns2,
+  LayoutGrid,
   Minimize2,
   Mic,
   MicOff,
@@ -33,10 +35,12 @@ import {
   Play,
   Signal,
   Smartphone,
+  Users,
   Video,
   VideoOff,
   Volume2,
   Wifi,
+  X,
 } from 'lucide-react';
 import { axiosInstance } from '@/lib/api';
 import {
@@ -255,6 +259,8 @@ function AdaptiveCallStage({
   const [quality, setQuality] = useState<ConnectionQuality>(ConnectionQuality.Excellent);
   const [swapped, setSwapped] = useState(false);
   const [forceGrid, setForceGrid] = useState(false);
+  const [pinnedFeedId, setPinnedFeedId] = useState<string | null>(null);
+  const [showParticipantsDrawer, setShowParticipantsDrawer] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnostics, setDiagnostics] = useState<RtcCallDiagnosticsSnapshot>({
@@ -446,26 +452,116 @@ function AdaptiveCallStage({
     };
   }, [localParticipant, room, isReconnecting, rtcAdapter]);
 
-  const remoteTracks = tracks.filter(
-    (t) => isTrackReference(t) && t.participant.identity !== localParticipant.identity,
-  );
-  const localVideoTrack = tracks.find(
-    (t) =>
-      isTrackReference(t) &&
-      t.participant.identity === localParticipant.identity &&
-      t.source === Track.Source.Camera,
-  );
-  const primaryRemoteTrack =
-    remoteTracks.find((t) => t.source === Track.Source.ScreenShare) || remoteTracks[0];
+  interface WebCallFeed {
+    id: string;
+    participantSid: string;
+    participantIdentity: string;
+    displayName: string;
+    label: string;
+    isScreenShare: boolean;
+    isLocal: boolean;
+    isMicEnabled: boolean;
+    isCamEnabled: boolean;
+    isSpeaking: boolean;
+    trackRef?: TrackReference;
+  }
+
+  const allFeeds: WebCallFeed[] = useMemo(() => {
+    const screenFeeds: WebCallFeed[] = [];
+    const cameraFeeds: WebCallFeed[] = [];
+
+    for (const p of participants) {
+      const isLocal = p.identity === localParticipant.identity;
+      const pKey = p.sid || p.identity;
+      const displayName = p.name?.trim() || (isLocal ? 'You' : p.identity || 'Campus Member');
+
+      // 1. Collect EVERY active screen share from this participant
+      const pScreens = tracks.filter(
+        (t): t is TrackReference =>
+          isTrackReference(t) &&
+          (t.participant.sid === p.sid || t.participant.identity === p.identity) &&
+          t.source === Track.Source.ScreenShare &&
+          !t.publication.isMuted,
+      );
+      for (const scr of pScreens) {
+        screenFeeds.push({
+          id: `${pKey}::screen::${scr.publication.trackSid || scr.source}`,
+          participantSid: pKey,
+          participantIdentity: p.identity,
+          displayName,
+          label: isLocal ? 'Your Screen' : `${displayName}'s Screen`,
+          isScreenShare: true,
+          isLocal,
+          isMicEnabled: p.isMicrophoneEnabled,
+          isCamEnabled: true,
+          isSpeaking: p.isSpeaking,
+          trackRef: scr,
+        });
+      }
+
+      // 2. Collect Camera tile for EVERY participant (shows avatar if camera is muted/off)
+      const pCam = tracks.find(
+        (t): t is TrackReference =>
+          isTrackReference(t) &&
+          (t.participant.sid === p.sid || t.participant.identity === p.identity) &&
+          t.source === Track.Source.Camera &&
+          !t.publication.isMuted,
+      );
+      cameraFeeds.push({
+        id: `${pKey}::cam`,
+        participantSid: pKey,
+        participantIdentity: p.identity,
+        displayName,
+        label: isLocal ? `${displayName} (You)` : displayName,
+        isScreenShare: false,
+        isLocal,
+        isMicEnabled: p.isMicrophoneEnabled,
+        isCamEnabled: Boolean(pCam),
+        isSpeaking: p.isSpeaking,
+        trackRef: pCam,
+      });
+    }
+
+    return [
+      ...screenFeeds.filter((f) => !f.isLocal),
+      ...screenFeeds.filter((f) => f.isLocal),
+      ...cameraFeeds.filter((f) => !f.isLocal),
+      ...cameraFeeds.filter((f) => f.isLocal),
+    ];
+  }, [participants, tracks, localParticipant.identity]);
+
+  const activeScreenShareCount = allFeeds.filter((f) => f.isScreenShare).length;
+  const hasAnyScreenShare = activeScreenShareCount > 0;
+  const showGrid =
+    forceGrid || (mode !== 'DIRECT_ONE_TO_ONE' && !hasAnyScreenShare && !pinnedFeedId && allFeeds.length > 1);
+
   const remoteParticipant = participants.find(
     (p) => p.identity !== localParticipant.identity,
   );
 
-  const isCinemaOneOnOne =
-    mode === 'DIRECT_ONE_TO_ONE' && !forceGrid && participants.length <= 2;
+  const spotlightFeed = useMemo(() => {
+    if (allFeeds.length === 0) return undefined;
+    if (pinnedFeedId) {
+      const match = allFeeds.find((f) => f.id === pinnedFeedId);
+      if (match) return match;
+    }
+    if (!hasAnyScreenShare && swapped && allFeeds.length <= 2) {
+      const localCam = allFeeds.find((f) => f.isLocal);
+      if (localCam) return localCam;
+    }
+    return (
+      allFeeds.find((f) => f.isScreenShare && !f.isLocal) ||
+      allFeeds.find((f) => f.isScreenShare) ||
+      allFeeds.find((f) => !f.isLocal && Boolean(f.trackRef)) ||
+      allFeeds.find((f) => !f.isLocal) ||
+      allFeeds[0]
+    );
+  }, [allFeeds, pinnedFeedId, hasAnyScreenShare, swapped]);
 
-  const mainTrack = swapped ? localVideoTrack : primaryRemoteTrack;
-  const pipTrack = swapped ? primaryRemoteTrack : localVideoTrack;
+  const secondaryPipFeed =
+    !hasAnyScreenShare && allFeeds.length <= 2 && spotlightFeed
+      ? allFeeds.find((f) => f.id !== spotlightFeed.id)
+      : undefined;
 
   const qualityBadge =
     quality === ConnectionQuality.Excellent
@@ -489,6 +585,26 @@ function AdaptiveCallStage({
           <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#D9FDD3]">
             {mode === 'DIRECT_ONE_TO_ONE' ? '1-on-1 Cinema' : `Group (${participants.length})`}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setShowParticipantsDrawer((v) => !v)}
+            title="Show participants and shared screens in this session"
+            aria-label={`Session participants (${participants.length})`}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+              showParticipantsDrawer || hasAnyScreenShare
+                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+            }`}
+          >
+            <Users className="h-3 w-3" />
+            <span>{participants.length} in session</span>
+            {hasAnyScreenShare && (
+              <span className="rounded bg-emerald-500 px-1 py-0.2 text-[9px] font-bold text-slate-950">
+                {activeScreenShareCount} screen{activeScreenShareCount === 1 ? '' : 's'}
+              </span>
+            )}
+          </button>
 
           <span
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold ${qualityBadge.bg} ${qualityBadge.color}`}
@@ -590,15 +706,14 @@ function AdaptiveCallStage({
             ))}
           </select>
 
-          {mode === 'DIRECT_ONE_TO_ONE' && (
-            <button
-              type="button"
-              onClick={() => setForceGrid((v) => !v)}
-              className="rounded-lg border border-white/15 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
-            >
-              {forceGrid ? 'Cinema' : 'Grid'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setForceGrid((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+          >
+            {showGrid ? <Columns2 className="h-3 w-3" /> : <LayoutGrid className="h-3 w-3" />}
+            <span>{showGrid ? 'Stage' : 'Grid'}</span>
+          </button>
 
           {onToggleHold && (
             <button
@@ -698,117 +813,360 @@ function AdaptiveCallStage({
         </div>
       )}
 
-      {/* Stage Area: 1-on-1 Cinema vs Group VideoConference */}
-      {isCinemaOneOnOne ? (
-        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center bg-slate-950 p-3 sm:p-5">
-          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-[#0B141A] via-[#111B21] to-[#0B141A]">
-            {mainTrack && isTrackReference(mainTrack) ? (
-              <VideoTrack
-                trackRef={mainTrack}
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#008069] text-3xl font-bold text-white shadow-xl ring-4 ring-white/10 dark:bg-[#00A884]">
-                  {getInitials(
-                    swapped
-                      ? localParticipant.name || 'You'
-                      : remoteParticipant?.name || callTitle,
-                  )}
-                </div>
-                <p className="text-sm font-semibold text-white">
-                  {swapped
-                    ? 'Your camera is off'
-                    : remoteParticipant
-                      ? `${remoteParticipant.name || callTitle} · Audio active`
-                      : `Waiting for ${callTitle} to join…`}
-                </p>
-              </div>
-            )}
-
-            {/* Draggable / Swappable Self PiP Window */}
+      {/* Participants & Shared Screens Slide-Over Drawer */}
+      {showParticipantsDrawer && (
+        <div className="absolute right-3 top-14 z-30 w-80 max-w-[calc(100%-1.5rem)] rounded-2xl border border-white/15 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
+          <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-emerald-400" />
+              <span className="text-xs font-bold text-white">
+                In This Session ({participants.length})
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => setSwapped((v) => !v)}
-              title="Swap main and PiP view"
-              aria-label="Swap 1-on-1 video view"
-              className="group absolute bottom-4 right-4 z-10 h-28 w-40 overflow-hidden rounded-2xl border-2 border-white/40 bg-slate-900 shadow-2xl transition hover:scale-[1.03] hover:border-[#00A884] sm:h-36 sm:w-52"
+              onClick={() => setShowParticipantsDrawer(false)}
+              aria-label="Close participants drawer"
+              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
             >
-              {pipTrack && isTrackReference(pipTrack) ? (
-                <VideoTrack
-                  trackRef={pipTrack}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-800 text-[11px] font-medium text-slate-300">
-                  <span>{swapped ? remoteParticipant?.name || 'Peer' : 'You'}</span>
-                  <span className="text-[10px] text-slate-400">Camera off</span>
-                </div>
-              )}
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/70 px-2 py-1 text-[10px]">
-                <span>{swapped ? remoteParticipant?.name || 'Peer' : 'You'}</span>
-                <ArrowLeftRight className="h-3 w-3 text-[#00A884]" />
-              </div>
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {/* 1-on-1 Dock */}
-          <div className="mt-3 flex items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-              aria-label={isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
-                isMicrophoneEnabled
-                  ? 'bg-slate-800 text-white hover:bg-slate-700'
-                  : 'bg-rose-600 text-white hover:bg-rose-500'
-              }`}
-            >
-              {isMicrophoneEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}
-              aria-label={isCameraEnabled ? 'Turn off camera' : 'Turn on camera'}
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
-                isCameraEnabled
-                  ? 'bg-slate-800 text-white hover:bg-slate-700'
-                  : 'bg-rose-600 text-white hover:bg-rose-500'
-              }`}
-            >
-              {isCameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
-              aria-label={isScreenShareEnabled ? 'Stop screen share' : 'Share screen'}
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
-                isScreenShareEnabled
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-800 text-white hover:bg-slate-700'
-              }`}
-            >
-              <Monitor className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onLeaveDevice}
-              aria-label="Leave call"
-              className="flex h-11 items-center gap-2 rounded-2xl bg-rose-600 px-5 text-xs font-semibold text-white hover:bg-rose-500"
-            >
-              <PhoneOff className="h-4 w-4" />
-              <span>End</span>
-            </button>
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {participants.map((p) => {
+              const isLocal = p.identity === localParticipant.identity;
+              const pKey = p.sid || p.identity;
+              const name = p.name?.trim() || (isLocal ? 'You' : p.identity || 'Member');
+              const screenFeed = allFeeds.find(
+                (f) => f.participantSid === pKey && f.isScreenShare,
+              );
+              const camFeed = allFeeds.find(
+                (f) => f.participantSid === pKey && !f.isScreenShare,
+              );
+              return (
+                <div
+                  key={pKey}
+                  className={`flex items-center justify-between gap-2 rounded-xl border p-2 ${
+                    p.isSpeaking
+                      ? 'border-emerald-400/60 bg-emerald-500/10'
+                      : 'border-white/10 bg-white/5'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#008069] text-xs font-bold text-white">
+                      {getInitials(name)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {isLocal ? `${name} (You)` : name}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                        <span className={p.isMicrophoneEnabled ? 'text-emerald-300' : 'text-rose-400'}>
+                          {p.isMicrophoneEnabled ? 'Mic On' : 'Muted'}
+                        </span>
+                        <span>·</span>
+                        <span>{camFeed?.isCamEnabled ? 'Cam On' : 'Cam Off'}</span>
+                        {screenFeed && (
+                          <>
+                            <span>·</span>
+                            <span className="font-semibold text-emerald-300">Sharing</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {screenFeed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedFeedId(screenFeed.id);
+                          setForceGrid(false);
+                          setShowParticipantsDrawer(false);
+                        }}
+                        className="rounded-lg bg-emerald-500 px-2 py-1 text-[10px] font-bold text-slate-950 hover:bg-emerald-400"
+                      >
+                        Screen
+                      </button>
+                    )}
+                    {camFeed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedFeedId(camFeed.id);
+                          setForceGrid(false);
+                          setShowParticipantsDrawer(false);
+                        }}
+                        className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:bg-white/10"
+                      >
+                        Cam
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <VideoConference />
         </div>
       )}
+
+      {/* Stage Area: Unified Spotlight + Multi-Feed Filmstrip OR Responsive Grid */}
+      <div className="relative flex min-h-0 flex-1 flex-col bg-slate-950 p-3 sm:p-4">
+        {showGrid ? (
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+            {allFeeds.map((feed) => (
+              <button
+                key={feed.id}
+                type="button"
+                onClick={() => {
+                  setPinnedFeedId(feed.id);
+                  setForceGrid(false);
+                }}
+                className={`group relative flex min-h-44 items-center justify-center overflow-hidden rounded-2xl border bg-[#0F171E] text-left transition hover:border-emerald-400/70 ${
+                  feed.isScreenShare
+                    ? 'border-emerald-500/60'
+                    : feed.isSpeaking
+                      ? 'border-[#D4FF52]'
+                      : 'border-white/10'
+                }`}
+              >
+                {feed.trackRef ? (
+                  <VideoTrack
+                    trackRef={feed.trackRef}
+                    className={`h-full w-full ${feed.isScreenShare ? 'object-contain bg-black' : 'object-cover'}`}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#008069] text-xl font-bold text-white">
+                      {getInitials(feed.displayName)}
+                    </div>
+                    <span className="text-xs text-slate-300">Camera off</span>
+                  </div>
+                )}
+                {feed.isScreenShare && (
+                  <span className="absolute left-2.5 top-2.5 rounded-md bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                    SCREEN SHARE
+                  </span>
+                )}
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 truncate rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    {feed.isMicEnabled ? (
+                      <Mic className="h-3 w-3 text-emerald-400" />
+                    ) : (
+                      <MicOff className="h-3 w-3 text-rose-400" />
+                    )}
+                    <span className="truncate">{feed.label}</span>
+                  </span>
+                  <span className="rounded-lg bg-slate-950/75 px-2 py-1 text-[10px] font-medium text-emerald-300 opacity-0 transition group-hover:opacity-100">
+                    Spotlight
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-[#0B141A] via-[#111B21] to-[#0B141A]">
+              {spotlightFeed?.trackRef ? (
+                <VideoTrack
+                  trackRef={spotlightFeed.trackRef}
+                  className={`h-full w-full ${spotlightFeed.isScreenShare ? 'object-contain bg-black' : 'object-cover'}`}
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#008069] text-3xl font-bold text-white shadow-xl ring-4 ring-white/10 dark:bg-[#00A884]">
+                    {getInitials(
+                      spotlightFeed?.displayName || remoteParticipant?.name || callTitle,
+                    )}
+                  </div>
+                  <p className="text-sm font-semibold text-white">
+                    {spotlightFeed?.isLocal
+                      ? 'Your camera is off'
+                      : remoteParticipant
+                        ? `${spotlightFeed?.displayName || remoteParticipant.name} · Audio active`
+                        : `Waiting for ${callTitle} to join…`}
+                  </p>
+                </div>
+              )}
+
+              {spotlightFeed && (
+                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/75 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
+                    {spotlightFeed.isScreenShare ? (
+                      <Monitor className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : spotlightFeed.isMicEnabled ? (
+                      <Mic className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <MicOff className="h-3.5 w-3.5 text-rose-400" />
+                    )}
+                    <span>{spotlightFeed.label}</span>
+                  </span>
+                  {pinnedFeedId && (
+                    <button
+                      type="button"
+                      onClick={() => setPinnedFeedId(null)}
+                      className="rounded-full border border-white/20 bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-slate-900"
+                    >
+                      Auto
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Swappable Self PiP Window in simple 2-party 1-on-1 calls */}
+              {secondaryPipFeed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedFeedId(null);
+                    setSwapped((v) => !v);
+                  }}
+                  title="Swap main and PiP view"
+                  aria-label="Swap 1-on-1 video view"
+                  className="group absolute bottom-4 right-4 z-10 h-28 w-40 overflow-hidden rounded-2xl border-2 border-white/40 bg-slate-900 shadow-2xl transition hover:scale-[1.03] hover:border-[#00A884] sm:h-36 sm:w-52"
+                >
+                  {secondaryPipFeed.trackRef ? (
+                    <VideoTrack
+                      trackRef={secondaryPipFeed.trackRef}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-800 text-[11px] font-medium text-slate-300">
+                      <span>{secondaryPipFeed.displayName}</span>
+                      <span className="text-[10px] text-slate-400">Camera off</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/70 px-2 py-1 text-[10px]">
+                    <span className="truncate">{secondaryPipFeed.label}</span>
+                    <ArrowLeftRight className="h-3 w-3 shrink-0 text-[#00A884]" />
+                  </div>
+                </button>
+              )}
+            </div>
+
+            {/* Horizontal Multi-Feed Filmstrip whenever Screen Shares are active or >2 feeds */}
+            {(hasAnyScreenShare || allFeeds.length > 2) && (
+              <div className="flex h-28 shrink-0 gap-2.5 overflow-x-auto pb-1">
+                {allFeeds.map((feed) => {
+                  const selected = spotlightFeed?.id === feed.id;
+                  return (
+                    <button
+                      key={feed.id}
+                      type="button"
+                      onClick={() => setPinnedFeedId(feed.id)}
+                      className={`relative h-full shrink-0 overflow-hidden rounded-xl border bg-[#0F171E] transition ${
+                        feed.isScreenShare ? 'w-44' : 'w-36'
+                      } ${
+                        selected
+                          ? 'border-2 border-emerald-400 ring-2 ring-emerald-400/25'
+                          : feed.isSpeaking
+                            ? 'border-[#D4FF52]'
+                            : 'border-white/15 hover:border-white/40'
+                      }`}
+                    >
+                      {feed.trackRef ? (
+                        <VideoTrack
+                          trackRef={feed.trackRef}
+                          className={`h-full w-full ${feed.isScreenShare ? 'object-contain bg-black' : 'object-cover'}`}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#008069] text-xs font-bold text-white">
+                            {getInitials(feed.displayName)}
+                          </div>
+                        </div>
+                      )}
+                      {feed.isScreenShare && (
+                        <span className="absolute left-1.5 top-1.5 rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-slate-950">
+                          SCREEN
+                        </span>
+                      )}
+                      <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                        {feed.isMicEnabled ? (
+                          <Mic className="h-2.5 w-2.5 shrink-0 text-emerald-400" />
+                        ) : (
+                          <MicOff className="h-2.5 w-2.5 shrink-0 text-rose-400" />
+                        )}
+                        <span className="truncate">{feed.label}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Unified Bottom Control Dock */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+            aria-label={isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
+            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+              isMicrophoneEnabled
+                ? 'bg-slate-800 text-white hover:bg-slate-700'
+                : 'bg-rose-600 text-white hover:bg-rose-500'
+            }`}
+          >
+            {isMicrophoneEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}
+            aria-label={isCameraEnabled ? 'Turn off camera' : 'Turn on camera'}
+            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+              isCameraEnabled
+                ? 'bg-slate-800 text-white hover:bg-slate-700'
+                : 'bg-rose-600 text-white hover:bg-rose-500'
+            }`}
+          >
+            {isCameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
+            aria-label={isScreenShareEnabled ? 'Stop screen share' : 'Share screen'}
+            className={`flex h-11 items-center gap-2 rounded-2xl px-4 text-xs font-semibold transition ${
+              isScreenShareEnabled
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-800 text-white hover:bg-slate-700'
+            }`}
+          >
+            <Monitor className="h-4 w-4" />
+            <span className="hidden sm:inline">
+              {isScreenShareEnabled ? 'Stop screen share' : 'Share screen'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowParticipantsDrawer((v) => !v)}
+            aria-label="Toggle participants list"
+            className={`flex h-11 items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition ${
+              showParticipantsDrawer
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-800 text-white hover:bg-slate-700'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>{participants.length}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLeaveDevice}
+            aria-label="Leave call"
+            className="flex h-11 items-center gap-2 rounded-2xl bg-rose-600 px-5 text-xs font-semibold text-white hover:bg-rose-500"
+          >
+            <PhoneOff className="h-4 w-4" />
+            <span>Leave</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

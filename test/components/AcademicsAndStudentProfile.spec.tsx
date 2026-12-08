@@ -6,6 +6,7 @@ import { buildAcademicConnectorsConfig } from '../../src/features/academics/hook
 import { McpPluginsView } from '../../src/features/academics/ui/views/McpPluginsView';
 import { CalendarView } from '../../src/features/academics/ui/views/CalendarView';
 import { ExamsView } from '../../src/features/academics/ui/views/ExamsView';
+import { PracticalsView } from '../../src/features/academics/ui/views/PracticalsView';
 import { ProfileView } from '../../src/features/academics/ui/views/ProfileView';
 import { academicsService } from '../../src/features/academics/services/academics.service';
 
@@ -129,5 +130,13 @@ describe('Web Academics Parity & 10-Section Student Profile', () => {
     expect(
       screen.getByText(/ID card uploads, OCR outputs, and enrollment numbers are strictly private/i),
     ).toBeInTheDocument();
+  });
+
+  it('renders PracticalsView dueDateStr date picker input in Add Practical modal', () => {
+    mockWorkspace.isAdmin = true;
+    const { container } = render(<PracticalsView />);
+    fireEvent.click(screen.getByRole('button', { name: /Add Practical/i }));
+    const dateInput = container.querySelector('input[type="date"]');
+    expect(dateInput).toBeInTheDocument();
   });
 });

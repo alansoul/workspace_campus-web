@@ -145,18 +145,37 @@ export function useAcademicsWorkspace() {
     }
   }, [profileModule.selectedBranch, profileModule.selectedSemester, profileModule.selectedBatch, currentUniversityId]);
 
-  // Defer initial execution and poll every 15s + on tab focus so students update automatically
+  // Defer initial execution and poll every 60s + debounced focus (respects background tabs & 429 backoff)
   useEffect(() => {
+    let lastFetchedAt = 0;
+    let cooldownUntil = 0;
+
+    const safeRefresh = async (force = false) => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const now = Date.now();
+      if (now < cooldownUntil) return;
+      if (!force && now - lastFetchedAt < 25000) return;
+      lastFetchedAt = now;
+      try {
+        await refreshTimetable();
+      } catch (err: unknown) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 429 || status === 502 || status === 503) {
+          cooldownUntil = Date.now() + 60000;
+        }
+      }
+    };
+
     const timer = setTimeout(() => {
-      void refreshTimetable();
-    }, 50);
+      void safeRefresh(true);
+    }, 100);
 
     const pollInterval = setInterval(() => {
-      void refreshTimetable();
-    }, 15000);
+      void safeRefresh(false);
+    }, 60000);
 
     const handleFocus = () => {
-      void refreshTimetable();
+      void safeRefresh(false);
     };
 
     window.addEventListener('focus', handleFocus);

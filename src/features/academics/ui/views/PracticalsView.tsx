@@ -27,6 +27,7 @@ export function PracticalsView() {
   const [labName, setLabName] = useState('Lab 1');
   const [faculty, setFaculty] = useState('');
   const [dueInDaysText, setDueInDaysText] = useState('Due in 3 days');
+  const [dueDateStr, setDueDateStr] = useState('');
   const [tagInput, setTagInput] = useState('');
 
   const handleOpenAdd = () => {
@@ -36,6 +37,7 @@ export function PracticalsView() {
     setLabName('Lab 1');
     setFaculty('');
     setDueInDaysText('Due in 3 days');
+    setDueDateStr(new Date().toISOString().slice(0, 10));
     setTagInput('');
     setIsModalOpen(true);
   };
@@ -47,6 +49,7 @@ export function PracticalsView() {
     setLabName(prac.labName || prac.labRoom || prac.lab || 'Lab 1');
     setFaculty(prac.faculty || '');
     setDueInDaysText(prac.dueInDaysText || prac.recordDueDate || 'Due in 3 days');
+    setDueDateStr(prac.dueDateStr || '');
     setTagInput(prac.tags ? prac.tags.join(', ') : '');
     setIsModalOpen(true);
   };
@@ -75,7 +78,8 @@ export function PracticalsView() {
       subject: subject.trim(),
       labName,
       faculty: faculty.trim() || 'Course Instructor',
-      dueInDaysText: dueInDaysText.trim() || 'Due in 3 days',
+      dueInDaysText: dueInDaysText.trim() || (dueDateStr ? `Due ${dueDateStr}` : 'Due in 3 days'),
+      dueDateStr: dueDateStr.trim() || undefined,
       tags: tags.length > 0 ? tags : ['Lab Manual', 'Source Code'],
     };
 
@@ -127,6 +131,11 @@ export function PracticalsView() {
                   {prac.subject}
                 </span>
                 <div className="flex items-center gap-2">
+                  {prac.dueDateStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {prac.dueDateStr}
+                    </span>
+                  )}
                   <span>{prac.dueInDaysText || prac.recordDueDate || 'Due soon'}</span>
 
                   {isAdmin && (
@@ -197,19 +206,35 @@ export function PracticalsView() {
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               {prac.attachmentUrl || prac.manualUrl ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openOrDownloadAcademicFile(
-                      prac.attachmentUrl || prac.manualUrl,
-                      prac.attachmentName || `${prac.title}.pdf`,
-                    ).catch(() => toast.error('Unable to open lab manual.'))
-                  }
-                  className="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 font-semibold transition-colors cursor-pointer"
-                >
-                  <FileDown className="w-3.5 h-3.5" />
-                  {prac.attachmentName || 'Download PDF'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openOrDownloadAcademicFile(
+                        prac.attachmentUrl || prac.manualUrl,
+                        prac.attachmentName || `${prac.title}.pdf`,
+                        false,
+                      ).catch(() => toast.error('Unable to open lab manual.'))
+                    }
+                    className="text-xs text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openOrDownloadAcademicFile(
+                        prac.attachmentUrl || prac.manualUrl,
+                        prac.attachmentName || `${prac.title}.pdf`,
+                        true,
+                      ).catch(() => toast.error('Unable to download lab manual.'))
+                    }
+                    className="text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    Download
+                  </button>
+                </div>
               ) : (
                 <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
                   📄 Lab manual
@@ -297,7 +322,7 @@ export function PracticalsView() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Faculty / Instructor</label>
                   <input
@@ -305,6 +330,15 @@ export function PracticalsView() {
                     placeholder="e.g. Dr. Manoj"
                     value={faculty}
                     onChange={(e) => setFaculty(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-600"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={dueDateStr}
+                    onChange={(e) => setDueDateStr(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131C31] text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-indigo-600"
                   />
                 </div>
