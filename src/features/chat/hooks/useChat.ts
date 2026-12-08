@@ -688,43 +688,79 @@ export function useChat(activeUser?: {
           : prev.filter((m) => m.id !== messageId),
       );
 
-      socket.emit(
-        'delete_message',
-        {
-          messageId,
-          channelId: currentChannel.id,
-          mode,
-          userId: activeUser?.id,
-          userEmail: activeUser?.email,
-          userRole: activeUser?.role,
-        },
-        (response?: { error?: string }) => {
-          if (response?.error) {
-            window.alert(`Delete failed: ${response.error}`);
-          }
-        },
-      );
+      if (socket.connected) {
+        socket.emit(
+          'delete_message',
+          {
+            messageId,
+            channelId: currentChannel.id,
+            mode,
+            userId: activeUser?.id,
+            userEmail: activeUser?.email,
+            userRole: activeUser?.role,
+          },
+          (response?: { error?: string }) => {
+            if (response?.error) {
+              void circleApi.deleteMessageRest(messageId).catch(() => {
+                window.alert(`Delete failed: ${response.error}`);
+              });
+            }
+          },
+        );
+      } else {
+        void circleApi.deleteMessageRest(messageId).catch((err) => {
+          console.error('Delete REST fallback failed:', err);
+        });
+      }
     },
     [currentChannel, activeUser],
   );
 
   const editMessage = useCallback(
-    (messageId: string, content: string) => {
-      if (!currentChannel || !content.trim()) return;
+    async (messageId: string, content: string) => {
+      const trimmed = content.trim();
+      if (!currentChannel || !trimmed) return;
       const socket = socketRef.current || getSocket();
 
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === messageId ? { ...m, content: content.trim(), isEdited: true } : m,
+          m.id === messageId ? { ...m, content: trimmed, isEdited: true } : m,
         ),
       );
 
-      socket.emit('edit_message', {
-        messageId,
-        channelId: currentChannel.id,
-        content: content.trim(),
-        userId: activeUser?.id,
-      });
+      if (socket.connected) {
+        socket.emit(
+          'edit_message',
+          {
+            messageId,
+            channelId: currentChannel.id,
+            content: trimmed,
+            userId: activeUser?.id,
+          },
+          (response?: { error?: string }) => {
+            if (response?.error) {
+              void circleApi.editMessage(messageId, trimmed).catch(() => {
+                toast.error(`Edit failed: ${response.error}`);
+              });
+            }
+          },
+        );
+      } else {
+        try {
+          const updated = await circleApi.editMessage(messageId, trimmed);
+          if (updated?.id) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === messageId
+                  ? { ...m, content: updated.content || trimmed, isEdited: true }
+                  : m,
+              ),
+            );
+          }
+        } catch {
+          toast.error('Failed to save message edit. Check connection and try again.');
+        }
+      }
     },
     [currentChannel, activeUser?.id],
   );

@@ -46,6 +46,7 @@ import type {
   CircleVisibility,
   SavedMessageRecord,
 } from '../types/chat.types';
+import { axiosInstance } from '@/lib/api';
 import { circleApi } from '../services/circle.api';
 import { CommunityWorkbench } from './CommunityWorkbench';
 import {
@@ -53,7 +54,14 @@ import {
   CallsUpgradeSection,
   StatusUpdatesPanel,
 } from './CallsAndStatusPanels';
-import { resolveChatAssetUrl } from '../utils/messageFormat';
+import { resolveChatAssetUrl, toAxiosAssetPath } from '../utils/messageFormat';
+
+function formatBytesCompact(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 interface OnlineMember {
   userId: string;
@@ -218,7 +226,46 @@ export function CirclePanels({
   const [loadedSearchQuery, setLoadedSearchQuery] = useState<string | null>(null);
 
   const [events, setEvents] = useState<CampusEventItem[]>([]);
+  const [chatEvents, setChatEvents] = useState<
+    Array<import('../types/chat.types').ChatEventCardSummary & { channelId: string; channelName: string }>
+  >([]);
+  const [gmailEvents, setGmailEvents] = useState<
+    Array<{
+      id: string;
+      externalId: string;
+      title: string;
+      description: string;
+      venue?: string | null;
+      organizer?: string;
+      sourceUrl?: string | null;
+      startsAt: string;
+    }>
+  >([]);
   const [eventsLoaded, setEventsLoaded] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState<{ connected: boolean; email?: string | null }>({
+    connected: false,
+  });
+  const [syncingGmail, setSyncingGmail] = useState(false);
+
+  const [filesScope, setFilesScope] = useState<'all' | 'channel'>('all');
+  const [filesTypeFilter, setFilesTypeFilter] = useState<string>('ALL');
+  const [serverFiles, setServerFiles] = useState<
+    Array<{
+      id: string;
+      channelId: string;
+      channelName: string;
+      fileUrl: string;
+      fileName: string;
+      fileType: string;
+      fileSize?: number | null;
+      senderName: string;
+      createdAt: string;
+    }>
+  >([]);
+  const [loadedFilesKey, setLoadedFilesKey] = useState<string | null>(null);
+
+  const [quietStartEdit, setQuietStartEdit] = useState<string | null>(null);
+  const [quietEndEdit, setQuietEndEdit] = useState<string | null>(null);
 
   const [savedItems, setSavedItems] = useState<SavedMessageRecord[]>([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
@@ -265,22 +312,69 @@ export function CirclePanels({
   useEffect(() => {
     if (section !== 'events') return;
     let active = true;
-    circleApi
-      .listCampusEvents()
-      .then((list) => {
+    const loadEvents = async () => {
+      try {
+        const [unified, gmStatus] = await Promise.all([
+          typeof circleApi.listCircleEventsUnified === 'function'
+            ? circleApi.listCircleEventsUnified()
+            : circleApi.listCampusEvents().then((campusEvents) => ({
+                chatEvents: [],
+                campusEvents,
+                gmailEvents: [],
+              })),
+          typeof circleApi.getGmailStatus === 'function'
+            ? circleApi.getGmailStatus().catch(() => ({ connected: false }))
+            : Promise.resolve({ connected: false }),
+        ]);
         if (!active) return;
-        setEvents(list);
+        setEvents(unified.campusEvents);
+        setChatEvents(unified.chatEvents);
+        setGmailEvents(unified.gmailEvents);
+        setGmailStatus(gmStatus);
         setEventsLoaded(true);
-      })
-      .catch(() => {
+      } catch {
         if (!active) return;
         setEvents([]);
         setEventsLoaded(true);
-      });
+      }
+    };
+    void loadEvents();
     return () => {
       active = false;
     };
   }, [section]);
+
+  const filesKey = `${filesScope}:${filesScope === 'channel' ? (activeChannel?.id || '') : 'all'}:${filesTypeFilter}`;
+  const filesLoading =
+    section === 'files' &&
+    typeof circleApi.listCircleFiles === 'function' &&
+    loadedFilesKey !== filesKey;
+
+  useEffect(() => {
+    if (section !== 'files') return;
+    if (typeof circleApi.listCircleFiles !== 'function') return;
+    let active = true;
+    const keySnapshot = filesKey;
+    circleApi
+      .listCircleFiles({
+        ...(filesScope === 'channel' && activeChannel ? { channelId: activeChannel.id } : {}),
+        ...(filesTypeFilter !== 'ALL' ? { fileType: filesTypeFilter } : {}),
+        limit: 80,
+      })
+      .then((list) => {
+        if (!active) return;
+        setServerFiles(list);
+        setLoadedFilesKey(keySnapshot);
+      })
+      .catch(() => {
+        if (!active) return;
+        setServerFiles([]);
+        setLoadedFilesKey(keySnapshot);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section, filesKey, filesScope, filesTypeFilter, activeChannel]);
 
   useEffect(() => {
     if (section !== 'saved') return;
@@ -330,7 +424,80 @@ export function CirclePanels({
   const statusMeta = PRESENCE_META[currentStatus] ?? PRESENCE_META.ONLINE;
   const preferences = circleMe?.preferences;
 
-  const mediaMessages = activeMessages.filter((m) => Boolean(m.fileUrl) && !m.isDeleted);
+  const mediaMessages =
+    serverFiles.length > 0
+      ? serverFiles
+      : activeMessages
+          .filter((m) => Boolean(m.fileUrl) && !m.isDeleted)
+          .map((m) => ({
+            id: m.id,
+            channelId: m.channelId,
+            channelName: activeChannel?.isDirect
+              ? activeChannel.friend?.name || 'Direct Chat'
+              : `#${activeChannel?.name || 'channel'}`,
+            fileUrl: m.fileUrl!,
+            fileName: m.fileName || 'Shared Attachment',
+            fileType: m.fileType || 'FILE',
+            fileSize: m.fileSize ?? null,
+            senderName: m.senderName,
+            createdAt: m.createdAt,
+          }));
+
+  const handleOpenSharedFile = async (fileUrl: string, fileName: string) => {
+    const resolved = resolveChatAssetUrl(fileUrl);
+    const axiosPath = toAxiosAssetPath(fileUrl || resolved);
+    if (!axiosPath) {
+      window.open(resolved, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      const res = await axiosInstance.get<Blob>(axiosPath, { responseType: 'blob' });
+      const blobUrl = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.target = '_blank';
+      a.download = fileName || 'attachment';
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch {
+      toast.error('This file is no longer available on the server. Re-upload it in chat.');
+    }
+  };
+
+  const handleSyncGmailEvents = async () => {
+    if (!gmailStatus.connected) {
+      try {
+        const res = await circleApi.getGmailConnectUrl('chat');
+        if (res?.url) {
+          window.location.assign(res.url);
+          return;
+        }
+      } catch {
+        toast.error('Unable to start Gmail OAuth connect flow.');
+        return;
+      }
+    }
+    setSyncingGmail(true);
+    try {
+      const res = await circleApi.runGmailSync();
+      if (!res?.success && res?.error === 'AUTH_REQUIRED') {
+        const oauth = await circleApi.getGmailConnectUrl('chat');
+        if (oauth?.url) window.location.assign(oauth.url);
+        return;
+      }
+      const unified = await circleApi.listCircleEventsUnified();
+      setEvents(unified.campusEvents);
+      setChatEvents(unified.chatEvents);
+      setGmailEvents(unified.gmailEvents);
+      toast.success(
+        `Synced Gmail: ${res?.syncedEventsCount ?? unified.gmailEvents.length} event(s) found.`,
+      );
+    } catch {
+      toast.error('Failed to sync Gmail events.');
+    } finally {
+      setSyncingGmail(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -793,46 +960,179 @@ export function CirclePanels({
         {/* EVENTS */}
         {section === 'events' && (
           <div className="space-y-5">
-            <div>
-              <h1 className="text-xl font-bold">Campus Events</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Upcoming campus meetups, club sessions, and community schedules.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold">Campus &amp; Gmail Events</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Chat schedules, university events, and real Gmail synced invitations.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {gmailStatus.connected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <Mail className="h-3.5 w-3.5" />
+                    <span>{gmailStatus.email || 'Gmail Connected'}</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={syncingGmail}
+                  onClick={() => void handleSyncGmailEvents()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {syncingGmail ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {gmailStatus.connected ? 'Sync Gmail Events' : 'Connect Real Gmail'}
+                  </span>
+                </button>
+              </div>
             </div>
             {eventsLoading ? (
               <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Loading campus events…</span>
+                <span>Loading events…</span>
               </div>
-            ) : events.length === 0 ? (
+            ) : events.length === 0 && chatEvents.length === 0 && gmailEvents.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
                 <Calendar className="mx-auto h-8 w-8 text-slate-400" />
-                <h2 className="mt-3 text-sm font-semibold">No upcoming campus events right now</h2>
+                <h2 className="mt-3 text-sm font-semibold">No upcoming events right now</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  University-linked events and scheduled Circle community sessions appear here.
+                  Connect Gmail to sync invitations or create an Event card in any chat.
                 </p>
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {events.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                  >
-                    <div className="font-semibold">{ev.title}</div>
-                    {ev.description && (
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                        {ev.description}
-                      </p>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-                      {ev.location && <span>Location: {ev.location}</span>}
-                      {ev.eventDate && (
-                        <span>Date: {new Date(ev.eventDate).toLocaleDateString()}</span>
-                      )}
+              <div className="space-y-6">
+                {gmailEvents.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+                      Synced from Gmail ({gmailEvents.length})
+                    </h2>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {gmailEvents.map((ev) => {
+                        const startIso = new Date(ev.startsAt)
+                          .toISOString()
+                          .replace(/[-:]/g, '')
+                          .replace(/\.\d{3}/, '');
+                        const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+                          ev.title,
+                        )}&details=${encodeURIComponent(ev.description || '')}${
+                          ev.venue ? `&location=${encodeURIComponent(ev.venue)}` : ''
+                        }&dates=${startIso}/${startIso}`;
+                        return (
+                          <div
+                            key={ev.id}
+                            className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="font-semibold text-sm">{ev.title}</div>
+                              <span className="shrink-0 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                Gmail
+                              </span>
+                            </div>
+                            {ev.description && (
+                              <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
+                                {ev.description}
+                              </p>
+                            )}
+                            <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-slate-500">
+                              {ev.organizer && <span>From: {ev.organizer}</span>}
+                              {ev.venue && <span>· {ev.venue}</span>}
+                              <span>· {new Date(ev.startsAt).toLocaleDateString()}</span>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {ev.sourceUrl && (
+                                <a
+                                  href={ev.sourceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+                                >
+                                  Open in Gmail
+                                </a>
+                              )}
+                              <a
+                                href={gcalUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Add to Google Calendar
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                ))}
+                )}
+
+                {chatEvents.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Circle Chat Events ({chatEvents.length})
+                    </h2>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {chatEvents.map((ce) => (
+                        <div
+                          key={ce.id}
+                          className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-sm">{ce.title}</span>
+                            <button
+                              type="button"
+                              onClick={() => onOpenChannelId(ce.channelId)}
+                              className="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                            >
+                              {ce.channelName}
+                            </button>
+                          </div>
+                          {ce.description && (
+                            <p className="mt-1 text-xs text-slate-500">{ce.description}</p>
+                          )}
+                          <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                            {ce.location && <span>📍 {ce.location}</span>}
+                            <span>🕒 {new Date(ce.startsAt).toLocaleString()}</span>
+                            <span>✓ {ce.goingCount ?? 0} Going</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {events.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Campus Events ({events.length})
+                    </h2>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {events.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
+                        >
+                          <div className="font-semibold">{ev.title}</div>
+                          {ev.description && (
+                            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                              {ev.description}
+                            </p>
+                          )}
+                          <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
+                            {ev.location && <span>Location: {ev.location}</span>}
+                            {ev.eventDate && (
+                              <span>Date: {new Date(ev.eventDate).toLocaleDateString()}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -940,25 +1240,74 @@ export function CirclePanels({
         {/* FILES */}
         {section === 'files' && (
           <div className="space-y-5">
-            <div>
-              <h1 className="text-xl font-bold">Shared Files &amp; Media</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Attachments shared inside{' '}
-                <span className="font-medium text-slate-800 dark:text-slate-200">
-                  {activeChannel
-                    ? activeChannel.isDirect
-                      ? activeChannel.friend?.name || 'Direct Chat'
-                      : `#${activeChannel.name}`
-                    : 'your current conversation'}
-                </span>
-                .
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold">Shared Files &amp; Media</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Persistent attachments across{' '}
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                    {filesScope === 'channel' && activeChannel
+                      ? activeChannel.isDirect
+                        ? activeChannel.friend?.name || 'Direct Chat'
+                        : `#${activeChannel.name}`
+                      : 'all your accessible conversations'}
+                  </span>
+                  .
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFilesScope('all')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                    filesScope === 'all'
+                      ? 'bg-emerald-600 text-white'
+                      : 'border border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  All Chats
+                </button>
+                {activeChannel && (
+                  <button
+                    type="button"
+                    onClick={() => setFilesScope('channel')}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      filesScope === 'channel'
+                        ? 'bg-emerald-600 text-white'
+                        : 'border border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    This Chat
+                  </button>
+                )}
+              </div>
             </div>
-            {mediaMessages.length === 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {['ALL', 'IMAGE', 'PDF', 'DOCUMENT', 'VIDEO', 'AUDIO'].map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setFilesTypeFilter(t)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                    filesTypeFilter === t
+                      ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {t === 'ALL' ? 'All Files' : t}
+                </button>
+              ))}
+            </div>
+            {filesLoading ? (
+              <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading files…</span>
+              </div>
+            ) : mediaMessages.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
                 <FolderOpen className="mx-auto h-8 w-8 text-slate-400" />
                 <p className="mt-2 text-sm text-slate-500">
-                  No files have been shared in the active conversation yet.
+                  No shared files matched this filter yet.
                 </p>
               </div>
             ) : (
@@ -972,19 +1321,22 @@ export function CirclePanels({
                           {fileMsg.fileName || 'Shared Attachment'}
                         </div>
                         <div className="text-xs text-slate-500">
-                          {fileMsg.fileType || 'FILE'} · Shared by {fileMsg.senderName}
+                          {fileMsg.fileType || 'FILE'}
+                          {fileMsg.fileSize ? ` · ${formatBytesCompact(fileMsg.fileSize)}` : ''} ·{' '}
+                          {fileMsg.channelName} · Shared by {fileMsg.senderName}
                         </div>
                       </div>
                     </div>
                     {fileMsg.fileUrl && (
-                      <a
-                        href={resolveChatAssetUrl(fileMsg.fileUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleOpenSharedFile(fileMsg.fileUrl, fileMsg.fileName)
+                        }
+                        className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
                       >
                         Open
-                      </a>
+                      </button>
                     )}
                   </div>
                 ))}
@@ -1021,7 +1373,7 @@ export function CirclePanels({
                       !preferences?.privateNotificationPreview,
                     )
                   }
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     preferences?.privateNotificationPreview
                       ? 'bg-emerald-600 text-white'
                       : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -1029,6 +1381,80 @@ export function CirclePanels({
                 >
                   {preferences?.privateNotificationPreview ? 'Protected On' : 'Standard Preview'}
                 </button>
+              </div>
+              <div className="border-t border-slate-100 pt-4 space-y-3 dark:border-slate-800">
+                <div>
+                  <div className="text-sm font-semibold">Quiet Hours Schedule</div>
+                  <div className="text-xs text-slate-500">
+                    Mute incoming push alerts between these hours (24h format, e.g. 22:00 to 07:00).
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Start
+                    </label>
+                    <input
+                      type="time"
+                      value={quietStartEdit ?? preferences?.quietHoursStart ?? '22:00'}
+                      onChange={(e) => setQuietStartEdit(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      End
+                    </label>
+                    <input
+                      type="time"
+                      value={quietEndEdit ?? preferences?.quietHoursEnd ?? '07:00'}
+                      onChange={(e) => setQuietEndEdit(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingPrefs}
+                    onClick={async () => {
+                      setSavingPrefs(true);
+                      try {
+                        await onUpdatePreferences({
+                          quietHoursStart: quietStartEdit ?? preferences?.quietHoursStart ?? '22:00',
+                          quietHoursEnd: quietEndEdit ?? preferences?.quietHoursEnd ?? '07:00',
+                        });
+                        toast.success('Quiet hours saved.');
+                      } finally {
+                        setSavingPrefs(false);
+                      }
+                    }}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                  >
+                    Save Quiet Hours
+                  </button>
+                  {(preferences?.quietHoursStart || preferences?.quietHoursEnd) && (
+                    <button
+                      type="button"
+                      disabled={savingPrefs}
+                      onClick={async () => {
+                        setSavingPrefs(true);
+                        try {
+                          await onUpdatePreferences({
+                            quietHoursStart: null,
+                            quietHoursEnd: null,
+                          });
+                          setQuietStartEdit(null);
+                          setQuietEndEdit(null);
+                          toast.success('Quiet hours cleared.');
+                        } finally {
+                          setSavingPrefs(false);
+                        }
+                      }}
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 cursor-pointer"
+                    >
+                      Disable
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800">
                 Realtime Socket Status: {isConnected ? 'Connected & Receiving' : 'Reconnecting'}

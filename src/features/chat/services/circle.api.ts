@@ -892,6 +892,20 @@ export const circleApi = {
     return data;
   },
 
+  async updateStatus(
+    statusId: string,
+    payload: {
+      textContent?: string;
+      bgColor?: string;
+      privacy?: 'EVERYONE' | 'CONTACTS' | 'ONLY_ME';
+    },
+  ): Promise<import('../types/chat.types').CircleStatusItem> {
+    const { data } = await axiosInstance.patch<
+      import('../types/chat.types').CircleStatusItem
+    >(`/circle/status/${encodeURIComponent(statusId)}`, payload);
+    return data;
+  },
+
   async markStatusViewed(statusId: string): Promise<{ viewed: boolean }> {
     const { data } = await axiosInstance.post<{ viewed: boolean }>(
       `/circle/status/${encodeURIComponent(statusId)}/view`,
@@ -1090,6 +1104,252 @@ export const circleApi = {
       location: Record<string, unknown>;
       deliveries: Array<{ channelId: string; message: ChatMessage }>;
     }>('/circle/locations/send', payload);
+    return data;
+  },
+
+  async detectMyLocation(): Promise<import('../types/chat.types').LocationSuggestionItem | null> {
+    try {
+      const { data } = await axiosInstance.get<{
+        detected: boolean;
+        location?: import('../types/chat.types').LocationSuggestionItem | null;
+      }>('/circle/locations/me');
+      return data?.detected && data.location ? data.location : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async editMessage(messageId: string, content: string): Promise<ChatMessage> {
+    const { data } = await axiosInstance.patch<ChatMessage>(
+      `/circle/messages/${encodeURIComponent(messageId)}`,
+      { content },
+    );
+    return data;
+  },
+
+  async deleteMessageRest(messageId: string): Promise<{ success: boolean; messageId?: string }> {
+    const { data } = await axiosInstance.delete<{ success: boolean; messageId?: string }>(
+      `/circle/messages/${encodeURIComponent(messageId)}`,
+    );
+    return data;
+  },
+
+  async listCircleFiles(params?: {
+    channelId?: string;
+    fileType?: string;
+    limit?: number;
+  }): Promise<
+    Array<{
+      id: string;
+      messageId: string;
+      channelId: string;
+      channelName: string;
+      fileUrl: string;
+      fileName: string;
+      fileType: string;
+      fileSize?: number | null;
+      senderId: string;
+      senderName: string;
+      createdAt: string;
+    }>
+  > {
+    const { data } = await axiosInstance.get<{ files?: Array<Record<string, unknown>> }>(
+      '/circle/files',
+      { params },
+    );
+    return (Array.isArray(data?.files) ? data.files : []) as Array<{
+      id: string;
+      messageId: string;
+      channelId: string;
+      channelName: string;
+      fileUrl: string;
+      fileName: string;
+      fileType: string;
+      fileSize?: number | null;
+      senderId: string;
+      senderName: string;
+      createdAt: string;
+    }>;
+  },
+
+  async listCircleEventsUnified(): Promise<{
+    chatEvents: Array<import('../types/chat.types').ChatEventCardSummary & { channelId: string; channelName: string }>;
+    campusEvents: CampusEventItem[];
+    gmailEvents: Array<{
+      id: string;
+      externalId: string;
+      source: string;
+      title: string;
+      description: string;
+      venue?: string | null;
+      organizer?: string;
+      sourceUrl?: string | null;
+      startsAt: string;
+      endsAt?: string | null;
+      isUnread: boolean;
+      syncedAt: string;
+    }>;
+  }> {
+    const { data } = await axiosInstance.get<{
+      chatEvents?: Array<import('../types/chat.types').ChatEventCardSummary & { channelId: string; channelName: string }>;
+      campusEvents?: CampusEventItem[];
+      gmailEvents?: Array<{
+        id: string;
+        externalId: string;
+        source: string;
+        title: string;
+        description: string;
+        venue?: string | null;
+        organizer?: string;
+        sourceUrl?: string | null;
+        startsAt: string;
+        endsAt?: string | null;
+        isUnread: boolean;
+        syncedAt: string;
+      }>;
+    }>('/circle/events');
+    return {
+      chatEvents: Array.isArray(data?.chatEvents) ? data.chatEvents : [],
+      campusEvents: Array.isArray(data?.campusEvents) ? data.campusEvents : [],
+      gmailEvents: Array.isArray(data?.gmailEvents) ? data.gmailEvents : [],
+    };
+  },
+
+  async listMcpConnectors(): Promise<{
+    connectors: Array<{
+      id: string;
+      name: string;
+      connected: boolean;
+      accountLabel?: string | null;
+      oauthConfigured?: boolean;
+      supportsTokenAuth?: boolean;
+      profileUrl?: string | null;
+      syncedEventsCount?: number;
+      tools?: string[];
+    }>;
+  }> {
+    const { data } = await axiosInstance.get<{
+      connectors?: Array<{
+        id: string;
+        name: string;
+        connected: boolean;
+        accountLabel?: string | null;
+        oauthConfigured?: boolean;
+        supportsTokenAuth?: boolean;
+        profileUrl?: string | null;
+        syncedEventsCount?: number;
+        tools?: string[];
+      }>;
+    }>('/mcp/connectors');
+    return { connectors: Array.isArray(data?.connectors) ? data.connectors : [] };
+  },
+
+  async getGithubConnectUrl(returnTo = 'academics'): Promise<{
+    configured: boolean;
+    supportsTokenFallback: boolean;
+    url?: string | null;
+    message?: string;
+  }> {
+    const { data } = await axiosInstance.get<{
+      configured: boolean;
+      supportsTokenFallback: boolean;
+      url?: string | null;
+      message?: string;
+    }>('/mcp/github/connect-url', { params: { returnTo } });
+    return data;
+  },
+
+  async connectGithubToken(token: string): Promise<{
+    connected: boolean;
+    account?: { login: string; name?: string; htmlUrl?: string; publicRepos?: number };
+  }> {
+    const { data } = await axiosInstance.post<{
+      connected: boolean;
+      account?: { login: string; name?: string; htmlUrl?: string; publicRepos?: number };
+    }>('/mcp/github/token', { token });
+    return data;
+  },
+
+  async disconnectGithub(): Promise<{ disconnected: boolean }> {
+    const { data } = await axiosInstance.delete<{ disconnected: boolean }>('/mcp/github');
+    return data;
+  },
+
+  async listGithubRepos(limit = 12): Promise<{
+    connected: boolean;
+    accountHandle?: string | null;
+    repos: Array<{
+      id: number;
+      name: string;
+      fullName: string;
+      isPrivate: boolean;
+      url: string;
+      description: string;
+      language?: string | null;
+      stars: number;
+      openIssues: number;
+      updatedAt?: string | null;
+    }>;
+  }> {
+    const { data } = await axiosInstance.get<{
+      connected: boolean;
+      accountHandle?: string | null;
+      repos?: Array<{
+        id: number;
+        name: string;
+        fullName: string;
+        isPrivate: boolean;
+        url: string;
+        description: string;
+        language?: string | null;
+        stars: number;
+        openIssues: number;
+        updatedAt?: string | null;
+      }>;
+    }>('/mcp/github/repos', { params: { limit } });
+    return {
+      connected: Boolean(data?.connected),
+      accountHandle: data?.accountHandle ?? null,
+      repos: Array.isArray(data?.repos) ? data.repos : [],
+    };
+  },
+
+  async getGmailStatus(): Promise<{ connected: boolean; email?: string | null }> {
+    const { data } = await axiosInstance.get<{ connected: boolean; email?: string | null }>(
+      '/universities/auth/google-gmail/status',
+    );
+    return data;
+  },
+
+  async getGmailConnectUrl(returnTo = 'chat'): Promise<{ url: string }> {
+    const { data } = await axiosInstance.get<{ url: string }>(
+      '/universities/auth/google-gmail/connect-url',
+      { params: { returnTo } },
+    );
+    return data;
+  },
+
+  async disconnectGmail(): Promise<{ disconnected: boolean }> {
+    const { data } = await axiosInstance.delete<{ disconnected: boolean }>(
+      '/universities/auth/google-gmail',
+    );
+    return data;
+  },
+
+  async runGmailSync(): Promise<{
+    success: boolean;
+    error?: string;
+    message?: string;
+    scannedCount?: number;
+    syncedEventsCount?: number;
+  }> {
+    const { data } = await axiosInstance.post<{
+      success: boolean;
+      error?: string;
+      message?: string;
+      scannedCount?: number;
+      syncedEventsCount?: number;
+    }>('/universities/email-sync/run', {});
     return data;
   },
 };
