@@ -520,4 +520,292 @@ export const academicsService = {
       return null;
     }
   },
+
+  // 12. Google Drive Academic Sync (Institutional Domain Validated)
+  async getDriveStatus(): Promise<{
+    connected: boolean;
+    email?: string | null;
+    expectedDomains?: string[];
+  }> {
+    try {
+      return await apiFetch('/universities/auth/google-drive/status', { method: 'GET' });
+    } catch {
+      return { connected: false, email: null, expectedDomains: [] };
+    }
+  },
+
+  async getDriveConnectUrl(): Promise<string | null> {
+    try {
+      const res = await apiFetch<{ url?: string }>(
+        '/universities/auth/google-drive/connect-url?returnTo=academics',
+        { method: 'GET' },
+      );
+      return res?.url || null;
+    } catch {
+      return null;
+    }
+  },
+
+  async disconnectDrive(): Promise<boolean> {
+    try {
+      await apiFetch('/universities/auth/google-drive', { method: 'DELETE' });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async runDriveSync(branch = 'CSE', semester = 1): Promise<{
+    success: boolean;
+    scannedCount?: number;
+    syncedCount?: number;
+    notes?: Array<Record<string, unknown>>;
+    message?: string;
+  }> {
+    try {
+      return await apiFetch('/universities/drive-sync/run', {
+        method: 'POST',
+        body: JSON.stringify({ branch, semester }),
+      });
+    } catch (err: unknown) {
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : 'Google Drive sync failed.',
+      };
+    }
+  },
+
+  // 13. Live Subject Catalog CRUD
+  async getSubjects(branch = 'CSE', semester = 1): Promise<Array<Record<string, unknown>>> {
+    try {
+      const res = await apiFetch<Array<Record<string, unknown>>>(
+        `/universities/subjects?branch=${encodeURIComponent(branch)}&semester=${encodeURIComponent(String(semester))}`,
+        { method: 'GET' },
+      );
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async createSubject(payload: {
+    code: string;
+    name: string;
+    branch?: string;
+    semester?: number;
+    credits?: number;
+    faculty?: string;
+    room?: string;
+    weeklyHours?: number;
+    syllabusTotal?: number;
+    syllabusDone?: number;
+  }) {
+    return apiFetch<Record<string, unknown>>('/universities/subjects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateSubject(
+    id: string,
+    payload: {
+      name?: string;
+      credits?: number;
+      faculty?: string;
+      room?: string;
+      weeklyHours?: number;
+      syllabusTotal?: number;
+      syllabusDone?: number;
+    },
+  ) {
+    return apiFetch<Record<string, unknown>>(
+      `/universities/subjects/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async deleteSubject(id: string): Promise<void> {
+    await apiFetch(`/universities/subjects/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // 14. WhatsApp Selective Group Chat Parser & Ingestion
+  async parseAndSyncWhatsApp(payload: {
+    rawText: string;
+    selectedGroups?: string[];
+    previewOnly?: boolean;
+  }): Promise<{
+    previewOnly?: boolean;
+    success?: boolean;
+    groups?: Array<{
+      name: string;
+      messageCount: number;
+      participants: string[];
+      sampleMessages: string[];
+      hasAcademicContent: boolean;
+    }>;
+    personalChatsExcluded?: number;
+    groupsProcessed?: string[];
+    noticesCreated?: number;
+    eventsCreated?: number;
+    examsCreated?: number;
+    assignmentsCreated?: number;
+  }> {
+    return apiFetch('/universities/whatsapp/parse-and-sync', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // 15. Delete helpers for Exams, Practicals, Assignments
+  async deleteExam(id: string): Promise<void> {
+    await apiFetch(`/universities/exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async deletePractical(id: string): Promise<void> {
+    await apiFetch(`/universities/practicals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async deleteAssignment(id: string): Promise<void> {
+    await apiFetch(`/universities/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async createAssignment(payload: {
+    title: string;
+    subject: string;
+    dueDate: string;
+    priority?: string;
+    description?: string;
+    faculty?: string;
+    status?: string;
+    attachmentUrl?: string;
+  }): Promise<{ id: string } | null> {
+    try {
+      return await apiFetch<{ id: string }>('/universities/assignments', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  // 16. Enhanced Lost & Found with Photos, Filters & Reporter Details
+  async getLostFound(filters?: {
+    status?: string;
+    category?: string;
+    search?: string;
+  }): Promise<Array<Record<string, unknown>>> {
+    try {
+      const params = new URLSearchParams();
+      if (filters?.status) params.set('status', filters.status);
+      if (filters?.category) params.set('category', filters.category);
+      if (filters?.search) params.set('search', filters.search);
+      const q = params.toString();
+      const res = await apiFetch<Array<Record<string, unknown>>>(
+        `/universities/lost-found${q ? `?${q}` : ''}`,
+        { method: 'GET' },
+      );
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async createLostFound(payload: {
+    title: string;
+    location: string;
+    status?: 'Found' | 'Lost' | 'Claimed';
+    category?: string;
+    description?: string;
+    photoUrl?: string;
+    reporterName?: string;
+    reporterContact?: string;
+    reporterDetails?: string;
+  }) {
+    return apiFetch<Record<string, unknown>>('/universities/lost-found', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateLostFoundStatus(
+    id: string,
+    status: 'Found' | 'Lost' | 'Claimed',
+    claimedByName?: string,
+  ) {
+    return apiFetch<Record<string, unknown>>(
+      `/universities/lost-found/${encodeURIComponent(id)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, claimedByName }),
+      },
+    );
+  },
+
+  // 17. Binary Asset Upload & 10-Section Student Identity Profile
+  async uploadAsset(payload: {
+    kind:
+      | 'lost_found_photo'
+      | 'student_id_front'
+      | 'student_id_back'
+      | 'student_resume'
+      | 'student_avatar'
+      | 'student_banner'
+      | 'portfolio_screenshot'
+      | 'academic_pdf';
+    fileName: string;
+    mimeType: string;
+    base64Data: string;
+  }): Promise<{
+    fileUrl: string;
+    fileName: string;
+    storedName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    return apiFetch('/universities/assets/upload', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getMyStudentProfile() {
+    return apiFetch<Record<string, unknown>>('/universities/student-profile/me', {
+      method: 'GET',
+    });
+  },
+
+  async updateMyStudentProfile(payload: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>('/universities/student-profile/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async submitStudentVerification(payload: {
+    idCardFrontUrl?: string;
+    idCardBackUrl?: string;
+    enrollmentNumber?: string;
+    fullName?: string;
+  }) {
+    return apiFetch<Record<string, unknown>>(
+      '/universities/student-profile/verification/submit',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async getPublicStudentProfile(userId: string) {
+    return apiFetch<Record<string, unknown>>(
+      `/universities/student-profile/public/${encodeURIComponent(userId)}`,
+      { method: 'GET' },
+    );
+  },
 };

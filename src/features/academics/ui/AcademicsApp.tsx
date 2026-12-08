@@ -47,10 +47,8 @@ export function AcademicsApp() {
     searchQuery,
     setSearchQuery,
 
-    // Profile & Handlers
+    // Profile & Metadata
     profile,
-    updateProfile,
-    handleAvatarUpload,
 
     todayFormatted,
     greeting,
@@ -108,14 +106,11 @@ export function AcademicsApp() {
     deleteTask,
     toggleTaskCompletion,
 
-    // MCP Connectors & AI Drawer
-    connectors,
-    toggleConnector,
+    // AI Drawer & Inbox Sync
     isAiDrawerOpen,
     setIsAiDrawerOpen,
     activeAiPrompt,
     setActiveAiPrompt,
-    openAiDrawerWithPrompt,
     handleFullInboxSync,
   } = useAcademicsWorkspace();
 
@@ -567,14 +562,7 @@ export function AcademicsApp() {
             />
           )}
 
-          {activeTab === 'calendar' && (
-            <CalendarView
-              events={events}
-              assignments={assignments}
-              exams={exams}
-              timetable={timetable}
-            />
-          )}
+          {activeTab === 'calendar' && <CalendarView />}
 
           {/* TAB 2: Events */}
           {activeTab === 'events' && (
@@ -671,24 +659,10 @@ export function AcademicsApp() {
           )}
 
           {/* TAB 7: Student Profile */}
-          {activeTab === 'profile' && (
-            <ProfileView
-              profile={profile}
-              onUpdateProfile={updateProfile}
-              onUploadAvatar={handleAvatarUpload}
-            />
-          )}
+          {activeTab === 'profile' && <ProfileView />}
 
           {/* TAB 8: Subjects */}
-          {activeTab === 'subjects' && (
-            <SubjectsView
-              subjects={subjects}
-              selectedBranch={selectedBranch}
-              selectedSemester={selectedSemester}
-              roomNo={roomNo}
-              searchQuery={searchQuery}
-            />
-          )}
+          {activeTab === 'subjects' && <SubjectsView />}
 
           {/* TAB 9: Assignments */}
           {activeTab === 'assignments' && <AssignmentsView />}
@@ -713,13 +687,7 @@ export function AcademicsApp() {
           {activeTab === 'resources' && <ResourcesView />}
 
           {/* TAB 14: MCP & Plugins */}
-          {activeTab === 'plugins' && (
-            <McpPluginsView
-              connectors={connectors}
-              onToggleConnector={toggleConnector}
-              onOpenAiDrawerWithPrompt={openAiDrawerWithPrompt}
-            />
-          )}
+          {activeTab === 'plugins' && <McpPluginsView />}
         </main>
       </div>
 

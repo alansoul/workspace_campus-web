@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import { FileDown, MessageSquare } from 'lucide-react';
+import { toast } from 'sonner';
 import type { CampusEvent, EventCategory, EventAttendee } from '../../types/academics.types';
+import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
+import { WhatsAppGroupSyncModal } from '../modals/WhatsAppGroupSyncModal';
 
 interface EventsViewProps {
   events: CampusEvent[];
@@ -17,6 +21,7 @@ export function EventsView({
   onToggleInterest,
 }: EventsViewProps) {
   const [selectedRosterEvent, setSelectedRosterEvent] = useState<CampusEvent | null>(null);
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
 
   const categories: EventCategory[] = [
@@ -39,9 +44,10 @@ export function EventsView({
 
   return (
     <div className="space-y-6">
-      {/* Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {categories.map((cat) => (
+      {/* Category Pills + WhatsApp Selective Group Import */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {categories.map((cat) => (
           <button
             key={cat}
             type="button"
@@ -55,6 +61,16 @@ export function EventsView({
             {cat}
           </button>
         ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsWaModalOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          Import WhatsApp Groups
+        </button>
       </div>
 
       {/* Events Grid */}
@@ -90,9 +106,24 @@ export function EventsView({
                   )}
 
                   <h3 className="font-bold text-slate-900 dark:text-white text-lg mb-1">{evt.title}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-4">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-3">
                     {evt.description}
                   </p>
+                  {evt.attachmentUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openOrDownloadAcademicFile(
+                          evt.attachmentUrl,
+                          evt.attachmentName || `${evt.title}.pdf`,
+                        ).catch(() => toast.error('Unable to open event brochure.'))
+                      }
+                      className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 px-3 py-1 rounded-xl cursor-pointer"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      {evt.attachmentName || 'Event Brochure PDF'}
+                    </button>
+                  )}
 
                   <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 mb-4">
                     <div className="flex items-center gap-1.5">
@@ -198,6 +229,10 @@ export function EventsView({
           </div>
         </div>
       )}
+      <WhatsAppGroupSyncModal
+        isOpen={isWaModalOpen}
+        onClose={() => setIsWaModalOpen(false)}
+      />
     </div>
   );
 }

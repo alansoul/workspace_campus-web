@@ -2,8 +2,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { FileDown, MessageSquare } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAcademicsWorkspace } from '../../hooks/useAcademicsWorkspace';
 import type { CampusNotice } from '../../types/academics.types';
+import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
+import { WhatsAppGroupSyncModal } from '../modals/WhatsAppGroupSyncModal';
 
 interface NoticesViewProps {
   notices?: CampusNotice[];
@@ -32,6 +36,7 @@ export function NoticesView({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'MANUAL' | 'WHATSAPP'>('WHATSAPP');
+  const [isWaGroupModalOpen, setIsWaGroupModalOpen] = useState(false);
 
   // Email / Notice Reader Modal State (Option 1)
   const [selectedNotice, setSelectedNotice] = useState<CampusNotice | null>(null);
@@ -106,13 +111,24 @@ export function NoticesView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm rounded-2xl shadow-sm shadow-indigo-500/20 transition-all cursor-pointer shrink-0"
-        >
-          <span className="text-base font-bold leading-none">+</span> Post Notice / WhatsApp
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsWaGroupModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-2xl shadow-xs transition-all cursor-pointer"
+          >
+            <MessageSquare className="w-4 h-4" />
+            WhatsApp Groups
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm rounded-2xl shadow-sm shadow-indigo-500/20 transition-all cursor-pointer"
+          >
+            <span className="text-base font-bold leading-none">+</span> Post Notice / WhatsApp
+          </button>
+        </div>
       </div>
 
       {/* Notices List */}
@@ -250,7 +266,45 @@ export function NoticesView({
                   </div>
                 </div>
 
-                {/* Attachments Section */}
+                {/* Direct Downloaded Attachments (PostgreSQL StoredChatFile / External PDF) */}
+                {(Array.isArray(extNotice.attachmentsJson) && extNotice.attachmentsJson.length > 0) ||
+                extNotice.attachmentUrl ? (
+                  <div className="space-y-2 pt-1">
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      Attached Documents (Auto-Downloaded)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {(Array.isArray(extNotice.attachmentsJson) &&
+                      extNotice.attachmentsJson.length > 0
+                        ? extNotice.attachmentsJson
+                        : extNotice.attachmentUrl
+                          ? [
+                              {
+                                name: extNotice.attachmentName || 'Notice_Document.pdf',
+                                url: extNotice.attachmentUrl,
+                              },
+                            ]
+                          : []
+                      ).map((att, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            void openOrDownloadAcademicFile(att.url, att.name).catch(() =>
+                              toast.error('Could not download attachment.'),
+                            )
+                          }
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 border border-teal-200 dark:border-teal-500/30 text-xs font-bold text-teal-800 dark:text-teal-200 cursor-pointer"
+                        >
+                          <FileDown className="w-4 h-4 shrink-0" />
+                          <span className="truncate max-w-52">{att.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Legacy Gmail Attachment Hint */}
                 {extNotice.attachments && extNotice.attachments.length > 0 && (
                   <div className="space-y-2 pt-1">
                     <div className="flex items-center justify-between">
@@ -315,6 +369,13 @@ export function NoticesView({
           </div>
         );
       })()}
+
+      {/* Selective Group Chat WhatsApp Importer Modal */}
+      <WhatsAppGroupSyncModal
+        isOpen={isWaGroupModalOpen}
+        onClose={() => setIsWaGroupModalOpen(false)}
+        onImported={() => void workspace.handleFullInboxSync?.()}
+      />
 
       {/* Modal with WhatsApp Ingestion & Manual Creation Tabs */}
       {isModalOpen && (

@@ -23,6 +23,8 @@ interface ExamInfo {
   id?: string;
   title?: string;
   subject?: string;
+  dateStr?: string;
+  room?: string;
   relativeNotice?: string;
   timeStr?: string;
 }
@@ -60,10 +62,14 @@ export function AcademicsOverviewView({
 
   // 3. Live Next Exam
   const nextExam = exams && exams.length > 0 ? exams[0] : null;
-  const nextExamTime = nextExam?.relativeNotice || (nextExam ? 'Upcoming' : 'None');
-  const nextExamSubject = nextExam?.subject || (nextExam ? nextExam.title : 'All clear');
+  const nextExamTime = nextExam
+    ? nextExam.dateStr || nextExam.relativeNotice || 'Scheduled'
+    : 'None scheduled';
+  const nextExamSubject = nextExam
+    ? `${nextExam.subject}${nextExam.room ? ` · ${nextExam.room}` : ''}`
+    : 'No exams scheduled';
 
-  // 4. Live Weighted Attendance Average
+  // 4. Live Weighted Attendance Average (Never hardcoded 85%)
   const totalAttended = attendance.reduce((sum, item) => sum + (item.attended || 0), 0);
   const totalHeld = attendance.reduce((sum, item) => sum + (item.totalClasses || 0), 0);
   const avgAttendance =
@@ -73,8 +79,8 @@ export function AcademicsOverviewView({
       ? Math.round(
           attendance.reduce((sum, item) => sum + (item.attendancePct || 0), 0) / attendance.length,
         )
-      : 85;
-  const isAttendanceWarning = avgAttendance < 75;
+      : 0;
+  const isAttendanceWarning = attendance.length > 0 && avgAttendance < 75;
 
   return (
     <div className="space-y-6">
