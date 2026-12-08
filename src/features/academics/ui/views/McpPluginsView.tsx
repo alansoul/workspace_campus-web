@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { McpConnector } from '../../types/academics.types';
 import { Icons } from '../AcademicsIcons';
 import { academicsService } from '../../services/academics.service';
+import { circleApi } from '@/features/chat/services/circle.api';
 
 interface McpPluginsViewProps {
   connectors: McpConnector[];
@@ -23,6 +24,73 @@ export function McpPluginsView({
 
   // Safe external redirect state (satisfies react-hooks/immutability)
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState<string | null>(null);
+  const [githubConnected, setGithubConnected] = useState<{
+    connected: boolean;
+    handle?: string | null;
+    profileUrl?: string | null;
+  }>({ connected: false });
+  const [githubTokenModalOpen, setGithubTokenModalOpen] = useState(false);
+  const [githubTokenDraft, setGithubTokenDraft] = useState('');
+  const [githubSavingToken, setGithubSavingToken] = useState(false);
+  const [githubRepos, setGithubRepos] = useState<
+    Array<{
+      id: number;
+      name: string;
+      fullName: string;
+      url: string;
+      description: string;
+      language?: string | null;
+      stars: number;
+    }>
+  >([]);
+
+  const refreshMcpLiveState = async () => {
+    try {
+      const overview = await circleApi.listMcpConnectors();
+      const gh = overview.connectors.find((c) => c.id === 'github');
+      if (gh) {
+        setGithubConnected({
+          connected: Boolean(gh.connected),
+          handle: gh.accountLabel || null,
+          profileUrl: gh.profileUrl || null,
+        });
+        if (gh.connected) {
+          const reposRes = await circleApi.listGithubRepos(8).catch(() => null);
+          if (reposRes?.repos) setGithubRepos(reposRes.repos);
+        } else {
+          setGithubRepos([]);
+        }
+      }
+    } catch {
+      // Offline / unauthenticated fallback
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    circleApi
+      .listMcpConnectors()
+      .then(async (overview) => {
+        if (!active) return;
+        const gh = overview.connectors.find((c) => c.id === 'github');
+        if (!gh) return;
+        setGithubConnected({
+          connected: Boolean(gh.connected),
+          handle: gh.accountLabel || null,
+          profileUrl: gh.profileUrl || null,
+        });
+        if (gh.connected) {
+          const reposRes = await circleApi.listGithubRepos(8).catch(() => null);
+          if (active && reposRes?.repos) setGithubRepos(reposRes.repos);
+        } else {
+          setGithubRepos([]);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (oauthRedirectUrl) {
@@ -30,18 +98,36 @@ export function McpPluginsView({
     }
   }, [oauthRedirectUrl]);
 
-  const connectedList = connectors.filter((c) => c.isConnected);
-  const filteredList = connectors.filter(
+  const effectiveConnectors = connectors.map((c) =>
+    c.id === 'github'
+      ? {
+          ...c,
+          isConnected: githubConnected.connected || c.isConnected,
+          connectedAccount: githubConnected.handle || c.connectedAccount,
+        }
+      : c,
+  );
+  const connectedList = effectiveConnectors.filter((c) => c.isConnected);
+  const filteredList = effectiveConnectors.filter(
     (c) => filterCategory === 'All' || c.category === filterCategory,
   );
 
-  // Handles real Google OAuth redirect or mock toggle
+  // Handles real Google OAuth, real GitHub OAuth / PAT, or mock toggle
   const handleConnect = async (connectorId: string, isCurrentlyConnected: boolean) => {
     setErrorMessage('');
 
     // If already connected, disconnect it
     if (isCurrentlyConnected) {
-      onToggleConnector(connectorId);
+      if (connectorId === 'gmail') {
+        await circleApi.disconnectGmail().catch(() => null);
+      } else if (connectorId === 'github') {
+        await circleApi.disconnectGithub().catch(() => null);
+        setGithubConnected({ connected: false });
+        setGithubRepos([]);
+      }
+      if (connectors.find((c) => c.id === connectorId)?.isConnected) {
+        onToggleConnector(connectorId);
+      }
       return;
     }
 
@@ -65,8 +151,46 @@ export function McpPluginsView({
       return;
     }
 
+    // Real OAuth or PAT flow for GitHub MCP
+    if (connectorId === 'github') {
+      setConnectingId('github');
+      try {
+        const res = await circleApi.getGithubConnectUrl('academics');
+        if (res?.configured && res.url) {
+          setOauthRedirectUrl(res.url);
+          return;
+        }
+        setGithubTokenModalOpen(true);
+      } catch {
+        setGithubTokenModalOpen(true);
+      } finally {
+        setConnectingId(null);
+      }
+      return;
+    }
+
     // Toggle other connectors
     onToggleConnector(connectorId);
+  };
+
+  const handleConnectGithubToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!githubTokenDraft.trim()) return;
+    setGithubSavingToken(true);
+    setErrorMessage('');
+    try {
+      const res = await circleApi.connectGithubToken(githubTokenDraft.trim());
+      if (res?.connected) {
+        setGithubTokenDraft('');
+        setGithubTokenModalOpen(false);
+        await refreshMcpLiveState();
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Invalid GitHub token';
+      setErrorMessage(`GitHub connection failed: ${msg}`);
+    } finally {
+      setGithubSavingToken(false);
+    }
   };
 
   return (
@@ -281,7 +405,7 @@ export function McpPluginsView({
               <span className="text-xs text-slate-400">
                 {selectedConnector.isConnected
                   ? `Account: ${selectedConnector.connectedAccount || 'Active'}`
-                  : 'Ready to authenticate with campus OAuth.'}
+                  : 'Ready to authenticate with OAuth / token.'}
               </span>
               <button
                 type="button"
@@ -294,13 +418,86 @@ export function McpPluginsView({
                 }`}
               >
                 {connectingId === selectedConnector.id
-                  ? 'Redirecting to Google...'
+                  ? 'Connecting...'
                   : selectedConnector.isConnected
                     ? 'Disconnect'
                     : 'Connect Account'}
               </button>
             </div>
+            {selectedConnector.id === 'github' && githubRepos.length > 0 && (
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <h5 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  Live Connected Repositories ({githubRepos.length})
+                </h5>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                  {githubRepos.map((repo) => (
+                    <a
+                      key={repo.id}
+                      href={repo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-900"
+                    >
+                      <span className="truncate font-semibold">{repo.fullName}</span>
+                      <span className="shrink-0 text-[10px] text-slate-400">
+                        {repo.language || 'Repo'} · ★ {repo.stars}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* GitHub Personal Access Token Modal */}
+      {githubTokenModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <form
+            onSubmit={handleConnectGithubToken}
+            className="bg-white dark:bg-[#0F1626] w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                Connect Real GitHub MCP
+              </h3>
+              <button
+                type="button"
+                onClick={() => setGithubTokenModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Paste a GitHub Personal Access Token (<code>read:user</code>, <code>repo</code>) to sync your live GitHub profile, repositories, issues, and notifications across Web, Mobile &amp; Desktop.
+            </p>
+            <input
+              type="password"
+              value={githubTokenDraft}
+              onChange={(e) => setGithubTokenDraft(e.target.value)}
+              placeholder="ghp_... or github_pat_..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-xs outline-none focus:border-indigo-500"
+              required
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setGithubTokenModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={githubSavingToken}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {githubSavingToken ? 'Verifying...' : 'Verify & Connect'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

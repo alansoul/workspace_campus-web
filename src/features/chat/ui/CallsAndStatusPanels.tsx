@@ -11,6 +11,7 @@ import {
   Eye,
   Link2,
   Loader2,
+  Pencil,
   Phone,
   PhoneIncoming,
   PhoneMissed,
@@ -390,6 +391,12 @@ export function StatusUpdatesPanel({
   const [privacy, setPrivacy] = useState<'EVERYONE' | 'CONTACTS' | 'ONLY_ME'>('EVERYONE');
   const [posting, setPosting] = useState(false);
   const [showMuted, setShowMuted] = useState(false);
+  const [editingStatus, setEditingStatus] = useState<CircleStatusItem | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [editBgColor, setEditBgColor] = useState(STATUS_SWATCHES[0]);
+  const [editPrivacy, setEditPrivacy] = useState<'EVERYONE' | 'CONTACTS' | 'ONLY_ME'>('EVERYONE');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [viewerPaused, setViewerPaused] = useState(false);
   const [viewerGroup, setViewerGroup] = useState<{
     authorName: string;
     authorUsername: string;
@@ -539,8 +546,59 @@ export function StatusUpdatesPanel({
     }
   };
 
+  const openEditStatusModal = (st: CircleStatusItem) => {
+    setEditingStatus(st);
+    setEditDraft(st.textContent || '');
+    setEditBgColor(st.bgColor || STATUS_SWATCHES[0]);
+    setEditPrivacy((st.privacy as 'EVERYONE' | 'CONTACTS' | 'ONLY_ME') || 'EVERYONE');
+    setViewerGroup(null);
+  };
+
+  const handleSaveEditedStatus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStatus) return;
+    if (editingStatus.mediaType === 'TEXT' && !editDraft.trim()) {
+      toast.error('Text status cannot be empty.');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await circleApi.updateStatus(editingStatus.id, {
+        textContent: editDraft.trim(),
+        bgColor: editBgColor,
+        privacy: editPrivacy,
+      });
+      setEditingStatus(null);
+      await loadFeed();
+      toast.success('Status updated!');
+    } catch {
+      toast.error('Failed to update status.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const activeViewerItem = viewerGroup ? viewerGroup.items[viewerGroup.index] : null;
   const resolvedAvatar = resolveChatAssetUrl(userAvatarUrl ?? undefined);
+
+  useEffect(() => {
+    if (!viewerGroup || viewerPaused || editingStatus) return;
+    const current = viewerGroup.items[viewerGroup.index];
+    if (!current || current.mediaType === 'VIDEO') return;
+    const timer = window.setTimeout(() => {
+      const nextIdx = viewerGroup.index + 1;
+      if (nextIdx >= viewerGroup.items.length) {
+        setViewerGroup(null);
+      } else {
+        const nextItem = viewerGroup.items[nextIdx];
+        setViewerGroup((prev) => (prev ? { ...prev, index: nextIdx } : null));
+        if (!viewerGroup.isMine) {
+          void circleApi.markStatusViewed(nextItem.id).then(() => loadFeed());
+        }
+      }
+    }, 5500);
+    return () => window.clearTimeout(timer);
+  }, [viewerGroup, viewerPaused, editingStatus]);
 
   return (
     <div className="space-y-6" data-testid="status-updates-panel">
@@ -589,7 +647,7 @@ export function StatusUpdatesPanel({
               <div className="text-sm font-bold">My Status</div>
               <div className="text-xs text-slate-500">
                 {feed.myStatuses.length > 0
-                  ? `${feed.myStatuses.length} active update(s) · ${feed.myStatuses[0].viewCount ?? 0} view(s)`
+                  ? `${feed.myStatuses.length} active update(s) · ${feed.myStatuses.reduce((sum, s) => sum + (s.viewCount ?? 0), 0)} total view(s)`
                   : 'Tap to add a 24-hour text or photo status'}
               </div>
             </div>
@@ -598,13 +656,69 @@ export function StatusUpdatesPanel({
             <button
               type="button"
               onClick={() => openGroupViewer({ items: feed.myStatuses, isMine: true })}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5 text-emerald-600" />
               <span>View</span>
             </button>
           )}
         </div>
+
+        {feed.myStatuses.length > 0 && (
+          <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+            {feed.myStatuses.map((st) => (
+              <div
+                key={st.id}
+                className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900/60"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setViewerGroup({
+                      authorName: userName,
+                      authorUsername: 'you',
+                      userId: st.userId,
+                      isMine: true,
+                      isMuted: false,
+                      items: feed.myStatuses,
+                      index: feed.myStatuses.findIndex((x) => x.id === st.id),
+                    })
+                  }
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                >
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: st.bgColor || '#008069' }}
+                  />
+                  <span className="truncate font-medium">
+                    {st.textContent || `${st.mediaType} update`}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-slate-400">
+                    {st.viewCount ?? 0} views
+                  </span>
+                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Edit status"
+                    onClick={() => openEditStatusModal(st)}
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-emerald-700 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remove status"
+                    onClick={() => void handleDeleteOwnStatus(st.id)}
+                    className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {composerOpen && (
           <form onSubmit={handlePostTextStatus} className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -817,14 +931,24 @@ export function StatusUpdatesPanel({
               </div>
               <div className="flex items-center gap-1.5">
                 {viewerGroup.isMine ? (
-                  <button
-                    type="button"
-                    aria-label="Delete status"
-                    onClick={() => void handleDeleteOwnStatus(activeViewerItem.id)}
-                    className="rounded-lg bg-white/10 p-1.5 text-rose-300 hover:bg-white/20"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Edit status"
+                      onClick={() => openEditStatusModal(activeViewerItem)}
+                      className="rounded-lg bg-white/10 p-1.5 text-emerald-300 hover:bg-white/20 cursor-pointer"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete status"
+                      onClick={() => void handleDeleteOwnStatus(activeViewerItem.id)}
+                      className="rounded-lg bg-white/10 p-1.5 text-rose-300 hover:bg-white/20 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -853,21 +977,37 @@ export function StatusUpdatesPanel({
             <div
               className="relative flex min-h-80 items-center justify-center p-6 text-center"
               style={{ backgroundColor: activeViewerItem.bgColor || '#008069' }}
+              onMouseEnter={() => setViewerPaused(true)}
+              onMouseLeave={() => setViewerPaused(false)}
             >
               {activeViewerItem.mediaUrl && activeViewerItem.mediaType === 'IMAGE' ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={resolveChatAssetUrl(activeViewerItem.mediaUrl) || activeViewerItem.mediaUrl}
-                  alt="Status media"
-                  className="max-h-80 rounded-2xl object-contain"
-                />
+                <div className="relative flex flex-col items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveChatAssetUrl(activeViewerItem.mediaUrl) || activeViewerItem.mediaUrl}
+                    alt="Status media"
+                    className="max-h-80 rounded-2xl object-contain"
+                  />
+                  {activeViewerItem.textContent && (
+                    <p className="mt-3 rounded-xl bg-black/55 px-3 py-1.5 text-sm font-medium text-white">
+                      {activeViewerItem.textContent}
+                    </p>
+                  )}
+                </div>
               ) : activeViewerItem.mediaUrl && activeViewerItem.mediaType === 'VIDEO' ? (
-                <video
-                  controls
-                  autoPlay
-                  src={resolveChatAssetUrl(activeViewerItem.mediaUrl) || activeViewerItem.mediaUrl}
-                  className="max-h-80 rounded-2xl"
-                />
+                <div className="relative flex flex-col items-center">
+                  <video
+                    controls
+                    autoPlay
+                    src={resolveChatAssetUrl(activeViewerItem.mediaUrl) || activeViewerItem.mediaUrl}
+                    className="max-h-80 rounded-2xl"
+                  />
+                  {activeViewerItem.textContent && (
+                    <p className="mt-3 rounded-xl bg-black/55 px-3 py-1.5 text-sm font-medium text-white">
+                      {activeViewerItem.textContent}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="text-lg font-bold leading-relaxed text-white">
                   {activeViewerItem.textContent}
@@ -913,6 +1053,86 @@ export function StatusUpdatesPanel({
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {editingStatus && (
+        <div
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEditingStatus(null);
+          }}
+        >
+          <form
+            onSubmit={handleSaveEditedStatus}
+            className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Edit Status Update</h3>
+              <button
+                type="button"
+                onClick={() => setEditingStatus(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div
+              className="rounded-2xl p-4 text-white"
+              style={{ backgroundColor: editBgColor }}
+            >
+              <textarea
+                rows={3}
+                value={editDraft}
+                onChange={(e) => setEditDraft(e.target.value)}
+                placeholder="Update text or caption…"
+                className="w-full resize-none bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/70"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {STATUS_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => setEditBgColor(hex)}
+                    className={`h-6 w-6 cursor-pointer rounded-full border-2 ${
+                      editBgColor === hex ? 'border-slate-900 scale-110 dark:border-white' : 'border-transparent'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+              <select
+                aria-label="Edit status privacy"
+                value={editPrivacy}
+                onChange={(e) =>
+                  setEditPrivacy(e.target.value as 'EVERYONE' | 'CONTACTS' | 'ONLY_ME')
+                }
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="EVERYONE">Campus Everyone</option>
+                <option value="CONTACTS">Contacts Only</option>
+                <option value="ONLY_ME">Only Me</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingStatus(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold dark:border-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {savingEdit ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

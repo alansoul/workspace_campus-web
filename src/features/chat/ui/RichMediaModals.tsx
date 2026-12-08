@@ -668,6 +668,25 @@ export function LocationShareModal({
   };
 
   const detectApproxIpLocation = async (): Promise<boolean> => {
+    // 1) Server-side IP geolocation lookup (never blocked by browser CORS/CSP/extensions)
+    try {
+      const serverLoc = await circleApi.detectMyLocation();
+      if (serverLoc && isValidCoords(serverLoc.lat, serverLoc.lng)) {
+        selectLocationCoords({
+          label: serverLoc.label || 'My Current Location',
+          address: serverLoc.address || 'Detected via network location',
+          lat: Number(serverLoc.lat.toFixed(5)),
+          lng: Number(serverLoc.lng.toFixed(5)),
+          isLive: true,
+          source: 'network_ip',
+        });
+        return true;
+      }
+    } catch {
+      // Fall through to client IP lookup
+    }
+
+    // 2) Direct browser IP lookup fallback
     try {
       const controller = new AbortController();
       const t = window.setTimeout(() => controller.abort(), 4500);
@@ -873,22 +892,79 @@ export function LocationShareModal({
   };
 
   const canSend =
-    Boolean(coords && isValidCoords(coords.lat, coords.lng)) &&
+    (Boolean(coords && isValidCoords(coords.lat, coords.lng)) ||
+      (mode === 'search' && placeQuery.trim().length >= 2)) &&
     (includeCurrentChannel || selectedRecipients.length > 0) &&
     !sending;
 
   const handleConfirmSend = async () => {
-    if (!coords || !canSend) return;
+    if (!canSend) return;
     setSending(true);
     try {
+      let targetLat = coords?.lat;
+      let targetLng = coords?.lng;
+      let targetLabel = label.trim();
+      let targetAddress = address.trim();
+      let targetLive = isLive;
+      let targetAcc = accuracyMeters;
+      let targetSource = sourceTag;
+
+      // If user typed a place in Search tab (e.g. "dhamtari") without clicking a dropdown item,
+      // resolve its real coordinates instead of sending a stale/default campus pin.
+      const typedPlace = mode === 'search' ? placeQuery.trim() : '';
+      const isCampusDefault =
+        targetLat !== undefined &&
+        targetLng !== undefined &&
+        Math.abs(targetLat - CAMPUS_LANDMARKS[0].lat) < 0.0002 &&
+        Math.abs(targetLng - CAMPUS_LANDMARKS[0].lng) < 0.0002;
+      if (
+        typedPlace.length >= 2 &&
+        (!targetLat ||
+          !targetLng ||
+          (isCampusDefault && targetLabel.toLowerCase() !== CAMPUS_LANDMARKS[0].label.toLowerCase()))
+      ) {
+        const directCoords = parseCoordinatesOrMapUrl(typedPlace);
+        if (directCoords) {
+          targetLat = directCoords.lat;
+          targetLng = directCoords.lng;
+          targetSource = 'coordinates';
+          if (!targetLabel || targetLabel === CAMPUS_LANDMARKS[0].label) {
+            targetLabel = `Pinned (${directCoords.lat.toFixed(4)}, ${directCoords.lng.toFixed(4)})`;
+          }
+          targetLive = false;
+          targetAcc = undefined;
+        } else {
+          const hits = await circleApi.searchLocations(typedPlace, 1).catch(() => []);
+          if (hits.length > 0) {
+            targetLat = hits[0].lat;
+            targetLng = hits[0].lng;
+            targetLabel = hits[0].label || typedPlace;
+            targetAddress = hits[0].address || targetAddress;
+            targetSource = hits[0].source || 'nominatim';
+            targetLive = false;
+            targetAcc = undefined;
+          } else {
+            setLocationError(`Could not find coordinates for "${typedPlace}". Pick a result from the list or paste lat, lng.`);
+            setSending(false);
+            return;
+          }
+        }
+      }
+
+      if (targetLat === undefined || targetLng === undefined || !isValidCoords(targetLat, targetLng)) {
+        setLocationError('Select a location pin or enter valid coordinates.');
+        setSending(false);
+        return;
+      }
+
       await onShareLocation({
-        label: label.trim() || (isLive ? 'My Current Location' : 'Shared Location'),
-        address: address.trim(),
-        lat: coords.lat,
-        lng: coords.lng,
-        isLive,
-        accuracyMeters,
-        source: sourceTag,
+        label: targetLabel || (targetLive ? 'My Current Location' : 'Shared Location'),
+        address: targetAddress,
+        lat: targetLat,
+        lng: targetLng,
+        isLive: targetLive,
+        accuracyMeters: targetAcc,
+        source: targetSource,
         includeCurrentChannel,
         recipientUsers: selectedRecipients,
       });
@@ -900,13 +976,13 @@ export function LocationShareModal({
 
   return (
     <div
-      className="fixed inset-0 z-100 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-100 flex items-center justify-center bg-black/55 p-3 sm:p-4 backdrop-blur-xs"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#DFDBD2] bg-white p-5 text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
-        <div className="mb-3 flex items-center justify-between">
+      <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-[#DFDBD2] bg-white text-[#111B21] shadow-2xl dark:border-[#2A3942] dark:bg-[#202C33] dark:text-[#E9EDEF]">
+        <div className="shrink-0 flex items-center justify-between border-b border-[#EFECE6] px-5 pt-4 pb-3 dark:border-[#2A3942]">
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-emerald-600" />
             <div>
@@ -925,6 +1001,8 @@ export function LocationShareModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-3">
 
         {/* Mode Switcher */}
         <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-[#EFECE6] bg-[#F7F8FA] p-1 dark:border-[#2A3942] dark:bg-[#111B21]">
@@ -1209,8 +1287,9 @@ export function LocationShareModal({
             )}
           </div>
         </div>
+        </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[#EFECE6] bg-white px-5 py-3 dark:border-[#2A3942] dark:bg-[#202C33]">
           <button
             type="button"
             onClick={onClose}

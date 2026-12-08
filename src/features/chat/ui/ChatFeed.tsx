@@ -33,6 +33,7 @@ import {
   MessageSquare,
   Camera,
   MapPin,
+  MoreHorizontal,
   UserRound,
   BarChart3,
   Sticker,
@@ -392,8 +393,10 @@ export function ChatFeed({
   } | null>(null);
   const [wallpaperPickerOpen, setWallpaperPickerOpen] = useState(false);
   const [pollVotingId, setPollVotingId] = useState<string | null>(null);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editState, setEditState] = useState<{ channelId: string; messageId: string } | null>(null);
   const [editInput, setEditInput] = useState('');
+  const [editReplyPrefix, setEditReplyPrefix] = useState('');
+  const [actionMenuState, setActionMenuState] = useState<{ channelId: string; messageId: string } | null>(null);
   const [activeThread, setActiveThread] = useState<ChatThread | null>(null);
   const [threadsPanelOpen, setThreadsPanelOpen] = useState(false);
   const [channelThreads, setChannelThreads] = useState<ChatThread[]>([]);
@@ -409,6 +412,20 @@ export function ChatFeed({
 
   const channelKey = currentChannel?.id || '__none__';
   const inputText = draftOverrides[channelKey] ?? initialDraft ?? '';
+  const editingMessageId = editState?.channelId === channelKey ? editState.messageId : null;
+  const openActionMenuMessageId =
+    actionMenuState?.channelId === channelKey ? actionMenuState.messageId : null;
+  const setEditingMessageId = (id: string | null) =>
+    setEditState(id ? { channelId: channelKey, messageId: id } : null);
+  const setOpenActionMenuMessageId = (
+    updater: string | null | ((prev: string | null) => string | null),
+  ) => {
+    setActionMenuState((prev) => {
+      const curId = prev?.channelId === channelKey ? prev.messageId : null;
+      const nextId = typeof updater === 'function' ? updater(curId) : updater;
+      return nextId ? { channelId: channelKey, messageId: nextId } : null;
+    });
+  };
 
   const roleByUserId = useMemo(() => {
     const map = new Map<string, { name: string; color: string }>();
@@ -1344,12 +1361,17 @@ export function ChatFeed({
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        if (editInput.trim() && onEditMessage) {
-                          onEditMessage(msg.id, editInput.trim());
+                        const trimmedEdit = editInput.trim();
+                        if (trimmedEdit && onEditMessage) {
+                          onEditMessage(
+                            msg.id,
+                            editReplyPrefix ? `${editReplyPrefix}${trimmedEdit}` : trimmedEdit,
+                          );
                         }
                         setEditingMessageId(null);
+                        setEditReplyPrefix('');
                       }}
-                      className="flex w-full flex-col gap-1.5 rounded-2xl border border-[#008069] bg-white p-2 shadow-md dark:border-[#00A884] dark:bg-[#202C33]"
+                      className="flex min-w-60 w-full flex-col gap-1.5 rounded-2xl border border-[#008069] bg-white p-2 shadow-md dark:border-[#00A884] dark:bg-[#202C33]"
                     >
                       <input
                         type="text"
@@ -1361,7 +1383,10 @@ export function ChatFeed({
                       <div className="flex items-center justify-end gap-1.5 text-[11px]">
                         <button
                           type="button"
-                          onClick={() => setEditingMessageId(null)}
+                          onClick={() => {
+                            setEditingMessageId(null);
+                            setEditReplyPrefix('');
+                          }}
                           className="px-2 py-0.5 text-[#667781] hover:text-[#111B21] dark:hover:text-[#E9EDEF]"
                         >
                           Cancel
@@ -1376,11 +1401,15 @@ export function ChatFeed({
                     </form>
                   ) : (
                     <div className="relative">
-                      {/* Hover Action Bar anchored above bubble with seamless hover bridge */}
+                      {/* Hover & Tap Action Bar (flips downward for top-most messages so it never clips) */}
                       <div
-                        className={`pointer-events-auto absolute bottom-full z-40 hidden pb-1.5 group-hover:flex group-focus-within:flex ${
-                          isMe ? 'right-0' : 'left-0'
-                        }`}
+                        className={`pointer-events-auto absolute z-40 ${
+                          msgIndex < 2 ? 'top-full pt-1.5' : 'bottom-full pb-1.5'
+                        } ${
+                          openActionMenuMessageId === msg.id
+                            ? 'flex'
+                            : 'hidden group-hover:flex group-focus-within:flex'
+                        } ${isMe ? 'right-0' : 'left-0'}`}
                       >
                         <div className="flex items-center gap-0.5 rounded-full border border-[#DFDBD2] bg-white/95 px-2 py-0.5 shadow-lg backdrop-blur-md dark:border-[#2A3942] dark:bg-[#202C33]/95">
                         {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
@@ -1476,8 +1505,11 @@ export function ChatFeed({
                             title="Edit message"
                             aria-label="Edit message"
                             onClick={() => {
+                              const prefixMatch = msg.content.match(/^\[\[reply:[^\]]+\]\]\r?\n/);
+                              setEditReplyPrefix(prefixMatch ? prefixMatch[0] : '');
                               setEditingMessageId(msg.id);
                               setEditInput(parsed.body);
+                              setOpenActionMenuMessageId(null);
                             }}
                             className="cursor-pointer rounded-full px-1.5 py-0.5 text-xs text-[#54656F] hover:bg-[#F0F2F5] hover:text-[#008069] dark:text-[#AEBAC1] dark:hover:bg-[#2A3942]"
                           >
@@ -1969,20 +2001,41 @@ export function ChatFeed({
                                   </p>
                                 </div>
                               </div>
-                              <a
-                                href={fileFullUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                download={msg.fileName || 'document'}
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const axiosPath = toAxiosAssetPath(msg.fileUrl || fileFullUrl);
+                                  if (!axiosPath) {
+                                    window.open(fileFullUrl, '_blank', 'noopener,noreferrer');
+                                    return;
+                                  }
+                                  try {
+                                    const res = await axiosInstance.get<Blob>(axiosPath, {
+                                      responseType: 'blob',
+                                    });
+                                    const blobUrl = URL.createObjectURL(res.data);
+                                    const a = document.createElement('a');
+                                    a.href = blobUrl;
+                                    a.target = '_blank';
+                                    a.download = msg.fileName || 'document';
+                                    a.click();
+                                    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+                                  } catch {
+                                    toast.error(
+                                      'This file is no longer available on the server. Please re-upload it.',
+                                    );
+                                  }
+                                }}
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition cursor-pointer ${
                                   isMe
                                     ? 'bg-[#C5EFC0] text-[#008069] hover:bg-[#B2E8AC] dark:bg-[#025144] dark:text-[#D9FDD3]'
                                     : 'bg-[#F0F2F5] text-[#54656F] hover:bg-[#D9FDD3] hover:text-[#008069] dark:bg-[#111B21] dark:text-[#AEBAC1]'
                                 }`}
-                                title="Download attachment"
+                                title="Open or download attachment"
+                                aria-label="Download attachment"
                               >
                                 <Download className="h-4 w-4" />
-                              </a>
+                              </button>
                             </div>
                           )}
 
@@ -1993,34 +2046,45 @@ export function ChatFeed({
                             <p className="whitespace-pre-wrap break-words">{parsed.body}</p>
                           )}
 
-                        {(isMe || isPinned || isSaved) && (
-                          <div
-                            className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
-                              isMe ? 'text-[#54656F] dark:text-[#AEBAC1]' : 'text-[#667781] dark:text-[#8696A0]'
-                            }`}
+                        <div
+                          className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                            isMe ? 'text-[#54656F] dark:text-[#AEBAC1]' : 'text-[#667781] dark:text-[#8696A0]'
+                          }`}
+                        >
+                          {isPinned && <Pin className="h-2.5 w-2.5 text-amber-500" />}
+                          {isSaved && <Bookmark className="h-2.5 w-2.5 text-[#008069] dark:text-[#00A884]" />}
+                          {isMe && msg.isEdited && <span className="italic">(edited)</span>}
+                          {isMe && (
+                            <span>
+                              {new Date(msg.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                          {isMe && (
+                            <CheckCheck
+                              className={`h-3.5 w-3.5 ${
+                                hasRead
+                                  ? 'text-[#00A884] dark:text-[#34B7F1]'
+                                  : 'text-[#667781]/70 dark:text-[#8696A0]/70'
+                              }`}
+                            />
+                          )}
+                          <button
+                            type="button"
+                            aria-label="Message actions"
+                            title="Reply, Edit, Bookmark, Forward or Delete"
+                            onClick={() =>
+                              setOpenActionMenuMessageId((prev) =>
+                                prev === msg.id ? null : msg.id,
+                              )
+                            }
+                            className="ml-0.5 rounded-full p-0.5 text-[#54656F] hover:bg-black/10 dark:text-[#AEBAC1] dark:hover:bg-white/10 cursor-pointer"
                           >
-                            {isPinned && <Pin className="h-2.5 w-2.5 text-amber-500" />}
-                            {isSaved && <Bookmark className="h-2.5 w-2.5 text-[#008069] dark:text-[#00A884]" />}
-                            {isMe && msg.isEdited && <span className="italic">(edited)</span>}
-                            {isMe && (
-                              <span>
-                                {new Date(msg.createdAt).toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            )}
-                            {isMe && (
-                              <CheckCheck
-                                className={`h-3.5 w-3.5 ${
-                                  hasRead
-                                    ? 'text-[#00A884] dark:text-[#34B7F1]'
-                                    : 'text-[#667781]/70 dark:text-[#8696A0]/70'
-                                }`}
-                              />
-                            )}
-                          </div>
-                        )}
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}
