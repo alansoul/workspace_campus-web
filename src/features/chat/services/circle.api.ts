@@ -1050,4 +1050,46 @@ export const circleApi = {
     >(`/circle/conversations/${encodeURIComponent(channelId)}/state`, payload);
     return data;
   },
+
+  async searchLocations(
+    query: string,
+    limit = 8,
+  ): Promise<import('../types/chat.types').LocationSuggestionItem[]> {
+    const { data } = await axiosInstance.get<{
+      results: import('../types/chat.types').LocationSuggestionItem[];
+    }>('/circle/locations/search', {
+      params: {
+        ...(query.trim() ? { q: query.trim() } : {}),
+        limit,
+      },
+    });
+    return Array.isArray(data?.results) ? data.results : [];
+  },
+
+  async reverseLocation(
+    lat: number,
+    lng: number,
+  ): Promise<import('../types/chat.types').LocationSuggestionItem> {
+    const { data } = await axiosInstance.get<
+      import('../types/chat.types').LocationSuggestionItem
+    >('/circle/locations/reverse', {
+      params: { lat, lng },
+    });
+    return data;
+  },
+
+  async sendLocationShare(
+    payload: import('../types/chat.types').SendLocationSharePayload,
+  ): Promise<{
+    sentCount: number;
+    location: Record<string, unknown>;
+    deliveries: Array<{ channelId: string; message: ChatMessage }>;
+  }> {
+    const { data } = await axiosInstance.post<{
+      sentCount: number;
+      location: Record<string, unknown>;
+      deliveries: Array<{ channelId: string; message: ChatMessage }>;
+    }>('/circle/locations/send', payload);
+    return data;
+  },
 };

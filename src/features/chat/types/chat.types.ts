@@ -720,3 +720,28 @@ export interface ForumPost {
   replyCount: number;
   createdAt: string;
 }
+
+export interface LocationSuggestionItem {
+  label: string;
+  address: string;
+  lat: number;
+  lng: number;
+  category?: string;
+  source?: string;
+  mapUrl?: string;
+}
+
+export interface SendLocationSharePayload {
+  label: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  isLive?: boolean;
+  accuracyMeters?: number;
+  source?: string;
+  channelId?: string;
+  channelIds?: string[];
+  targetUserId?: string;
+  recipientUserIds?: string[];
+  replyToId?: string;
+}
