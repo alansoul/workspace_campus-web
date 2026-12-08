@@ -146,7 +146,7 @@ export function sanitizeExternalProfileUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith('/api/chat/files/')) {
+  if (/^\/api\/chat\/files\/[A-Za-z0-9._/-]+$/.test(trimmed) && !trimmed.includes('..')) {
     return trimmed;
   }
   try {

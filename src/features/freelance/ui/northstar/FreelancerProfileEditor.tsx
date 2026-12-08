@@ -1888,14 +1888,13 @@ export function FreelancerProfileEditor({
                     {(() => {
                       const safeCredentialUrl = sanitizeExternalProfileUrl(c.credentialUrl);
                       return safeCredentialUrl ? (
-                        <a
-                          href={safeCredentialUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => window.open(safeCredentialUrl, '_blank', 'noopener,noreferrer')}
+                          className="inline-flex items-center gap-1 text-[#0F9D68] hover:underline cursor-pointer"
                         >
                           View Credential <ExternalLink className="h-3 w-3" />
-                        </a>
+                        </button>
                       ) : null;
                     })()}
                   </div>
@@ -2010,14 +2009,13 @@ export function FreelancerProfileEditor({
                     {(() => {
                       const safeUrl = sanitizeExternalProfileUrl(item.url);
                       return safeUrl ? (
-                        <a
-                          href={safeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] text-[#0F9D68] hover:underline truncate block"
+                        <button
+                          type="button"
+                          onClick={() => window.open(safeUrl, '_blank', 'noopener,noreferrer')}
+                          className="text-left text-[11px] text-[#0F9D68] hover:underline truncate block w-full cursor-pointer"
                         >
                           {item.url}
-                        </a>
+                        </button>
                       ) : (
                         <span className="text-[11px] text-slate-400 truncate block">{item.url}</span>
                       );
