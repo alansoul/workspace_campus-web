@@ -206,7 +206,11 @@ export function CampusAiDrawer({
         valid: boolean;
         status: number;
         message: string;
-      }>('/ai/validate-key', { apiKey: apiKeyInput.trim() });
+      }>(
+        '/ai/validate-key',
+        { apiKey: apiKeyInput.trim() },
+        { timeout: 15000 },
+      );
 
       setTestResult({
         valid: res.valid,

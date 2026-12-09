@@ -269,6 +269,28 @@ axiosInstance.interceptors.response.use(
 );
 
 // ---------------------------------------------------------------------------
+// Bounded Client-Side GET Response Cache + In-Flight Request Deduplication
+// Prevents burst polling & duplicate concurrent GET requests across mounted hooks.
+// ---------------------------------------------------------------------------
+const API_GET_CACHE_TTL_MS = 20_000;
+const MAX_API_GET_CACHE_ENTRIES = 120;
+const apiGetCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inFlightApiGets = new Map<string, Promise<unknown>>();
+
+export function clearApiGetCache(urlPrefix?: string): void {
+  if (!urlPrefix) {
+    apiGetCache.clear();
+    return;
+  }
+  const cleanPrefix = urlPrefix.replace(/^\/api/, '');
+  for (const key of apiGetCache.keys()) {
+    if (key.includes(cleanPrefix)) {
+      apiGetCache.delete(key);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Backward-Compatible Wrapper for Existing Components
 // ---------------------------------------------------------------------------
 export async function apiFetch<T = unknown>(
@@ -277,6 +299,47 @@ export async function apiFetch<T = unknown>(
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const url = path.startsWith('/api/') ? path.replace(/^\/api/, '') : path;
+
+  if (method === 'GET' && !options.cache) {
+    const now = Date.now();
+    const cached = apiGetCache.get(url);
+    if (cached && cached.expiresAt > now) {
+      return cached.data as T;
+    }
+
+    if (isApiRateLimited() && cached) {
+      return cached.data as T;
+    }
+
+    const inFlight = inFlightApiGets.get(url);
+    if (inFlight) {
+      return (await inFlight) as T;
+    }
+
+    const reqPromise = axiosInstance
+      .request<T>({
+        url,
+        method: 'GET',
+        headers: options.headers as AxiosRequestConfig['headers'],
+      })
+      .then((res) => {
+        if (apiGetCache.size >= MAX_API_GET_CACHE_ENTRIES) {
+          const oldest = apiGetCache.keys().next().value;
+          if (oldest !== undefined) apiGetCache.delete(oldest);
+        }
+        apiGetCache.set(url, {
+          data: res.data,
+          expiresAt: Date.now() + API_GET_CACHE_TTL_MS,
+        });
+        return res.data;
+      })
+      .finally(() => {
+        inFlightApiGets.delete(url);
+      });
+
+    inFlightApiGets.set(url, reqPromise);
+    return reqPromise;
+  }
 
   let requestData: unknown = undefined;
   if (options.body) {
@@ -298,6 +361,10 @@ export async function apiFetch<T = unknown>(
   };
 
   const response = await axiosInstance.request<T>(axiosConfig);
+  if (method !== 'GET') {
+    const resourcePrefix = url.split('?')[0].split('/').slice(0, 3).join('/');
+    clearApiGetCache(resourcePrefix);
+  }
   return response.data;
 }
 

@@ -118,9 +118,12 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
       });
       return;
     }
+    const isProtectedOrRaw =
+      Boolean(academicFileUtils.isProtectedCampusAssetUrl?.(file.fileUrl)) ||
+      /\/raw\/upload\b/i.test(file.fileUrl);
     setPreviewState({
       file,
-      blobUrl: file.fileUrl,
+      blobUrl: isProtectedOrRaw ? null : file.fileUrl,
       mimeType: /\.(png|jpg|jpeg|webp|gif)\b/i.test(file.name)
         ? 'image/png'
         : 'application/pdf',

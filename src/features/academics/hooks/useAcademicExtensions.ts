@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { academicsService } from '../services/academics.service';
 import type {
@@ -258,18 +258,34 @@ export function useAcademicLiveExtensions(params: {
     [refreshResources],
   );
 
-  return {
-    dbSubjects,
-    refreshSubjects,
-    createSubject,
-    updateSubject,
-    deleteSubject,
-    facultyDirectory,
-    lostItems,
-    refreshResources,
-    reportLostFound,
-    updateLostFoundStatus,
-    driveStatus,
-    refreshDriveStatus,
-  };
+  return useMemo(
+    () => ({
+      dbSubjects,
+      refreshSubjects,
+      createSubject,
+      updateSubject,
+      deleteSubject,
+      facultyDirectory,
+      lostItems,
+      refreshResources,
+      reportLostFound,
+      updateLostFoundStatus,
+      driveStatus,
+      refreshDriveStatus,
+    }),
+    [
+      dbSubjects,
+      refreshSubjects,
+      createSubject,
+      updateSubject,
+      deleteSubject,
+      facultyDirectory,
+      lostItems,
+      refreshResources,
+      reportLostFound,
+      updateLostFoundStatus,
+      driveStatus,
+      refreshDriveStatus,
+    ],
+  );
 }

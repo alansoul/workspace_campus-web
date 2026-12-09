@@ -128,9 +128,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const timer = window.setTimeout(() => {
       safeRefreshCalls();
     }, 0);
+    // Socket.IO pushes live call updates in real time; only poll occasionally when socket is disconnected
     const pollTimer = window.setInterval(() => {
-      safeRefreshCalls();
-    }, 30000);
+      if (!socket.connected) {
+        safeRefreshCalls();
+      }
+    }, 120000);
 
     return () => {
       window.clearTimeout(timer);

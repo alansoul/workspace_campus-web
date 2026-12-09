@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   cleanAcademicText,
   computeIiitSubjectCredits,
   getNextUpcomingExam,
+  isProtectedCampusAssetUrl,
   normalizeAxiosApiPath,
   shouldProxyExternalAcademicUrl,
 } from './academic-file.utils';
+import { apiFetch, axiosInstance, clearApiGetCache } from '@/lib/api';
 import {
   IIITNR_CSE_SEM1_SUBJECTS,
   IIITNR_ECE_SEM1_SUBJECTS,
@@ -76,5 +78,46 @@ describe('academic-file.utils & IIIT credits', () => {
     expect(
       shouldProxyExternalAcademicUrl('https://res.cloudinary.com/demo/image/upload/avatar.jpg', false),
     ).toBe(false);
+  });
+
+  it('recognizes /api/chat/proxy-file as a protected asset path requiring bearer auth', () => {
+    expect(
+      isProtectedCampusAssetUrl(
+        'https://workspace-campus-api.onrender.com/api/chat/proxy-file?url=https%3A%2F%2Fres.cloudinary.com%2Fdemo%2Fraw%2Fupload%2Fsample.pdf',
+      ),
+    ).toBe(true);
+    expect(
+      isProtectedCampusAssetUrl('/chat/proxy-file?url=https%3A%2F%2Fexample.com%2Fa.pdf'),
+    ).toBe(true);
+    expect(
+      isProtectedCampusAssetUrl('https://res.cloudinary.com/demo/image/upload/avatar.jpg'),
+    ).toBe(false);
+  });
+
+  it('caches and deduplicates identical GET requests in apiFetch until invalidated', async () => {
+    clearApiGetCache();
+    const requestSpy = vi
+      .spyOn(axiosInstance, 'request')
+      .mockResolvedValue({ data: { ok: true } } as never);
+
+    const [a, b] = await Promise.all([
+      apiFetch<{ ok: boolean }>('/universities/subjects?branch=CSE&semester=1'),
+      apiFetch<{ ok: boolean }>('/universities/subjects?branch=CSE&semester=1'),
+    ]);
+    expect(a.ok).toBe(true);
+    expect(b.ok).toBe(true);
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+
+    const cached = await apiFetch<{ ok: boolean }>(
+      '/universities/subjects?branch=CSE&semester=1',
+    );
+    expect(cached.ok).toBe(true);
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+
+    clearApiGetCache('/universities');
+    await apiFetch<{ ok: boolean }>('/universities/subjects?branch=CSE&semester=1');
+    expect(requestSpy).toHaveBeenCalledTimes(2);
+
+    requestSpy.mockRestore();
   });
 });

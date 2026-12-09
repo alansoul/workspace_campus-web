@@ -7,7 +7,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://images.unsplash.com https://workspace-campus-api.onrender.com https://lh3.googleusercontent.com https://cdn.razorpay.com https://res.cloudinary.com https://*.r2.dev",
   "connect-src 'self' https://workspace-campus-api.onrender.com wss://workspace-campus-api.onrender.com https://challenges.cloudflare.com wss://northstar-workspace-1d4bpd9g.livekit.cloud https://*.livekit.cloud https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://*.r2.dev https://ipwho.is https://ipapi.co http://localhost:4000 ws://localhost:4000",
-  "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
+  "frame-src 'self' blob: https://res.cloudinary.com https://*.r2.dev https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
   "media-src 'self' blob: https://workspace-campus-api.onrender.com https://res.cloudinary.com https://*.r2.dev",
   "object-src 'none'",
   "base-uri 'self'",

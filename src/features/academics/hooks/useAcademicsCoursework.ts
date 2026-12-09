@@ -1,7 +1,7 @@
 // campus-web/src/features/academics/hooks/useAcademicsCoursework.ts
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import type {
   AssignmentItem,
@@ -815,43 +815,46 @@ export function useAcademicsCoursework(
   const [newTaskCategory, setNewTaskCategory] = useState<AcademicTask['category']>('Personal');
   const [newTaskPriority, setNewTaskPriority] = useState<AcademicTask['priority']>('Medium');
 
-  const addTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTaskTitle.trim()) return;
-    const title = newTaskTitle.trim();
-    const tempId = `task-${Date.now()}`;
-    const item: AcademicTask = {
-      id: tempId,
-      title,
-      category: newTaskCategory,
-      priority: newTaskPriority,
-      dueDateText: 'Due soon',
-      completed: false,
-    };
-    setTasks((prev) => {
-      const next = [item, ...prev];
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(next));
-        localStorage.setItem('campus_tasks', JSON.stringify(next));
-      }
-      return next;
-    });
-    setNewTaskTitle('');
-    void academicsService
-      .createTask({
+  const addTask = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!newTaskTitle.trim()) return;
+      const title = newTaskTitle.trim();
+      const tempId = `task-${Date.now()}`;
+      const item: AcademicTask = {
+        id: tempId,
         title,
         category: newTaskCategory,
         priority: newTaskPriority,
-        dueDate: 'Due soon',
-      })
-      .then((created) => {
-        if (created?.id) {
-          setTasks((prev) =>
-            prev.map((t) => (t.id === tempId ? { ...t, id: created.id } : t)),
-          );
+        dueDateText: 'Due soon',
+        completed: false,
+      };
+      setTasks((prev) => {
+        const next = [item, ...prev];
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`${storagePrefix}_tasks`, JSON.stringify(next));
+          localStorage.setItem('campus_tasks', JSON.stringify(next));
         }
+        return next;
       });
-  };
+      setNewTaskTitle('');
+      void academicsService
+        .createTask({
+          title,
+          category: newTaskCategory,
+          priority: newTaskPriority,
+          dueDate: 'Due soon',
+        })
+        .then((created) => {
+          if (created?.id) {
+            setTasks((prev) =>
+              prev.map((t) => (t.id === tempId ? { ...t, id: created.id } : t)),
+            );
+          }
+        });
+    },
+    [newTaskCategory, newTaskPriority, newTaskTitle, storagePrefix],
+  );
 
   const deleteTask = useCallback(
     (taskId: string) => {
@@ -927,49 +930,94 @@ export function useAcademicsCoursework(
     [handleCreateNotice, storagePrefix, setTasks],
   );
 
-  return {
-    assignments: assignments.filter((a) => assignmentFilter === 'All' || a.status === assignmentFilter),
-    assignmentFilter,
-    setAssignmentFilter,
-    updateAssignmentStatus,
-    handleCreateAssignment,
-    handleDeleteAssignment,
-    setAssignments,
-    practicals,
-    setPracticals,
-    markPracticalComplete,
-    handleCreatePractical,
-    handleUpdatePractical,
-    handleDeletePractical,
-    exams,
-    setExams,
-    handleCreateExam,
-    handleUpdateExam,
-    handleDeleteExam,
-    attendance,
-    logAttendance,
-    addCustomAttendanceSubject,
-    deleteAttendanceSubject,
-    notices,
-    setNotices,
-    markNoticeAsRead,
-    handleCreateNotice,
-    driveFiles,
-    toggleStarFile,
-    isUploadModalOpen,
-    setIsUploadModalOpen,
-    handleUploadFile,
-    tasks,
-    setTasks,
-    newTaskTitle,
-    setNewTaskTitle,
-    newTaskCategory,
-    setNewTaskCategory,
-    newTaskPriority,
-    setNewTaskPriority,
-    addTask,
-    deleteTask,
-    toggleTaskCompletion,
-    importFromWhatsApp,
-  };
+  const filteredAssignments = useMemo(
+    () =>
+      assignments.filter(
+        (a) => assignmentFilter === 'All' || a.status === assignmentFilter,
+      ),
+    [assignments, assignmentFilter],
+  );
+
+  return useMemo(
+    () => ({
+      assignments: filteredAssignments,
+      assignmentFilter,
+      setAssignmentFilter,
+      updateAssignmentStatus,
+      handleCreateAssignment,
+      handleDeleteAssignment,
+      setAssignments,
+      practicals,
+      setPracticals,
+      markPracticalComplete,
+      handleCreatePractical,
+      handleUpdatePractical,
+      handleDeletePractical,
+      exams,
+      setExams,
+      handleCreateExam,
+      handleUpdateExam,
+      handleDeleteExam,
+      attendance,
+      logAttendance,
+      addCustomAttendanceSubject,
+      deleteAttendanceSubject,
+      notices,
+      setNotices,
+      markNoticeAsRead,
+      handleCreateNotice,
+      driveFiles,
+      toggleStarFile,
+      isUploadModalOpen,
+      setIsUploadModalOpen,
+      handleUploadFile,
+      tasks,
+      setTasks,
+      newTaskTitle,
+      setNewTaskTitle,
+      newTaskCategory,
+      setNewTaskCategory,
+      newTaskPriority,
+      setNewTaskPriority,
+      addTask,
+      deleteTask,
+      toggleTaskCompletion,
+      importFromWhatsApp,
+    }),
+    [
+      filteredAssignments,
+      assignmentFilter,
+      updateAssignmentStatus,
+      handleCreateAssignment,
+      handleDeleteAssignment,
+      practicals,
+      markPracticalComplete,
+      handleCreatePractical,
+      handleUpdatePractical,
+      handleDeletePractical,
+      exams,
+      handleCreateExam,
+      handleUpdateExam,
+      handleDeleteExam,
+      attendance,
+      logAttendance,
+      addCustomAttendanceSubject,
+      deleteAttendanceSubject,
+      notices,
+      markNoticeAsRead,
+      handleCreateNotice,
+      driveFiles,
+      toggleStarFile,
+      isUploadModalOpen,
+      handleUploadFile,
+      tasks,
+      newTaskTitle,
+      newTaskCategory,
+      newTaskPriority,
+      addTask,
+      deleteTask,
+      toggleTaskCompletion,
+      importFromWhatsApp,
+    ],
+  );
 }

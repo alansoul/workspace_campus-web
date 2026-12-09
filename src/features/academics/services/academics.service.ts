@@ -440,9 +440,11 @@ export const academicsService = {
     effectiveDate?: string;
     universityId?: string | null;
   }): Promise<{ success: boolean }> {
+    const cleanPayload = { ...payload };
+    delete cleanPayload.universityId;
     return apiFetch<{ success: boolean }>('/universities/timetable', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(cleanPayload),
     });
   },
 
