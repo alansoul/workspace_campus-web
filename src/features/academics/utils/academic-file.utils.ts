@@ -101,9 +101,68 @@ export function useResolvedAcademicMediaUrl(rawUrl?: string | null): string | nu
   return null;
 }
 
+export function shouldProxyExternalAcademicUrl(url: string, forceDownload: boolean): boolean {
+  try {
+    const parsed = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'https://northstar.local');
+    const host = parsed.hostname.toLowerCase();
+    const pathLower = parsed.pathname.toLowerCase();
+    const isCloudinary = host.endsWith('.cloudinary.com') || host === 'cloudinary.com';
+    const isPdfOrRaw = pathLower.endsWith('.pdf') || pathLower.includes('/raw/upload/');
+    if (isCloudinary && (isPdfOrRaw || forceDownload)) {
+      return true;
+    }
+    if (forceDownload && (host === 'drive.google.com' || host === 'docs.google.com' || host.endsWith('.r2.cloudflarestorage.com') || host === 'storage.googleapis.com')) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Fetches an authenticated Blob object URL so PDFs & images can be previewed inline
+ * without browser cross-origin / Cloudinary raw delivery blocks.
+ */
+export async function fetchAcademicFileBlobUrl(
+  rawUrl?: string | null,
+  fileName = 'document.pdf',
+): Promise<{ blobUrl: string; mimeType: string } | null> {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  const url = rawUrl.trim();
+  if (url.startsWith('data:') || url.startsWith('blob:')) {
+    return { blobUrl: url, mimeType: url.startsWith('data:image/') ? 'image/png' : 'application/pdf' };
+  }
+
+  try {
+    const useDirectCampusPath = isProtectedCampusAssetUrl(url);
+    const useProxy = !useDirectCampusPath && shouldProxyExternalAcademicUrl(url, true);
+    if (!useDirectCampusPath && !useProxy) {
+      return null;
+    }
+
+    const response = useDirectCampusPath
+      ? await axiosInstance.get<Blob>(normalizeAxiosApiPath(url), { responseType: 'blob' })
+      : await axiosInstance.get<Blob>('/chat/proxy-file', {
+          params: { url, name: fileName, download: '0' },
+          responseType: 'blob',
+        });
+
+    const blob = response.data;
+    if (!blob || blob.size === 0) return null;
+    const blobUrl = URL.createObjectURL(blob);
+    return {
+      blobUrl,
+      mimeType: blob.type || (fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Opens or downloads a file safely across protected /api/chat/files/*,
- * Google Drive proxy URLs, Data URLs, and public HTTPS links.
+ * Cloudinary /raw/upload PDFs, Google Drive proxy URLs, Data URLs, and public HTTPS links.
  */
 export async function openOrDownloadAcademicFile(
   rawUrl?: string | null,
@@ -132,12 +191,24 @@ export async function openOrDownloadAcademicFile(
     return;
   }
 
-  if (isProtectedCampusAssetUrl(url)) {
-    const reqPath = normalizeAxiosApiPath(url);
+  const useDirectProtected = isProtectedCampusAssetUrl(url);
+  const useBackendProxy = !useDirectProtected && shouldProxyExternalAcademicUrl(url, forceDownload);
+
+  if (useDirectProtected || useBackendProxy) {
     try {
-      const response = await axiosInstance.get<Blob>(reqPath, {
-        responseType: 'blob',
-      });
+      const response = useDirectProtected
+        ? await axiosInstance.get<Blob>(normalizeAxiosApiPath(url), {
+            params: forceDownload ? { download: '1' } : undefined,
+            responseType: 'blob',
+          })
+        : await axiosInstance.get<Blob>('/chat/proxy-file', {
+            params: {
+              url,
+              name: fileName,
+              download: forceDownload ? '1' : '0',
+            },
+            responseType: 'blob',
+          });
       const blob = response.data;
       if (!blob || blob.size === 0) {
         toast.error('Downloaded file is empty.');

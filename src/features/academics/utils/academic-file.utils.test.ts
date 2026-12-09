@@ -4,6 +4,7 @@ import {
   computeIiitSubjectCredits,
   getNextUpcomingExam,
   normalizeAxiosApiPath,
+  shouldProxyExternalAcademicUrl,
 } from './academic-file.utils';
 import {
   IIITNR_CSE_SEM1_SUBJECTS,
@@ -57,5 +58,23 @@ describe('academic-file.utils & IIIT credits', () => {
       { id: '3', subject: 'Later Exam', dateStr: '2099-12-20' },
     ]);
     expect(next?.id).toBe('2');
+  });
+
+  it('routes Cloudinary raw PDFs and cross-origin Drive downloads through proxy', () => {
+    expect(
+      shouldProxyExternalAcademicUrl(
+        'https://res.cloudinary.com/ddsqb8zgq/raw/upload/v1796772924/northstar/chat/pdf/diyipryztojixxtk2z2t.pdf',
+        false,
+      ),
+    ).toBe(true);
+    expect(
+      shouldProxyExternalAcademicUrl(
+        'https://drive.google.com/file/d/1AbC/view',
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      shouldProxyExternalAcademicUrl('https://res.cloudinary.com/demo/image/upload/avatar.jpg', false),
+    ).toBe(false);
   });
 });
