@@ -7,6 +7,7 @@ import {
   notifyAvatarUpdated,
 } from '@/features/chat/ui/CircleAvatar';
 import { circleApi } from '@/features/chat/services/circle.api';
+import { academicsService } from '../services/academics.service';
 import { getDayName } from '../utils/academics-date.utils';
 import type {
   StudentProfile,
@@ -245,8 +246,32 @@ export function useAcademicsProfile() {
   );
 
   const handleAvatarUpload = (file: File) => {
-    void compressImageToAvatarDataUrl(file).then(async (compressed) => {
+    void (async () => {
+      const compressed = await compressImageToAvatarDataUrl(file);
       if (compressed) {
+        try {
+          const uploaded = await academicsService.uploadAsset({
+            kind: 'student_avatar',
+            fileName: file.name || 'avatar.jpg',
+            mimeType: 'image/jpeg',
+            base64Data: compressed,
+          });
+          if (uploaded?.fileUrl) {
+            updateProfile({ avatarUrl: uploaded.fileUrl });
+            notifyAvatarUpdated(uploaded.fileUrl);
+            if (activeUser?.id) {
+              await academicsService
+                .updateMyStudentProfile({ avatarUrl: uploaded.fileUrl })
+                .catch(() => {});
+              await circleApi
+                .updateProfile({ avatarUrl: uploaded.fileUrl })
+                .catch(() => {});
+            }
+            return;
+          }
+        } catch {
+          // Fallback to local compressed preview if upload unavailable
+        }
         updateProfile({ avatarUrl: compressed });
         notifyAvatarUpdated(compressed);
         if (activeUser?.id) {
@@ -254,13 +279,22 @@ export function useAcademicsProfile() {
         }
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64Url = reader.result as string;
-        updateProfile({ avatarUrl: base64Url });
-      };
-      reader.readAsDataURL(file);
-    });
+      try {
+        const uploaded = await academicsService.uploadBinaryFile(file);
+        if (uploaded?.fileUrl) {
+          updateProfile({ avatarUrl: uploaded.fileUrl });
+          notifyAvatarUpdated(uploaded.fileUrl);
+          if (activeUser?.id) {
+            await academicsService
+              .updateMyStudentProfile({ avatarUrl: uploaded.fileUrl })
+              .catch(() => {});
+            await circleApi
+              .updateProfile({ avatarUrl: uploaded.fileUrl })
+              .catch(() => {});
+          }
+        }
+      } catch {}
+    })();
   };
 
   const currentDay = getDayName();
