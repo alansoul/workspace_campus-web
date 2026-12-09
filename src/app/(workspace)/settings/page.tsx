@@ -25,6 +25,8 @@ import {
   Mail,
   Building2,
   Sparkles,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 
 const MochiCanvas = dynamic(
@@ -47,6 +49,116 @@ export default function SettingsPage() {
   const { user, refreshSession, isLoading } = useAuthSession();
   const router = useRouter();
   const [isUnlinking, setIsUnlinking] = useState(false);
+  const [linkedEmails, setLinkedEmails] = useState<
+    Array<{ id: string; email: string; kind: string; createdAt?: string }>
+  >([]);
+  const [primaryEmail, setPrimaryEmail] = useState<string>('');
+  const [newAliasEmail, setNewAliasEmail] = useState('');
+  const [aliasOtp, setAliasOtp] = useState('');
+  const [aliasStep, setAliasStep] = useState<'input' | 'otp'>('input');
+  const [isLinkingAlias, setIsLinkingAlias] = useState(false);
+
+  const loadLinkedEmails = async () => {
+    try {
+      const { data } = await axiosInstance.get<{
+        primaryEmail?: string;
+        linkedEmails?: Array<{ id: string; email: string; kind: string; createdAt?: string }>;
+      }>('/auth/linked-emails');
+      if (data?.primaryEmail) setPrimaryEmail(data.primaryEmail);
+      if (Array.isArray(data?.linkedEmails)) setLinkedEmails(data.linkedEmails);
+    } catch {
+      // Non-fatal on offline load
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    axiosInstance
+      .get<{
+        primaryEmail?: string;
+        linkedEmails?: Array<{ id: string; email: string; kind: string; createdAt?: string }>;
+      }>('/auth/linked-emails')
+      .then(({ data }) => {
+        if (!active) return;
+        if (data?.primaryEmail) setPrimaryEmail(data.primaryEmail);
+        if (Array.isArray(data?.linkedEmails)) setLinkedEmails(data.linkedEmails);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const handleRequestAliasOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = newAliasEmail.trim().toLowerCase();
+    if (!target) return;
+    setIsLinkingAlias(true);
+    try {
+      const { data } = await axiosInstance.post<{ message?: string; alreadyLinkedToSelf?: boolean }>(
+        '/auth/linked-emails/request',
+        { email: target },
+      );
+      if (data?.alreadyLinkedToSelf) {
+        toast.info(data.message || 'Already connected to your account.');
+        setNewAliasEmail('');
+        return;
+      }
+      toast.success(data?.message || `Verification code sent to ${target}`);
+      setAliasStep('otp');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to send verification code.');
+    } finally {
+      setIsLinkingAlias(false);
+    }
+  };
+
+  const handleVerifyAliasOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = newAliasEmail.trim().toLowerCase();
+    if (!target || aliasOtp.trim().length < 6) return;
+    setIsLinkingAlias(true);
+    try {
+      const { data } = await axiosInstance.post<{
+        message?: string;
+        linkedEmails?: Array<{ id: string; email: string; kind: string; createdAt?: string }>;
+      }>('/auth/linked-emails/verify', {
+        email: target,
+        otp: aliasOtp.trim(),
+      });
+      toast.success(data?.message || 'Gmail linked successfully!');
+      if (Array.isArray(data?.linkedEmails)) {
+        setLinkedEmails(data.linkedEmails);
+      } else {
+        await loadLinkedEmails();
+      }
+      setNewAliasEmail('');
+      setAliasOtp('');
+      setAliasStep('input');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Invalid or expired verification code.');
+    } finally {
+      setIsLinkingAlias(false);
+    }
+  };
+
+  const handleRemoveAlias = async (id: string) => {
+    try {
+      const { data } = await axiosInstance.delete<{
+        message?: string;
+        linkedEmails?: Array<{ id: string; email: string; kind: string; createdAt?: string }>;
+      }>(`/auth/linked-emails/${encodeURIComponent(id)}`);
+      toast.success(data?.message || 'Removed linked Gmail.');
+      if (Array.isArray(data?.linkedEmails)) {
+        setLinkedEmails(data.linkedEmails);
+      } else {
+        await loadLinkedEmails();
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Could not remove linked email.');
+    }
+  };
   const {
     settings: themeSettings,
     isDark,
@@ -412,6 +524,105 @@ export default function SettingsPage() {
                 Link campus email
               </Link>
             </>
+          )}
+        </section>
+
+        {/* Connected Sign-In Emails (Multi-Gmail Sync) */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Mail className="w-4 h-4 text-blue-600" /> Connected Sign-In Emails
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Connect your additional Gmail accounts so logging in on Web, Mobile, or Desktop with any of them opens this exact same campus workspace &amp; ID verification.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            {primaryEmail && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                <span className="font-mono text-slate-800 break-all">{primaryEmail}</span>
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold shrink-0">
+                  Primary
+                </span>
+              </div>
+            )}
+            {linkedEmails
+              .filter((le) => le.email !== primaryEmail && le.email !== institutionalEmail)
+              .map((le) => (
+                <div
+                  key={le.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
+                >
+                  <span className="font-mono text-slate-800 break-all">{le.email}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
+                      {le.kind}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAlias(le.id)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      aria-label={`Remove ${le.email}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          {aliasStep === 'input' ? (
+            <form onSubmit={handleRequestAliasOtp} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="email"
+                required
+                value={newAliasEmail}
+                onChange={(e) => setNewAliasEmail(e.target.value)}
+                placeholder="Add another Gmail (e.g. backup@gmail.com)"
+                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#1A73E8]"
+              />
+              <button
+                type="submit"
+                disabled={isLinkingAlias || !newAliasEmail.trim()}
+                className="px-4 py-2 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                {isLinkingAlias ? 'Sending...' : 'Connect Gmail'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyAliasOtp} className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={aliasOtp}
+                  onChange={(e) => setAliasOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 6-digit OTP"
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-[#1A73E8]"
+                />
+                <button
+                  type="submit"
+                  disabled={isLinkingAlias || aliasOtp.length < 6}
+                  className="px-4 py-2 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-sm font-semibold disabled:opacity-50 cursor-pointer transition shrink-0"
+                >
+                  {isLinkingAlias ? 'Verifying...' : 'Verify & Connect'}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAliasStep('input');
+                  setAliasOtp('');
+                }}
+                className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Use a different email
+              </button>
+            </form>
           )}
         </section>
 
