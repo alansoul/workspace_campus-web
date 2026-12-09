@@ -143,7 +143,6 @@ describe('Web Academics Parity & 10-Section Student Profile', () => {
   });
 
   it('CampusAiDrawer caps oversized screen context <= 14000 chars and allows adding, testing, and using a custom API key', async () => {
-    window.sessionStorage.clear();
     const postSpy = vi
       .spyOn(axiosInstance, 'post')
       .mockImplementation(async (url: string, body: unknown) => {

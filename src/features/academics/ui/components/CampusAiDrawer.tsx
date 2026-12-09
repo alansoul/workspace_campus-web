@@ -83,6 +83,9 @@ const THINKING_LEVELS: { id: GeminiThinkingLevel; label: string; desc: string }[
   { id: 'high', label: 'High', desc: 'Extra thorough' },
 ];
 
+// Held strictly in JS memory for the active SPA session — never written to localStorage/sessionStorage.
+let inMemorySessionApiKey = '';
+
 export function CampusAiDrawer({
   isOpen,
   onToggle,
@@ -105,20 +108,10 @@ export function CampusAiDrawer({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isThinkingFlyoutOpen, setIsThinkingFlyoutOpen] = useState(false);
 
-  // Settings & Custom API Key State (Tab Session Storage Only, Never Persisted in LocalStorage)
+  // Settings & Custom API Key State (In-Memory Session Only, Never Persisted to Disk/Web Storage)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [customApiKey, setCustomApiKey] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return window.sessionStorage?.getItem('northstar_atlas_session_key') || '';
-    }
-    return '';
-  });
-  const [apiKeyInput, setApiKeyInput] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.sessionStorage?.getItem('northstar_atlas_session_key') || '';
-    }
-    return '';
-  });
+  const [customApiKey, setCustomApiKey] = useState<string>(() => inMemorySessionApiKey);
+  const [apiKeyInput, setApiKeyInput] = useState<string>(() => inMemorySessionApiKey);
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{
     valid: boolean;
@@ -227,13 +220,11 @@ export function CampusAiDrawer({
         message: res.message,
       });
 
-      // Session-only save so it works across routes in the open tab without persisting to disk
+      // Session-only save in JS memory so it works across routes without writing secrets to Web Storage
       if (res.valid) {
         const clean = apiKeyInput.trim();
+        inMemorySessionApiKey = clean;
         setCustomApiKey(clean);
-        if (typeof window !== 'undefined') {
-          window.sessionStorage?.setItem('northstar_atlas_session_key', clean);
-        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Verification failed.';
@@ -246,24 +237,18 @@ export function CampusAiDrawer({
   const handleSaveApiKey = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = apiKeyInput.trim();
+    inMemorySessionApiKey = clean;
     setCustomApiKey(clean);
-    if (typeof window !== 'undefined') {
-      if (clean) {
-        window.sessionStorage?.setItem('northstar_atlas_session_key', clean);
-      } else {
-        window.sessionStorage?.removeItem('northstar_atlas_session_key');
-      }
-    }
     setIsSettingsOpen(false);
   };
 
   const handleClearApiKey = () => {
+    inMemorySessionApiKey = '';
     setCustomApiKey('');
     setApiKeyInput('');
     setTestResult(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('user_gemini_api_key');
-      window.sessionStorage?.removeItem('northstar_atlas_session_key');
     }
   };
 
