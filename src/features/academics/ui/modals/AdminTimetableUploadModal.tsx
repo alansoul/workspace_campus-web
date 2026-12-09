@@ -94,6 +94,16 @@ function deriveSubjectsFromTimetable(timetable: DayTimetable[]): SubjectItem[] {
   }));
 }
 
+function inferBranchFromFilename(fileName: string): BranchCode | null {
+  const upper = fileName.toUpperCase();
+  if (/\b(AIML|AI[\s_-]*ML)\b/.test(upper)) return 'AIML';
+  if (/\b(DSAI|DS[\s_-]*AI)\b/.test(upper)) return 'DSAI';
+  if (/\bECE\b/.test(upper)) return 'ECE';
+  if (/\bMECH\b/.test(upper)) return 'MECH';
+  if (/\bCSE\b/.test(upper)) return 'CSE';
+  return null;
+}
+
 export function AdminTimetableUploadModal({
   isOpen,
   onClose,
@@ -105,6 +115,15 @@ export function AdminTimetableUploadModal({
   const [selectedPreset, setSelectedPreset] = useState<'CSE_1' | 'ECE_1' | 'CUSTOM'>(
     currentBranch === 'ECE' ? 'ECE_1' : 'CSE_1'
   );
+  const [branchOverride, setBranchOverride] = useState<BranchCode | null>(null);
+  const [semesterOverride, setSemesterOverride] = useState<number | null>(null);
+  const [batchOverride, setBatchOverride] = useState<string | null>(null);
+  const targetBranch = branchOverride ?? currentBranch;
+  const targetSemester = semesterOverride ?? currentSemester;
+  const targetBatch = batchOverride ?? (currentBatch || 'All');
+  const setTargetBranch = setBranchOverride;
+  const setTargetSemester = setSemesterOverride;
+  const setTargetBatch = setBatchOverride;
   const [selectedFileName, setSelectedFileName] = useState('');
   const [customParsedData, setCustomParsedData] = useState<{
     institution?: string;
@@ -123,6 +142,12 @@ export function AdminTimetableUploadModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const detected = inferBranchFromFilename(file.name);
+    const activeBranch = detected || targetBranch;
+    if (detected) {
+      setTargetBranch(detected);
+    }
+
     setSelectedFileName(file.name);
     setIsParsing(true);
     setErrorMessage(null);
@@ -140,9 +165,9 @@ export function AdminTimetableUploadModal({
             {
               fileBase64: base64Data,
               mimeType: file.type || 'application/pdf',
-              branch: currentBranch,
-              semester: currentSemester,
-              batch: currentBatch || 'All',
+              branch: activeBranch,
+              semester: targetSemester,
+              batch: targetBatch || 'All',
             },
           );
 
@@ -186,7 +211,7 @@ export function AdminTimetableUploadModal({
 
               setSelectedPreset('CUSTOM');
               setStatusMessage(
-                `✓ Gemini extracted ${formattedTimetable.length} days and ${derivedSubjects.length} unique courses!`,
+                `✓ Extracted ${formattedTimetable.length} days and ${derivedSubjects.length} courses for ${activeBranch} · Sem ${targetSemester}!`,
               );
               setIsParsing(false);
               return;
@@ -197,11 +222,18 @@ export function AdminTimetableUploadModal({
           setErrorMessage(data.error || 'Server failed to extract timetable.');
           setIsParsing(false);
         } catch (err: unknown) {
-          const msg =
-            err instanceof Error
+          const axiosErr = err as { response?: { data?: { message?: string; error?: string } } };
+          const serverMsg =
+            axiosErr?.response?.data?.error ||
+            axiosErr?.response?.data?.message ||
+            (err instanceof Error
               ? err.message
-              : 'Network connection error while connecting to campus-api.';
-          setErrorMessage(msg);
+              : 'Network connection error while connecting to campus-api.');
+          setErrorMessage(
+            serverMsg.includes('is not valid JSON')
+              ? 'AI Vision could not read a clear timetable grid from this image/PDF. Try a clearer image or PDF.'
+              : serverMsg,
+          );
           setIsParsing(false);
         }
       };
@@ -216,9 +248,9 @@ export function AdminTimetableUploadModal({
     if (selectedPreset === 'CUSTOM' && customParsedData) {
       onApplyTimetable({
         institution: customParsedData.institution || 'Dr. SPM IIIT Naya Raipur',
-        branch: currentBranch,
-        semester: currentSemester,
-        batch: currentBatch || 'All',
+        branch: targetBranch,
+        semester: targetSemester,
+        batch: targetBatch || 'All',
         roomNo: customParsedData.roomNo || 'Room 138',
         effectiveDate: customParsedData.effectiveDate || '24/08/2026',
         timetable: customParsedData.timetable,
@@ -234,8 +266,8 @@ export function AdminTimetableUploadModal({
     onApplyTimetable({
       institution: config.institution,
       branch,
-      semester: currentSemester,
-      batch: currentBatch || 'All',
+      semester: targetSemester,
+      batch: targetBatch || 'All',
       roomNo: config.roomNo,
       effectiveDate: config.effectiveDate,
       timetable: config.timetable,
@@ -270,9 +302,9 @@ export function AdminTimetableUploadModal({
               </h3>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Active Scope:{' '}
+              Target Scope:{' '}
               <span className="font-semibold text-slate-700 dark:text-slate-200">
-                {currentBranch} · Semester {currentSemester}
+                {targetBranch} · Semester {targetSemester} · {targetBatch}
               </span>
             </p>
           </div>
@@ -286,6 +318,46 @@ export function AdminTimetableUploadModal({
         </div>
 
         <div className="space-y-4 pt-2">
+          {/* Target Branch / Semester / Batch */}
+          <div className="grid grid-cols-3 gap-2">
+            <select
+              value={targetBranch}
+              onChange={(e) => setTargetBranch(e.target.value as BranchCode)}
+              aria-label="Target branch"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#131C31] px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-hidden cursor-pointer"
+            >
+              <option value="CSE">CSE</option>
+              <option value="ECE">ECE</option>
+              <option value="AIML">AIML</option>
+              <option value="DSAI">DSAI</option>
+              <option value="MECH">MECH</option>
+            </select>
+            <select
+              value={targetSemester}
+              onChange={(e) => setTargetSemester(Number(e.target.value))}
+              aria-label="Target semester"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#131C31] px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-hidden cursor-pointer"
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                <option key={s} value={s}>
+                  Sem {s}
+                </option>
+              ))}
+            </select>
+            <select
+              value={targetBatch}
+              onChange={(e) => setTargetBatch(e.target.value)}
+              aria-label="Target batch"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#131C31] px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-hidden cursor-pointer"
+            >
+              <option value="All">All Batches</option>
+              <option value="Batch A">Batch A</option>
+              <option value="Batch B">Batch B</option>
+              <option value="Lab B1">Lab B1</option>
+              <option value="Lab B2">Lab B2</option>
+            </select>
+          </div>
+
           {/* Presets */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">

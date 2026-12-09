@@ -435,6 +435,7 @@ export const academicsService = {
     semester: number;
     batch?: string;
     schedule: DayTimetable[];
+    subjects?: unknown[];
     roomNo?: string;
     effectiveDate?: string;
     universityId?: string | null;
