@@ -18,7 +18,7 @@ import {
   CAMPUS_TIMETABLES_REGISTRY,
 } from '../data/academics.data';
 
-export type BranchCode = 'CSE' | 'ECE' | 'DSAI' | 'MECH';
+export type BranchCode = 'CSE' | 'ECE' | 'AIML' | 'DSAI' | 'MECH';
 export type BatchCode = 'All' | 'Batch A' | 'Batch B' | 'Lab B1' | 'Lab B2';
 
 export interface CustomTimetablePayload {
@@ -205,7 +205,7 @@ export function useAcademicsProfile() {
 
       if (updatedData.branch) {
         const cleanBranch = updatedData.branch.replace('B.Tech · ', '') as BranchCode;
-        if (['CSE', 'ECE', 'DSAI', 'MECH'].includes(cleanBranch)) {
+        if (['CSE', 'ECE', 'AIML', 'DSAI', 'MECH'].includes(cleanBranch)) {
           setSelectedBranch(cleanBranch);
         }
       }

@@ -67,6 +67,7 @@ export function AcademicsHeader({
           >
             <option value="CSE" className="dark:bg-slate-900">CSE</option>
             <option value="ECE" className="dark:bg-slate-900">ECE</option>
+            <option value="AIML" className="dark:bg-slate-900">AIML</option>
             <option value="DSAI" className="dark:bg-slate-900">DSAI</option>
             <option value="MECH" className="dark:bg-slate-900">MECH</option>
           </select>

@@ -33,7 +33,7 @@ import { toast } from 'sonner';
 
 
 // Exported type for timetable modals and view routing
-export type BranchCode = 'CSE' | 'ECE' | 'DSAI' | 'MECH';
+export type BranchCode = 'CSE' | 'ECE' | 'AIML' | 'DSAI' | 'MECH';
 
 export function useAcademicsWorkspace() {
   const [activeTab, setActiveTab] = useState<AcademicTab>('timetable');
@@ -139,6 +139,15 @@ export function useAcademicsWorkspace() {
         setLiveTimetable(normalizedSchedule);
         if (data.roomNo) setLiveRoomNo(data.roomNo);
         if (data.effectiveDate) setLiveEffectiveDate(data.effectiveDate);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('academics:subjects-dirty'));
+        }
+      } else if (data?.schedule && Array.isArray(data.schedule)) {
+        const branchKey = `${profileModule.selectedBranch}_${profileModule.selectedSemester}`;
+        const hasStaticFallback = branchKey === 'CSE_1' || branchKey === 'ECE_1';
+        if (!hasStaticFallback) {
+          setLiveTimetable([]);
+        }
       }
     } catch (err) {
       console.warn('Could not fetch updated timetable:', err);
@@ -230,6 +239,7 @@ export function useAcademicsWorkspace() {
           semester: Number(data.semester || profileModule.selectedSemester),
           batch: data.batch || profileModule.selectedBatch,
           schedule: data.timetable,
+          subjects: data.subjects,
           roomNo: data.roomNo || profileModule.roomNo,
           effectiveDate: data.effectiveDate || profileModule.effectiveDate,
           universityId: currentUniversityId,
@@ -239,12 +249,17 @@ export function useAcademicsWorkspace() {
           new CustomEvent('timetable:updated', {
             detail: {
               branch: data.branch || profileModule.selectedBranch,
-              semester: data.semester || profileModule.selectedSemester,
+              semester: Number(data.semester || profileModule.selectedSemester),
             },
           }),
         );
+        window.dispatchEvent(new CustomEvent('academics:subjects-dirty'));
+        toast.success(
+          `${data.branch || profileModule.selectedBranch} Sem ${data.semester || profileModule.selectedSemester} timetable deployed & synced across all platforms.`,
+        );
       } catch (err) {
         console.error('Failed to sync timetable to PostgreSQL:', err);
+        toast.error('Could not save timetable to database. Check backend status and retry.');
       }
     },
     [profileModule, currentUniversityId],
@@ -1015,6 +1030,16 @@ export function useAcademicsWorkspace() {
     branch: profileModule.selectedBranch,
     semester: profileModule.selectedSemester,
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleSubjectsDirty = () => {
+      void extensions.refreshSubjects();
+    };
+    window.addEventListener('academics:subjects-dirty', handleSubjectsDirty);
+    return () =>
+      window.removeEventListener('academics:subjects-dirty', handleSubjectsDirty);
+  }, [extensions]);
 
   const liveConnectors = useMemo<McpConnector[]>(() => {
     const gmailLive = connectors.find((c) => c.id === 'gmail');
