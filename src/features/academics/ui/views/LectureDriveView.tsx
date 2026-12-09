@@ -1,9 +1,44 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { DriveFile } from '../../types/academics.types';
-import { openOrDownloadAcademicFile } from '../../utils/academic-file.utils';
+import * as academicFileUtils from '../../utils/academic-file.utils';
+
+function getFileFormatBadge(file: DriveFile): {
+  label: string;
+  classes: string;
+} {
+  const probe = `${file.name} ${file.fileUrl || ''}`.toLowerCase();
+  if (probe.includes('.ppt')) {
+    return {
+      label: 'PPT',
+      classes: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    };
+  }
+  if (probe.includes('.doc') || probe.includes('.txt')) {
+    return {
+      label: 'DOC',
+      classes: 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    };
+  }
+  if (/\.(png|jpg|jpeg|webp|gif)\b/.test(probe)) {
+    return {
+      label: 'IMG',
+      classes: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    };
+  }
+  return {
+    label: 'PDF',
+    classes: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
+  };
+}
+
+function formatDriveTitle(raw: string): string {
+  const fn = academicFileUtils.cleanAcademicText;
+  const cleaned = typeof fn === 'function' ? fn(raw) : raw;
+  return cleaned.replace(/\s+/g, ' ').trim();
+}
 
 interface LectureDriveViewProps {
   files: DriveFile[];
@@ -15,7 +50,21 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null); // <-- Add this state
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    file: DriveFile;
+    blobUrl: string | null;
+    mimeType: string;
+    loading: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewState?.blobUrl && previewState.blobUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewState.blobUrl);
+      }
+    };
+  }, [previewState]);
 
   // Close dropdown menu when clicking anywhere else on the screen
   React.useEffect(() => {
@@ -38,6 +87,47 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
     return matchesCategory && matchesSubject && matchesSearch;
   });
 
+  const openPreviewModal = async (file: DriveFile) => {
+    if (!file.fileUrl || file.fileUrl === '#') {
+      toast.info('No uploaded file is attached to this entry yet.');
+      return;
+    }
+    if (file.fileUrl.startsWith('blob:')) {
+      toast.error(
+        'This file link expired because it was uploaded in an earlier session. Please re-upload it.',
+      );
+      return;
+    }
+    setPreviewState({
+      file,
+      blobUrl: null,
+      mimeType: 'application/pdf',
+      loading: true,
+    });
+    const fetcher = academicFileUtils.fetchAcademicFileBlobUrl;
+    const result =
+      typeof fetcher === 'function'
+        ? await fetcher(file.fileUrl, file.name)
+        : null;
+    if (result?.blobUrl) {
+      setPreviewState({
+        file,
+        blobUrl: result.blobUrl,
+        mimeType: result.mimeType,
+        loading: false,
+      });
+      return;
+    }
+    setPreviewState({
+      file,
+      blobUrl: file.fileUrl,
+      mimeType: /\.(png|jpg|jpeg|webp|gif)\b/i.test(file.name)
+        ? 'image/png'
+        : 'application/pdf',
+      loading: false,
+    });
+  };
+
   // Authenticated Safe Downloader & Viewer
   const handleFileAction = async (file: DriveFile, forceDownload: boolean) => {
     if (file.fileUrl && file.fileUrl.startsWith('blob:')) {
@@ -59,7 +149,7 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
 
     if (file.fileUrl && file.fileUrl !== '#' && host !== 'drive.campus.edu') {
       try {
-        await openOrDownloadAcademicFile(file.fileUrl, file.name, forceDownload);
+        await academicFileUtils.openOrDownloadAcademicFile(file.fileUrl, file.name, forceDownload);
         return;
       } catch {
         toast.error('Unable to open this document.');
@@ -125,7 +215,9 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredFiles.map((file) => (
+          {filteredFiles.map((file) => {
+            const badge = getFileFormatBadge(file);
+            return (
             <div
               key={file.id}
               className="bg-white/95 dark:bg-[#0F1626]/95 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800/90 shadow-xs hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all flex flex-col justify-between"
@@ -195,24 +287,31 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
                 </div>
 
                 <div className="flex items-start gap-3 mb-2">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
-                    PDF
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${badge.classes}`}>
+                    {badge.label}
                   </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2">
-                      {file.name}
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2 break-words">
+                      {formatDriveTitle(file.name)}
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">By {file.author}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 truncate">By {file.author}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex items-center justify-between gap-2 text-xs">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 font-medium truncate">
                   {file.size} · {file.uploadDate}
                 </span>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void openPreviewModal(file)}
+                    className="inline-flex items-center gap-1 font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    Preview
+                  </button>
                   <button
                     type="button"
                     onClick={() => void handleFileAction(file, false)}
@@ -231,7 +330,74 @@ export function LectureDriveView({ files, onToggleStar, onDeleteFile }: LectureD
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
+        </div>
+      )}
+
+      {previewState && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+          onClick={() => setPreviewState(null)}
+        >
+          <div
+            className="w-full max-w-4xl h-[82vh] bg-white dark:bg-[#0F1626] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {formatDriveTitle(previewState.file.name)}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {previewState.file.subject} · {previewState.file.category}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleFileAction(previewState.file, false)}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer"
+                >
+                  Open Tab ↗
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleFileAction(previewState.file, true)}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+                >
+                  Download ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewState(null)}
+                  className="px-2.5 py-1.5 text-xs font-bold rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="Close preview"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100 dark:bg-[#080C16] flex items-center justify-center overflow-hidden">
+              {previewState.loading ? (
+                <p className="text-xs font-medium text-slate-500">Loading document preview...</p>
+              ) : previewState.mimeType.startsWith('image/') && previewState.blobUrl ? (
+                <img
+                  src={previewState.blobUrl}
+                  alt={previewState.file.name}
+                  className="max-w-full max-h-full object-contain"
+                />
+              ) : previewState.blobUrl ? (
+                <iframe
+                  src={previewState.blobUrl}
+                  title={previewState.file.name}
+                  className="w-full h-full border-0"
+                />
+              ) : (
+                <p className="text-xs text-slate-500">Preview unavailable. Use Open Tab or Download.</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
