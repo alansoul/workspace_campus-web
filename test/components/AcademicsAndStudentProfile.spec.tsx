@@ -1,13 +1,15 @@
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { buildAcademicConnectorsConfig } from '../../src/features/academics/hooks/useAcademicExtensions';
 import { McpPluginsView } from '../../src/features/academics/ui/views/McpPluginsView';
 import { CalendarView } from '../../src/features/academics/ui/views/CalendarView';
 import { ExamsView } from '../../src/features/academics/ui/views/ExamsView';
 import { PracticalsView } from '../../src/features/academics/ui/views/PracticalsView';
 import { ProfileView } from '../../src/features/academics/ui/views/ProfileView';
+import { CampusAiDrawer } from '../../src/features/academics/ui/components/CampusAiDrawer';
+import { axiosInstance } from '../../src/lib/api';
 import { academicsService } from '../../src/features/academics/services/academics.service';
 
 const mockWorkspace = {
@@ -138,5 +140,89 @@ describe('Web Academics Parity & 10-Section Student Profile', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add Practical/i }));
     const dateInput = container.querySelector('input[type="date"]');
     expect(dateInput).toBeInTheDocument();
+  });
+
+  it('CampusAiDrawer caps oversized screen context <= 14000 chars and allows adding, testing, and using a custom API key', async () => {
+    window.sessionStorage.clear();
+    const postSpy = vi
+      .spyOn(axiosInstance, 'post')
+      .mockImplementation(async (url: string, body: unknown) => {
+        if (url === '/ai/validate-key') {
+          return {
+            data: { valid: true, status: 200, message: 'Groq API key is valid and active.' },
+          } as never;
+        }
+        if (url === '/ai/chat') {
+          const payload = body as { pageContext?: string; userApiKey?: string };
+          expect((payload.pageContext || '').length).toBeLessThanOrEqual(14000);
+          expect(payload.userApiKey).toBe('gsk_test_custom_key_123');
+          return {
+            data: { success: true, reply: 'Hello from custom key!' },
+          } as never;
+        }
+        return { data: {} } as never;
+      });
+
+    const hugeNotices = Array.from({ length: 6 }, (_, i) => ({
+      id: `n-${i}`,
+      title: `Notice ${i}`,
+      category: 'Circular' as const,
+      dateStr: 'Dec 9',
+      summary: 'X'.repeat(4000),
+      sender: 'Admin',
+      isImportant: false,
+      isUnread: true,
+    }));
+
+    render(
+      <CampusAiDrawer
+        isOpen={true}
+        onToggle={() => {}}
+        profile={{
+          id: 'stu-1',
+          name: 'Alan Soul',
+          avatarText: 'AS',
+          branch: 'CSE',
+          semester: 1,
+          section: 'A',
+          email: 'alan@iiitnr.edu.in',
+          collegeName: 'IIIT NR',
+          academicYear: '2026-27',
+          rollNumber: '21CSE1042',
+          batch: 'All',
+          mentor: 'Dr. Mentor',
+          cgpa: '9.0',
+          avgAttendance: 90,
+          syllabusCovered: 65,
+          assignmentsSubmitted: '4/5',
+          practicalsDone: '3/4',
+          openTasksCount: 2,
+        }}
+        notices={hugeNotices}
+        activeTab="notices"
+      />,
+    );
+
+    const settingsBtn = screen.getByTitle('Configure & Test Gemini API Key');
+    fireEvent.click(settingsBtn);
+
+    const keyInput = screen.getByPlaceholderText('AIzaSy... / gsk_... / hf_... / sk-...');
+    fireEvent.change(keyInput, { target: { value: 'gsk_test_custom_key_123' } });
+    fireEvent.click(screen.getByText('⚡ Test Key'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Groq API key is valid and active.')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Save & Close'));
+
+    const promptInput = screen.getByPlaceholderText(/Ask Atlas/i);
+    fireEvent.change(promptInput, { target: { value: 'hello' } });
+    fireEvent.submit(promptInput.closest('form')!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Hello from custom key!')).toBeInTheDocument();
+    });
+    expect(postSpy).toHaveBeenCalledWith('/ai/chat', expect.objectContaining({ userApiKey: 'gsk_test_custom_key_123' }));
+    postSpy.mockRestore();
   });
 });

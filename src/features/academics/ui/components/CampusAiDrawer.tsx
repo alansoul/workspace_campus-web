@@ -105,10 +105,20 @@ export function CampusAiDrawer({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isThinkingFlyoutOpen, setIsThinkingFlyoutOpen] = useState(false);
 
-  // Settings & Custom API Key State (In-Memory Only, Never Stored in LocalStorage)
+  // Settings & Custom API Key State (Tab Session Storage Only, Never Persisted in LocalStorage)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [customApiKey, setCustomApiKey] = useState<string>('');
-  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [customApiKey, setCustomApiKey] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return window.sessionStorage?.getItem('northstar_atlas_session_key') || '';
+    }
+    return '';
+  });
+  const [apiKeyInput, setApiKeyInput] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.sessionStorage?.getItem('northstar_atlas_session_key') || '';
+    }
+    return '';
+  });
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{
     valid: boolean;
@@ -186,8 +196,8 @@ export function CampusAiDrawer({
   }, [initialPrompt, onClearInitialPrompt]);
 
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (isOpen && typeof messagesEndRef.current?.scrollIntoView === 'function') {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
 
@@ -217,9 +227,13 @@ export function CampusAiDrawer({
         message: res.message,
       });
 
-      // In-Memory save only (session-based)
+      // Session-only save so it works across routes in the open tab without persisting to disk
       if (res.valid) {
-        setCustomApiKey(apiKeyInput.trim());
+        const clean = apiKeyInput.trim();
+        setCustomApiKey(clean);
+        if (typeof window !== 'undefined') {
+          window.sessionStorage?.setItem('northstar_atlas_session_key', clean);
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Verification failed.';
@@ -231,7 +245,15 @@ export function CampusAiDrawer({
 
   const handleSaveApiKey = (e: React.FormEvent) => {
     e.preventDefault();
-    setCustomApiKey(apiKeyInput.trim());
+    const clean = apiKeyInput.trim();
+    setCustomApiKey(clean);
+    if (typeof window !== 'undefined') {
+      if (clean) {
+        window.sessionStorage?.setItem('northstar_atlas_session_key', clean);
+      } else {
+        window.sessionStorage?.removeItem('northstar_atlas_session_key');
+      }
+    }
     setIsSettingsOpen(false);
   };
 
@@ -241,6 +263,7 @@ export function CampusAiDrawer({
     setTestResult(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('user_gemini_api_key');
+      window.sessionStorage?.removeItem('northstar_atlas_session_key');
     }
   };
 
@@ -360,11 +383,14 @@ Screen Tab: PROFILE
           .join('\n')
       : 'No personal tasks added';
 
-    // 9. Notices & Circulars
+    // 9. Notices & Circulars (kept compact so context never exceeds validation limits)
     const noticesSummary = notices.length
       ? notices
           .slice(0, 6)
-          .map((n) => `- [${n.category}] ${n.title} (${n.dateStr}): ${n.summary}`)
+          .map(
+            (n) =>
+              `- [${n.category}] ${n.title} (${n.dateStr}): ${(n.summary || '').slice(0, 220)}`,
+          )
           .join('\n')
       : 'No active notices';
 
@@ -413,7 +439,7 @@ ${tasksSummary}
 ${noticesSummary}
 `;
 
-    return scrubEmails(rawContext);
+    return scrubEmails(rawContext).slice(0, 14000);
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -726,7 +752,7 @@ ${noticesSummary}
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="bg-white dark:bg-[#0F1626] w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-white text-base">Gemini API Key & Testing</h3>
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">AI Provider Key & Testing</h3>
               <button
                 type="button"
                 onClick={() => setIsSettingsOpen(false)}
@@ -737,13 +763,13 @@ ${noticesSummary}
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              Paste your Google AI Studio key below and click <strong>Test Connection</strong> to verify that your key is valid and has active quota.
+              Paste your <strong>Gemini</strong> (<code>AIzaSy...</code>), <strong>Groq</strong> (<code>gsk_...</code>), <strong>Hugging Face</strong> (<code>hf_...</code>), or <strong>OpenAI</strong> (<code>sk-...</code>) key below and click <strong>Test Key</strong> to verify live connectivity.
             </p>
 
             <form onSubmit={handleSaveApiKey} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Google Gemini API Key
+                  Personal AI API Key (Optional)
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -753,7 +779,7 @@ ${noticesSummary}
                       setApiKeyInput(e.target.value);
                       setTestResult(null);
                     }}
-                    placeholder="AIzaSy... or AQ.Ab8..."
+                    placeholder="AIzaSy... / gsk_... / hf_... / sk-..."
                     className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 dark:bg-[#131C31] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono outline-hidden focus:border-indigo-500 focus:bg-white dark:focus:bg-[#162038]"
                   />
                   <button
