@@ -23,6 +23,7 @@ export function LinkCampusModal({ open, onClose }: LinkCampusModalProps) {
   const [step, setStep] = useState<'input' | 'otp'>('input');
   const [isLoading, setIsLoading] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [ownershipNotice, setOwnershipNotice] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -35,6 +36,7 @@ export function LinkCampusModal({ open, onClose }: LinkCampusModalProps) {
 
   const handleClose = () => {
     setInlineError(null);
+    setOwnershipNotice(null);
     onClose();
   };
 
@@ -42,14 +44,30 @@ export function LinkCampusModal({ open, onClose }: LinkCampusModalProps) {
     e.preventDefault();
     setIsLoading(true);
     setInlineError(null);
+    setOwnershipNotice(null);
 
     try {
       const { data: res } = await axiosInstance.post<{
         message: string;
         universityName?: string;
+        existingCampusAccountFound?: boolean;
+        alreadyLinkedToSelf?: boolean;
       }>('/auth/campus/link/request', {
         institutionalEmail: institutionalEmail.trim().toLowerCase(),
       });
+
+      if (res.alreadyLinkedToSelf) {
+        toast.success(res.message || 'Already linked to this account.');
+        await refreshSession();
+        handleClose();
+        return;
+      }
+
+      if (res.existingCampusAccountFound) {
+        setOwnershipNotice(
+          'This university email already has a Northstar campus profile. Enter the 6-digit OTP from your university mailbox to prove ownership and connect this Gmail across all your devices.',
+        );
+      }
 
       toast.success(res.message || 'Verification code sent to your email!');
       setStep('otp');
@@ -128,8 +146,15 @@ export function LinkCampusModal({ open, onClose }: LinkCampusModalProps) {
           <code className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
             student@univ.edu.in
           </code>
-          ) to unlock Academics, course PYQs, and campus channels.
+          ) to unlock Academics, PYQs, and campus sync across all your Gmail sign-ins. Only someone with access to the campus inbox OTP can connect it.
         </p>
+
+        {ownershipNotice && (
+          <div className="mb-4 rounded-xl border border-blue-200 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-blue-800 dark:text-blue-200">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+            <span className="leading-snug">{ownershipNotice}</span>
+          </div>
+        )}
 
         {inlineError && (
           <div
