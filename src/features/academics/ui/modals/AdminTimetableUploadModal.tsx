@@ -44,6 +44,7 @@ interface RawParsedDay {
 
 interface RawOcrResponse {
   success?: boolean;
+  modelUsed?: string;
   data?: {
     institution?: string;
     roomNo?: string;
@@ -211,7 +212,7 @@ export function AdminTimetableUploadModal({
 
               setSelectedPreset('CUSTOM');
               setStatusMessage(
-                `✓ Extracted ${formattedTimetable.length} days and ${derivedSubjects.length} courses for ${activeBranch} · Sem ${targetSemester}!`,
+                `✓ Extracted ${formattedTimetable.length} days and ${derivedSubjects.length} courses for ${activeBranch} · Sem ${targetSemester}${data.modelUsed ? ` (${data.modelUsed})` : ''}!`,
               );
               setIsParsing(false);
               return;
