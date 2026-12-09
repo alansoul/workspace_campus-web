@@ -38,8 +38,10 @@ export function isProtectedCampusAssetUrl(url?: string | null): boolean {
   if (!url) return false;
   return (
     url.includes('/api/chat/files/') ||
+    url.includes('/api/chat/proxy-file') ||
     url.includes('/api/universities/drive/files/') ||
-    url.includes('/chat/files/')
+    url.includes('/chat/files/') ||
+    url.includes('/chat/proxy-file')
   );
 }
 

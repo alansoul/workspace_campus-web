@@ -1,7 +1,7 @@
 // campus-web/src/features/academics/hooks/useAcademicsWorkspace.ts
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getFormattedToday, getLiveGreeting } from '../utils/academics-date.utils';
 import { computeIiitSubjectCredits } from '../utils/academic-file.utils';
 import type {
@@ -34,6 +34,11 @@ import { toast } from 'sonner';
 
 // Exported type for timetable modals and view routing
 export type BranchCode = 'CSE' | 'ECE' | 'AIML' | 'DSAI' | 'MECH';
+
+// Global cross-instance throttles so mounting multiple views never triggers parallel poll/sync loops
+let globalLastTimetablePollAt = 0;
+let globalLastAutoSyncAttemptAt = 0;
+let globalAutoSyncRunning = false;
 
 export function useAcademicsWorkspace() {
   const [activeTab, setActiveTab] = useState<AcademicTab>('timetable');
@@ -154,44 +159,37 @@ export function useAcademicsWorkspace() {
     }
   }, [profileModule.selectedBranch, profileModule.selectedSemester, profileModule.selectedBatch, currentUniversityId]);
 
-  // Defer initial execution and poll every 60s + debounced focus (respects background tabs & 429 backoff)
+  // Defer initial execution and poll calmly every 90s across all hook instances (respects background tabs & 429 backoff)
   useEffect(() => {
-    let lastFetchedAt = 0;
     let cooldownUntil = 0;
 
     const safeRefresh = async (force = false) => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const now = Date.now();
       if (now < cooldownUntil) return;
-      if (!force && now - lastFetchedAt < 25000) return;
-      lastFetchedAt = now;
+      if (!force && now - globalLastTimetablePollAt < 85_000) return;
+      globalLastTimetablePollAt = now;
       try {
         await refreshTimetable();
       } catch (err: unknown) {
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 429 || status === 502 || status === 503) {
-          cooldownUntil = Date.now() + 60000;
+          cooldownUntil = Date.now() + 60_000;
         }
       }
     };
 
     const timer = setTimeout(() => {
-      void safeRefresh(true);
-    }, 100);
+      void safeRefresh(Date.now() - globalLastTimetablePollAt > 20_000);
+    }, 150);
 
     const pollInterval = setInterval(() => {
       void safeRefresh(false);
-    }, 60000);
+    }, 90_000);
 
-    const handleFocus = () => {
-      void safeRefresh(false);
-    };
-
-    window.addEventListener('focus', handleFocus);
     return () => {
       clearTimeout(timer);
       clearInterval(pollInterval);
-      window.removeEventListener('focus', handleFocus);
     };
   }, [refreshTimetable]);
 
@@ -259,7 +257,11 @@ export function useAcademicsWorkspace() {
         );
       } catch (err) {
         console.error('Failed to sync timetable to PostgreSQL:', err);
-        toast.error('Could not save timetable to database. Check backend status and retry.');
+        const detail =
+          err instanceof Error && err.message.trim().length > 0
+            ? err.message
+            : 'Could not save timetable to database. Check backend status and retry.';
+        toast.error(detail);
       }
     },
     [profileModule, currentUniversityId],
@@ -1031,15 +1033,16 @@ export function useAcademicsWorkspace() {
     semester: profileModule.selectedSemester,
   });
 
+  const refreshSubjectsFn = extensions.refreshSubjects;
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleSubjectsDirty = () => {
-      void extensions.refreshSubjects();
+      void refreshSubjectsFn();
     };
     window.addEventListener('academics:subjects-dirty', handleSubjectsDirty);
     return () =>
       window.removeEventListener('academics:subjects-dirty', handleSubjectsDirty);
-  }, [extensions]);
+  }, [refreshSubjectsFn]);
 
   const liveConnectors = useMemo<McpConnector[]>(() => {
     const gmailLive = connectors.find((c) => c.id === 'gmail');
@@ -1135,6 +1138,19 @@ export function useAcademicsWorkspace() {
     return res;
   }, [handleFullInboxSync, courseworkModule]);
 
+  const syncHandlersRef = useRef({
+    runFullCampusInboxSync,
+    refreshDriveStatus: extensions.refreshDriveStatus,
+    runDriveSyncNow,
+  });
+  useEffect(() => {
+    syncHandlersRef.current = {
+      runFullCampusInboxSync,
+      refreshDriveStatus: extensions.refreshDriveStatus,
+      runDriveSyncNow,
+    };
+  });
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -1158,8 +1174,8 @@ export function useAcademicsWorkspace() {
       if (isDriveJustConnected) {
         url.searchParams.delete('drive_connected');
         window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-        void extensions.refreshDriveStatus();
-        void runDriveSyncNow();
+        void syncHandlersRef.current.refreshDriveStatus();
+        void syncHandlersRef.current.runDriveSyncNow();
       }
 
       if (isJustConnected) {
@@ -1172,28 +1188,34 @@ export function useAcademicsWorkspace() {
       const now = Date.now();
       const tenMinutes = 10 * 60 * 1000;
 
+      // Single-flight global throttle so state updates or multi-mounted views never trigger a sync loop
+      if (globalAutoSyncRunning && !isJustConnected) return;
+      if (!isJustConnected && now - globalLastAutoSyncAttemptAt < 120_000) return;
+
       if (isJustConnected || !lastSyncTime || now - Number(lastSyncTime) > tenMinutes) {
-        runFullCampusInboxSync()
+        globalLastAutoSyncAttemptAt = now;
+        globalAutoSyncRunning = true;
+        syncHandlersRef.current
+          .runFullCampusInboxSync()
           .then((res) => {
             if (res?.success) {
               localStorage.setItem('last_auto_inbox_sync', String(Date.now()));
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            globalAutoSyncRunning = false;
+          });
       }
     };
 
-    const initialTimer = setTimeout(triggerSync, 100);
-    const interval = setInterval(triggerSync, 2 * 60 * 1000);
-    window.addEventListener('focus', triggerSync);
+    const initialTimer = setTimeout(triggerSync, 400);
 
     return () => {
       isMounted = false;
       clearTimeout(initialTimer);
-      clearInterval(interval);
-      window.removeEventListener('focus', triggerSync);
     };
-  }, [runFullCampusInboxSync, extensions, runDriveSyncNow]);
+  }, []);
 
   const resolvedSubjects = useMemo(() => {
     const rawBase =
