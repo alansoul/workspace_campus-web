@@ -20,6 +20,7 @@ import {
   INITIAL_EVENTS,
   INITIAL_MCP_CONNECTORS,
 } from '../data/academics.data';
+import { clearApiGetCache } from '@/lib/api';
 import { academicsService } from '../services/academics.service';
 import type { DayTimetable } from '../types/academics.types';
 import { useAcademicsProfile } from './useAcademicsProfile';
@@ -1114,6 +1115,8 @@ export function useAcademicsWorkspace() {
 
   const runFullCampusInboxSync = useCallback(async () => {
     const res = await handleFullInboxSync();
+    // Bust 20s GET cache so UI immediately renders freshly synced/repaired Cloudinary attachment URLs
+    clearApiGetCache('/universities');
     // Refresh structured Postgres tables after 30-day Gmail sync (exams, practicals, assignments, notices, events)
     try {
       const [dbExams, dbPracticals, dbAssignments, dbNotices] = await Promise.all([
@@ -1181,6 +1184,17 @@ export function useAcademicsWorkspace() {
       if (isJustConnected) {
         url.searchParams.delete('gmail_connected');
         window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+        localStorage.removeItem('last_auto_inbox_sync');
+      }
+
+      // One-time silent auto-heal per browser session so repaired cloud attachments sync without any manual click
+      const hasSessionHeal =
+        typeof window !== 'undefined' &&
+        window.sessionStorage?.getItem('northstar_auto_sync_healed') === '1';
+      if (!hasSessionHeal && typeof window !== 'undefined') {
+        try {
+          window.sessionStorage?.setItem('northstar_auto_sync_healed', '1');
+        } catch {}
         localStorage.removeItem('last_auto_inbox_sync');
       }
 
