@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_API_URL =
-  process.env.INTERNAL_API_URL ||
-  (process.env.NEXT_PUBLIC_API_URL &&
-  process.env.NEXT_PUBLIC_API_URL.startsWith('http')
-    ? process.env.NEXT_PUBLIC_API_URL
-    : process.env.NODE_ENV === 'production'
+  (
+    process.env.INTERNAL_API_URL ||
+    (process.env.NODE_ENV === 'production'
       ? 'https://workspace-campus-api-s0d3.onrender.com/api'
-      : 'http://localhost:4000/api'
+      : 'http://localhost:4000/api')
   ).replace(/\/+$/, '');
 
 export async function GET(request: NextRequest) {

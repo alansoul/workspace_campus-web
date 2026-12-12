@@ -9,8 +9,9 @@ import {
 } from '../utils/messageFormat';
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  'https://workspace-campus-api-s0d3.onrender.com';
+  process.env.NODE_ENV === 'production'
+    ? '/api'
+    : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
 const avatarBlobCache = new Map<string, string>();
 const avatarPendingCache = new Map<string, Promise<string | null>>();

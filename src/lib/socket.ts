@@ -8,7 +8,12 @@ function getSocketUrl(): string {
     return wsUrl.replace(/\/+$/, '');
   }
 
-  // 2. If NEXT_PUBLIC_API_URL is a full absolute URL, extract its origin
+  // 2. Production always defaults to the current backend, independent of the HTTP API override.
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://workspace-campus-api-s0d3.onrender.com';
+  }
+
+  // 3. In development, infer the socket origin from a configured absolute API URL.
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   if (apiUrl && apiUrl.startsWith('http')) {
     try {
@@ -16,11 +21,6 @@ function getSocketUrl(): string {
     } catch {
       // Fallback below
     }
-  }
-
-  // 3. Fallback: In production, ALWAYS connect directly to Render, NEVER to Vercel
-  if (process.env.NODE_ENV === 'production') {
-    return 'https://workspace-campus-api-s0d3.onrender.com';
   }
 
   return 'http://localhost:4000';

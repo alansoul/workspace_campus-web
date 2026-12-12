@@ -16,15 +16,14 @@ export class ApiError extends Error {
   }
 }
 
-// Proxied base URL: In deployed web browsers, default to same-origin /api so first-party HttpOnly
-// cookies work reliably without third-party cookie restrictions; local/SSR falls back cleanly.
+// Production browser requests use the same-origin proxy for first-party cookies.
 const RAW_API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== 'undefined' &&
-  window.location.hostname !== 'localhost' &&
-  window.location.hostname !== '127.0.0.1'
-    ? '/api'
-  : 'https://workspace-campus-api-s0d3.onrender.com/api');
+  process.env.NODE_ENV === 'production'
+    ? typeof window !== 'undefined'
+      ? '/api'
+      : process.env.INTERNAL_API_URL ||
+        'https://workspace-campus-api-s0d3.onrender.com/api'
+    : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 const API_URL = RAW_API_URL.replace(/\/+$/, '');
 
 // Create pre-configured Axios instance (60s timeout accommodates Render free-tier cold boots)

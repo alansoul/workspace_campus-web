@@ -41,7 +41,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Variable | Required? | Purpose |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | Optional | Base HTTP API URL (`http://localhost:4000/api`) |
+| `NEXT_PUBLIC_API_URL` | Optional (development only) | Local HTTP API URL (`http://localhost:4000/api`); production browser calls use the same-origin `/api` proxy |
 | `NEXT_PUBLIC_WS_URL` | Recommended | Socket.IO server origin (`http://localhost:4000`) |
 | `INTERNAL_API_URL` | Optional | Server-side backend API base URL including `/api`; used by the production proxy and OAuth callback |
 | `NEXT_PUBLIC_LIVEKIT_URL` | Optional (WebRTC calls) | LiveKit Cloud `wss://...livekit.cloud` endpoint |
