@@ -1,14 +1,23 @@
 import type { NextConfig } from "next";
 
+const internalApiUrl = (
+  process.env.INTERNAL_API_URL ||
+  'https://workspace-campus-api-s0d3.onrender.com/api'
+).replace(/\/+$/, '');
+const backendOrigin = new URL(internalApiUrl).origin;
+const backendWsOrigin = backendOrigin
+  .replace(/^https:/, 'wss:')
+  .replace(/^http:/, 'ws:');
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.sentry.io https://checkout.razorpay.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://workspace-campus-api.onrender.com https://lh3.googleusercontent.com https://cdn.razorpay.com https://res.cloudinary.com https://*.r2.dev",
-  "connect-src 'self' https://workspace-campus-api.onrender.com wss://workspace-campus-api.onrender.com https://challenges.cloudflare.com wss://northstar-workspace-1d4bpd9g.livekit.cloud https://*.livekit.cloud https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://*.r2.dev https://ipwho.is https://ipapi.co http://localhost:4000 ws://localhost:4000",
+  `img-src 'self' data: blob: https://images.unsplash.com ${backendOrigin} https://lh3.googleusercontent.com https://cdn.razorpay.com https://res.cloudinary.com https://*.r2.dev`,
+  `connect-src 'self' ${backendOrigin} ${backendWsOrigin} https://challenges.cloudflare.com wss://northstar-workspace-1d4bpd9g.livekit.cloud https://*.livekit.cloud https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api.razorpay.com https://lumberjack.razorpay.com https://res.cloudinary.com https://*.r2.dev https://ipwho.is https://ipapi.co http://localhost:4000 ws://localhost:4000`,
   "frame-src 'self' blob: https://res.cloudinary.com https://*.r2.dev https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
-  "media-src 'self' blob: https://workspace-campus-api.onrender.com https://res.cloudinary.com https://*.r2.dev",
+  `media-src 'self' blob: ${backendOrigin} https://res.cloudinary.com https://*.r2.dev`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -61,7 +70,7 @@ const nextConfig: NextConfig = {
         source: '/api/:path*',
         destination:
           process.env.NODE_ENV === 'production'
-            ? 'https://workspace-campus-api.onrender.com/api/:path*'
+            ? `${internalApiUrl}/:path*`
             : 'http://localhost:4000/api/:path*',
       },
     ];

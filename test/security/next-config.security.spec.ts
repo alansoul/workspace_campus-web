@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import nextConfig from '../../next.config';
 
 describe('Web Security Headers Configuration', () => {
@@ -22,6 +22,23 @@ describe('Web Security Headers Configuration', () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain('https://challenges.cloudflare.com');
-    expect(csp).toContain('https://workspace-campus-api.onrender.com');
+    expect(csp).toContain('https://workspace-campus-api-s0d3.onrender.com');
+  });
+
+  it('rewrites production API requests to the configured backend', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+
+    try {
+      const rewrites = await nextConfig.rewrites!();
+      expect(rewrites).toContainEqual({
+        source: '/api/:path*',
+        destination: `${(
+          process.env.INTERNAL_API_URL ||
+          'https://workspace-campus-api-s0d3.onrender.com/api'
+        ).replace(/\/+$/, '')}/:path*`,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

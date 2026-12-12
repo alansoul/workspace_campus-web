@@ -24,7 +24,7 @@ const RAW_API_URL =
   window.location.hostname !== 'localhost' &&
   window.location.hostname !== '127.0.0.1'
     ? '/api'
-    : 'https://workspace-campus-api.onrender.com/api');
+  : 'https://workspace-campus-api-s0d3.onrender.com/api');
 const API_URL = RAW_API_URL.replace(/\/+$/, '');
 
 // Create pre-configured Axios instance (60s timeout accommodates Render free-tier cold boots)

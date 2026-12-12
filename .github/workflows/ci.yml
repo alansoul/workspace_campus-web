@@ -38,5 +38,5 @@ jobs:
       - name: 🏗️ Production Next.js Build
         run: pnpm build
         env:
-          NEXT_PUBLIC_API_URL: "https://workspace-campus-api.onrender.com/api"
-          NEXT_PUBLIC_WS_URL: "https://workspace-campus-api.onrender.com"
+          NEXT_PUBLIC_API_URL: "https://workspace-campus-api-s0d3.onrender.com/api"
+          NEXT_PUBLIC_WS_URL: "https://workspace-campus-api-s0d3.onrender.com"

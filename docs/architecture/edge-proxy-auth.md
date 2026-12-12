@@ -30,7 +30,7 @@ Redirect query parameters must start with `/` and strictly reject protocol-relat
 ## 2. API Proxy Rewrites & HttpOnly Cookies (`next.config.ts`)
 
 - In development (`NODE_ENV !== 'production'`), Next.js rewrites `/api/:path*` to `http://localhost:4000/api/:path*`.
-- In production, `/api/:path*` rewrites to `https://workspace-campus-api.onrender.com/api/:path*`.
+- In production, `/api/:path*` rewrites to `INTERNAL_API_URL` (default: `https://workspace-campus-api-s0d3.onrender.com/api`). Set this variable to the backend API base URL, including `/api`.
 - Same-origin rewriting eliminates browser preflight CORS issues and ensures HTTP-only JWT authentication cookies transmit seamlessly.
 
 ---

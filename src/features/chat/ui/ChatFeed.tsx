@@ -89,7 +89,7 @@ import { ResilientChatAudio, VoiceRecorderBar } from './VoiceNoteStudio';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://workspace-campus-api.onrender.com';
+  'https://workspace-campus-api-s0d3.onrender.com';
 
 function ResilientChatImage({
   src,

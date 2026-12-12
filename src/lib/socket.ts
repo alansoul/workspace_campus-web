@@ -20,7 +20,7 @@ function getSocketUrl(): string {
 
   // 3. Fallback: In production, ALWAYS connect directly to Render, NEVER to Vercel
   if (process.env.NODE_ENV === 'production') {
-    return 'https://workspace-campus-api.onrender.com';
+    return 'https://workspace-campus-api-s0d3.onrender.com';
   }
 
   return 'http://localhost:4000';
