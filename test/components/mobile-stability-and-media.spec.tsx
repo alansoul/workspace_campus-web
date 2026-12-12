@@ -37,7 +37,7 @@ describe('Mobile stability, throttler recovery, Dashboard back nav, and chat ima
   it('resolveChatAssetUrl proxies protected chat media through same-origin /api/chat/files', () => {
     expect(
       resolveChatAssetUrl(
-        'https://workspace-campus-api.onrender.com/api/chat/files/1758715868518425970.jpg',
+        'https://workspace-campus-api-s0d3.onrender.com/api/chat/files/1758715868518425970.jpg',
       ),
     ).toBe('/api/chat/files/1758715868518425970.jpg');
 
@@ -61,7 +61,7 @@ describe('Mobile stability, throttler recovery, Dashboard back nav, and chat ima
     const cloudinaryUrl =
       'https://res.cloudinary.com/ddsqb8zgq/raw/upload/v1796735925/northstar/chat/document/sample.txt';
     expect(isProtectedChatAssetUrl('/api/chat/files/doc.pdf')).toBe(true);
-    expect(isProtectedChatAssetUrl('https://workspace-campus-api.onrender.com/api/chat/files/doc.pdf')).toBe(true);
+    expect(isProtectedChatAssetUrl('https://workspace-campus-api-s0d3.onrender.com/api/chat/files/doc.pdf')).toBe(true);
     expect(isProtectedChatAssetUrl(cloudinaryUrl)).toBe(false);
 
     const axiosGetSpy = vi.spyOn(axiosInstance, 'get');

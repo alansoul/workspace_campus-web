@@ -1729,8 +1729,8 @@ describe('Northstar Circle Web Phase 1 & 2 Shell, Panels, Messaging & Calls', ()
 
   it('normalizes protected /api/chat/files URLs without double /api and renders persistent data-URL DPs directly', () => {
     const resolved = resolveChatAssetUrl(
-      'https://workspace-campus-api.onrender.com/api/chat/files/dp-123.jpg',
-      'https://workspace-campus-api.onrender.com',
+      'https://workspace-campus-api-s0d3.onrender.com/api/chat/files/dp-123.jpg',
+      'https://workspace-campus-api-s0d3.onrender.com',
     );
     expect(resolved).toBe('/api/chat/files/dp-123.jpg');
     expect(toAxiosAssetPath(resolved)).toBe('/chat/files/dp-123.jpg');

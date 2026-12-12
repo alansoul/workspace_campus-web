@@ -17,7 +17,7 @@ describe('academic-file.utils & IIIT credits', () => {
   it('avoids double /api/api prefix when resolving internal asset paths', () => {
     expect(
       normalizeAxiosApiPath(
-        'https://workspace-campus-api.onrender.com/api/chat/files/doc-123.pdf',
+        'https://workspace-campus-api-s0d3.onrender.com/api/chat/files/doc-123.pdf',
       ),
     ).toBe('/chat/files/doc-123.pdf');
     expect(normalizeAxiosApiPath('/api/chat/files/banner-1.jpg')).toBe(
@@ -83,7 +83,7 @@ describe('academic-file.utils & IIIT credits', () => {
   it('recognizes /api/chat/proxy-file as a protected asset path requiring bearer auth', () => {
     expect(
       isProtectedCampusAssetUrl(
-        'https://workspace-campus-api.onrender.com/api/chat/proxy-file?url=https%3A%2F%2Fres.cloudinary.com%2Fdemo%2Fraw%2Fupload%2Fsample.pdf',
+        'https://workspace-campus-api-s0d3.onrender.com/api/chat/proxy-file?url=https%3A%2F%2Fres.cloudinary.com%2Fdemo%2Fraw%2Fupload%2Fsample.pdf',
       ),
     ).toBe(true);
     expect(
